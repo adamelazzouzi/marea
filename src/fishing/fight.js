@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { FIGHT, waveHeight } from '../config.js';
-import { rollCatch } from '../fish.js';
 
 // ---------- Enganche y lucha ----------
 // El sedal pone el TECHO; el carrete decide si llegas a él sin pasarte.
@@ -9,8 +8,17 @@ import { rollCatch } from '../fish.js';
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Lanzar lejos agranda el pez YA sorteado (misma curva que rollCatch).
+function boostSize(c, boost) {
+  const roll = c.sizeRoll ** ((1.35 - 0.55 * boost) / 1.35);
+  const cm = Math.round(c.sp.minCm + (c.sp.maxCm - c.sp.minCm) * roll);
+  const kg = Math.round(c.kg * (cm / c.cm) ** 3 * 100) / 100;
+  const value = Math.round(c.sp.value * (0.7 + 0.8 * roll));
+  return { ...c, cm, kg, value, sizeRoll: roll };
+}
+
 export function createFight({
-  S, camera, ui, audio, particles, tackle, getHour, getCaught, getZone,
+  S, camera, ui, audio, particles, tackle, getZone,
   distFromCamera, toIdle, beginCatch,
 }) {
   const { bobber } = tackle;
@@ -27,11 +35,12 @@ export function createFight({
 
   function hook() {
     ui.bite(false);
+    if (!S.pendingCatch) { toIdle(); return; }
     const g = S.activeGear;
     const zone = S.landedZone ?? getZone();
     const sizeBoost = Math.min(1, distFromCamera(bPos) / zone.reach);
     S.legendFight = false;
-    S.pendingCatch = rollCatch(zone.id, g.bait, getHour(), getCaught(), sizeBoost, S.rig);
+    S.pendingCatch = boostSize(S.pendingCatch, sizeBoost);
     const sp = S.pendingCatch.sp;
     // ----- Soft-gate por equipo -----
     const deficit =

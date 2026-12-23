@@ -3,7 +3,7 @@ import { rollCatch } from '../fish.js';
 
 // ---------- Caída, espera y picada ----------
 // Bolla: corcho que se hunde. Fondo: toques falsos + veleta que se hunde.
-// El señuelo no pasa por aquí: lo lleva la vista cenital (lureview.js).
+// El señuelo pasa por aquí solo al picar: el pez se sortea ANTES de mostrar la picada.
 export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, distFromCamera, toIdle }) {
   const { bPos } = S;
   const { bobber } = tackle;
@@ -79,20 +79,22 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     if (S.waitT >= S.biteAt) startBite();
   }
 
-  function startBite() {
-    // CORRECCIÓN: verificar que algo puede picar ANTES de mostrar la picada.
-    // Si rollCatch devuelve null (ningún pez cumple filtros), el sedal se recoge
-    // sin picada en lugar de inventar un pez que ignora las condiciones.
-    const g = S.activeGear;
+  // Sortea el pez. Si nada encaja, recoge el sedal y avisa.
+  function pickFish() {
     const zone = S.landedZone ?? getZone();
-    const test = rollCatch(zone.id, g.bait, getHour(), getCaught(), 0, S.rig);
+    const test = rollCatch(zone.id, S.activeGear.bait, getHour(), getCaught(), 0, S.rig);
     if (!test) {
       audio.play('escape');
       ui.toast('Nada ha picado: revisa el cebo, el aparejo y la hora en la guía', 'warn');
       toIdle();
-      return;
+      return false;
     }
     S.pendingCatch = test;
+    return true;
+  }
+
+  function startBite() {
+    if (!pickFish()) return;
     S.state = 'bite';
     S.biteT = S.rig === 'fondo' ? FIGHT.fondo.biteWindow : CAST.biteWindow;
     ui.bite(true, false);
@@ -103,6 +105,7 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
   }
 
   function startBiteFromLure() {
+    if (!pickFish()) return;
     S.state = 'bite';
     S.biteT = 0.9;
     ui.bite(true, false);

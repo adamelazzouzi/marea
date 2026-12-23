@@ -105,7 +105,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     lure.visible = true;
     scatter();
     phase = 'intro'; tPhase = 0;
-    ui.setHint('Mueve el señuelo con el ratón · acércalo a las sombras · clic para sacudir', 'normal');
+    ui.setHint('Mueve con el ratón · clic sacude · clic derecho o Q recoge', 'normal');
     ui.setZone(null);
   }
 
@@ -132,6 +132,14 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       if (f.dart) continue;
       if (f.pos.distanceTo(lurePos) < areaRadius * 0.55) f.interest = Math.min(1.25, f.interest + 0.34);
     }
+  }
+
+  function cancel() {
+    if (phase !== 'play') return;
+    struck = false;
+    phase = 'outro'; tPhase = 0;
+    ui.setPower(null);
+    audio.play('reel');
   }
 
   function end() {
@@ -223,14 +231,15 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
           _back.set(center.x - f.pos.x, 0, center.z - f.pos.z).normalize();
           f.vel.lerp(_back.multiplyScalar(1.6), 0.12);
         }
-        f.mesh.position.set(f.pos.x, waveHeight(f.pos.x, f.pos.z, t) - 0.04, f.pos.z);
-        f.mesh.rotation.y = Math.atan2(-f.vel.z, f.vel.x) - Math.PI / 2;
+        f.mesh.position.set(f.pos.x, waveHeight(f.pos.x, f.pos.z, t) + 0.03, f.pos.z);
+        // El eje largo de la sombra (X) apunta hacia donde nada
+        f.mesh.rotation.y = Math.atan2(-f.vel.z, f.vel.x);
         if (!f.dart) maxInterest = Math.max(maxInterest, f.interest);
       }
-      if (struckNow) doStrike();
       ui.setPower(maxInterest);
+      if (struckNow) doStrike();
       updateLureVisual(t);
-      if (playT > MAX_PLAY) { struck = false; phase = 'outro'; tPhase = 0; ui.bite(false); ui.setPower(null); }
+      if (playT > MAX_PLAY && phase === 'play') cancel();
       return true;
     }
 
@@ -258,7 +267,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   }
 
   return {
-    start, setPointer, twitch, update, end,
+    start, setPointer, twitch, cancel, update, end,
     get active() { return phase !== 'idle'; },
   };
 }

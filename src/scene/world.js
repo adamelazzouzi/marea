@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { paint, box, cyl, cone } from '../geometry.js';
 
 // ---------- Muelle, faro, rocas, montañas y el mar con personalidad ----------
-// Todo lo que no se mueve, fusionado en una sola malla.
+// Lo estático va en dos mallas: la cercana y el horizonte.
 export function createWorld(scene) {
   const parts = [];
+  const far = [];   // horizonte: niebla suavizada para que no desaparezca
   const WOOD_A = 0x8a6a4a, WOOD_B = 0x7a5c3e, POST = 0x5f4a34;
   for (let i = 0; i < 10; i++) {
     box(parts, 2.6, 0.12, 0.86, i % 2 ? WOOD_A : WOOD_B, 0, 0.55, 13.1 - i * 0.94);
@@ -35,8 +36,7 @@ export function createWorld(scene) {
   cone(parts, 0.95, 0.85, 0xc84a3c, -24, 8.5, -30, 14);
 
   // ---------- El mar con personalidad ----------
-  // Pitones rocosos, islotes, una isla lejana y un pecio: el horizonte ya no es
-  // solo agua con dos montañas. Todo decorativo y fuera del canal de la barca.
+  // Todo decorativo y fuera del canal de la barca.
   const ROCK_SEA = 0x3a4254, SAND_ISLE = 0xc9b98a, ISLE_GRASS = 0x4d8544, WRECK = 0x5a4632;
   // pitones emergiendo a media distancia
   for (const [x, z, r, h] of [[35, -85, 3, 7], [-28, -75, 2.4, 5.5], [55, -60, 2.8, 6]]) {
@@ -49,7 +49,7 @@ export function createWorld(scene) {
   for (const [x, z, r] of [[48, -110, 6], [-45, -105, 5]]) {
     const g = new THREE.CylinderGeometry(r * 0.7, r, 1.2, 9);
     g.translate(x, 0.3, z);
-    parts.push(paint(g, SAND_ISLE));
+    far.push(paint(g, SAND_ISLE));
   }
   // una palmera en el islote grande
   {
@@ -60,7 +60,7 @@ export function createWorld(scene) {
       seg.rotateZ(0.14);
       tx += Math.sin(0.14) * 0.45; ty += 0.82;
       seg.translate(tx, ty - 0.4, pz);
-      parts.push(paint(seg, 0x8a6a4a));
+      far.push(paint(seg, 0x8a6a4a));
     }
     for (let f = 0; f < 6; f++) {
       const a = (f / 6) * Math.PI * 2;
@@ -69,18 +69,18 @@ export function createWorld(scene) {
       fr.rotateZ(-0.45);
       fr.rotateY(a);
       fr.translate(tx, ty + 0.15, pz);
-      parts.push(paint(fr, ISLE_GRASS));
+      far.push(paint(fr, ISLE_GRASS));
     }
   }
-  // isla lejana en el horizonte (silueta en la niebla)
-  const far = new THREE.ConeGeometry(30, 9, 8);
-  far.scale(1.4, 1, 0.6);
-  far.translate(10, 2, -150);
-  parts.push(paint(far, 0x2a3450));
-  const far2 = new THREE.ConeGeometry(22, 6, 7);
-  far2.scale(1.2, 1, 0.5);
-  far2.translate(85, 1.5, -140);
-  parts.push(paint(far2, 0x2a3450));
+  // islas lejanas en el horizonte
+  const isle = new THREE.ConeGeometry(30, 9, 8);
+  isle.scale(1.4, 1, 0.6);
+  isle.translate(10, 2, -150);
+  far.push(paint(isle, 0x2a3450));
+  const isle2 = new THREE.ConeGeometry(22, 6, 7);
+  isle2.scale(1.2, 1, 0.5);
+  isle2.translate(85, 1.5, -140);
+  far.push(paint(isle2, 0x2a3450));
   // pecio junto al caladero: un casco hundido y un mástil
   const hull = new THREE.BoxGeometry(2.2, 0.9, 5);
   hull.rotateZ(0.18); hull.rotateY(0.5);
@@ -97,18 +97,24 @@ export function createWorld(scene) {
     g.translate(x, 0.15, z);
     parts.push(paint(g, ROCK_SEA));
   }
-
-  // OPTIMIZACIÓN iGPU: Solo 2 montañas al fondo de la isla (las originales).
+  // montañas al fondo
   for (const [x, z, r, h, hex] of [[-60, -170, 42, 20, 0x2a3450], [30, -175, 58, 26, 0x2a3450]]) {
     const g = new THREE.ConeGeometry(r, h, 7);
     g.scale(1, 1, 0.45);
     g.translate(x, h / 2 - 1, z);
-    parts.push(paint(g, hex));
+    far.push(paint(g, hex));
   }
-  // OPTIMIZACIÓN: Phong mate en vez de Standard.
-  const staticMesh = new THREE.Mesh(
-    mergeGeometries(parts.filter((p) => p && p.attributes && p.attributes.position), false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
-  scene.add(staticMesh);
+
+  const material = () => new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 });
+  scene.add(new THREE.Mesh(mergeGeometries(parts, false), material()));
+
+  const farMat = material();
+  farMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * 0.72);
+      #endif
+    `);
+  };
+  scene.add(new THREE.Mesh(mergeGeometries(far, false), farMat));
 }

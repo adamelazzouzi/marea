@@ -102,24 +102,30 @@ export function createModes(app) {
     });
   }
 
+  // Fondear: la barca se recoloca con la pantalla en negro, sin salto visible
   function sitBoat() {
     if (app.mode !== 'sail' || !app.boat.nearCircle()) return;
     app.mode = 'sitBoat';
     app.spot = 'boat';
     app.ui.setMode('cine');
     app.audio.play('sit');
-    app.audio.play('splash');
-    app.boat.anchor();
     app.boat.freeze(true);
-    const p = app.boat.seatPose();
-    app.cinema.move({
-      pos: { x: p.x, y: p.y, z: p.z }, pitch: p.pitch, yaw: p.yaw,
-      dur: 2.1, lift: 0.16,
-      onDone: () => {
+    const seatCamera = () => {
+      const p = app.boat.seatPose();
+      app.stage.camera.position.set(p.x, p.y, p.z);
+      app.stage.camera.rotation.set(p.pitch, p.yaw, 0);
+      return p;
+    };
+    app.cinema.fade({
+      onBlack: () => {
+        app.boat.anchor();
         app.boat.freeze(false);
+        app.audio.play('splash');
+        seatCamera();
+      },
+      onDone: () => {
         app.mode = 'fish';
-        const q = app.boat.seatPose();
-        app.stage.camera.position.set(q.x, q.y, q.z);
+        const q = seatCamera();
         app.fishing.enter({ yaw: q.yaw, pitch: q.pitch });
         app.ui.setMode('fish');
         app.ui.toast('Mar Abierto: techo de 34 m y peces que no se acercan a la orilla', 'warn');
@@ -142,8 +148,7 @@ export function createModes(app) {
       dur: 1.5, lift: 0.12,
       onDone: () => {
         app.boat.freeze(false);
-        // CORRECCIÓN: sin volver a 'sailing' el timón se quedaba muerto y había
-        // que recargar la página para poder regresar al muelle.
+        // Sin volver a 'sailing' el timón se queda muerto
         app.boat.board();
         app.mode = 'sail';
         app.ui.setMode('sail');
@@ -167,7 +172,8 @@ export function createModes(app) {
     let unlockedNow = false;
     app.cinema.fade({
       onBlack: () => {
-        if (app.daynight.hour >= WORLD.dawn) app.game.day++;
+        // Siempre se despierta en un amanecer nuevo, también de madrugada
+        app.game.day++;
         app.daynight.setHour(WORLD.dawn);
         app.audio.play('sleep');
         if (app.game.shoreDone && !app.game.boatUnlocked) {

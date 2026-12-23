@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { CAST, waveHeight } from '../config.js';
+import { CAST, RODS, waveHeight } from '../config.js';
 import { DOTS } from './tackle.js';
 
 // ---------- Apuntar y cargar ----------
-// La zona la decide el SITIO. Y su `reach` es un TECHO DURO: se busca la
-// velocidad de lanzamiento que aterriza justo en la línea de boyas, así que
-// ninguna caña puede pasar de su zona. La caña decide cuánto de la zona alcanzas.
+// El alcance real es el menor entre el techo de la zona y el de la caña.
+// Se busca la velocidad de lanzamiento que aterriza justo en ese límite.
+const REACH = [15, 24, 27, 29, 32, 34];   // metros por nivel de caña
+RODS.forEach((r, i) => { r.maxDist = REACH[i]; });   // tienda y cuaderno leen de aquí
+const MAX_SPEED = 30;
+
 export function createAim({ S, camera, ui, tackle, getZone }) {
   const { ring, dots, dotArr, dotGeo } = tackle;
   const { _tip, _dir } = S;
@@ -17,16 +20,13 @@ export function createAim({ S, camera, ui, tackle, getZone }) {
     const tf = (vy + Math.sqrt(vy * vy + 2 * CAST.gravity * Math.max(h, 0.1))) / CAST.gravity;
     return vx * tf;
   }
-  // Búsqueda binaria: 18 pasos de aritmética, solo mientras se carga.
+  // Búsqueda binaria: aritmética barata, solo mientras se carga.
   function castSpeed(gear) {
-    const zone = getZone();
-    const h = _tip.y;
-    const rodMax = gear.rod.maxSpeed;
-    if (rangeFor(rodMax, h) <= zone.reach) return rodMax;
-    let lo = CAST.minSpeed, hi = rodMax;
-    for (let i = 0; i < 18; i++) {
+    const goal = Math.min(getZone().reach, gear.rod.maxDist);
+    let lo = CAST.minSpeed, hi = MAX_SPEED;
+    for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
-      if (rangeFor(mid, h) > zone.reach) hi = mid; else lo = mid;
+      if (rangeFor(mid, _tip.y) > goal) hi = mid; else lo = mid;
     }
     return lo;
   }
@@ -51,16 +51,14 @@ export function createAim({ S, camera, ui, tackle, getZone }) {
     if (S.power >= 1) { S.power = 1; S.chargeDir = -1; }
     if (S.power <= 0) { S.power = 0; S.chargeDir = 1; }
     ui.setPower(S.power);
-    const vmax = castSpeed(gear);
-    const pr = predict(S.power, vmax);
+    const pr = predict(S.power, castSpeed(gear));
     const zd = distFromCamera(_v);
     const zone = getZone();
     const k = Math.min(1, zd / zone.reach);
     const size = k > 0.66 ? 'piezas grandes' : k > 0.33 ? 'distancia media' : 'piezas pequeñas';
-    const zoneLimited = vmax < gear.rod.maxSpeed - 0.01;
-    const note = zoneLimited
+    const note = gear.rod.maxDist >= zone.reach
       ? `🚧 Tope de la zona: ${zone.reach} m · ${size}`
-      : `🎣 Tope de tu caña: ${Math.round(rangeFor(vmax, _tip.y))} de ${zone.reach} m · ${size}`;
+      : `🎣 Tope de tu caña: ${gear.rod.maxDist} de ${zone.reach} m · ${size}`;
     ui.setZone(zone, zd, note);
     ring.visible = true;
     ring.position.set(_v.x, waveHeight(_v.x, _v.z, t) + 0.04, _v.z);

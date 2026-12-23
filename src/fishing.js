@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAST, FIGHT, waveHeight, rigById } from './config.js';
+import { anyCatchable } from './fish.js';
 import { createTackle, ROD_BASE_PITCH } from './fishing/tackle.js';
 import { createAim } from './fishing/aim.js';
 import { createBite } from './fishing/bite.js';
@@ -10,8 +11,6 @@ import { bindInput } from './fishing/input.js';
 
 // ---------- Pesca ----------
 // idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
-// NUEVO fase 3B: el señuelo se juega con una vista cenital (lureView) y cada
-// mecánica tiene su figura (bolla, veleta, cucharilla).
 export function createFishing({
   stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone,
 }) {
@@ -105,7 +104,19 @@ export function createFishing({
     reelTo.copy(_tip);
     audio.play('reel');
   }
+  // Se comprueba todo ANTES de cargar: no se paga un cebo que no puede pescar
   function startCharge() {
+    const g = getGear();
+    if (!g.bait.rigs?.includes(S.rig)) {
+      audio.play('deny');
+      ui.toast(`${g.bait.name} no vale para ${rigById(S.rig).name}`, 'bad');
+      return;
+    }
+    if (!anyCatchable(getZone().id, g.bait.id, getHour(), S.rig)) {
+      audio.play('deny');
+      ui.toast('Ahora mismo nada pica así: cambia de cebo o aparejo, o espera otra hora', 'warn');
+      return;
+    }
     S.state = 'charge';
     S.power = 0;
     S.chargeDir = 1;
@@ -113,11 +124,6 @@ export function createFishing({
   }
   function cast() {
     const g = getGear();
-    if (!g.bait.rigs?.includes(S.rig)) {
-      ui.toast(`${g.bait.name} no vale para ${rigById(S.rig).name}`, 'bad');
-      toIdle();
-      return;
-    }
     if (!onCast(g.bait)) { toIdle(); return; }
     S.activeGear = g;
     const pr = predict(S.power, castSpeed(g));
@@ -139,7 +145,7 @@ export function createFishing({
   function onLureArrive(struck) {
     rod.visible = true;
     if (struck) startBiteFromLure();
-    else { toIdle(); ui.toast('Nada picó al señuelo: vuelve a lanzar', 'normal'); }
+    else { toIdle(); ui.toast('Señuelo recogido: vuelve a lanzar', 'normal'); }
   }
   function startLureView() {
     S.state = 'lureView';
@@ -147,6 +153,9 @@ export function createFishing({
     bobber.visible = false;
     quill.visible = false;
     lureView.start(S.landedZone.reach, S.landedZone.color, onLureArrive);
+  }
+  function cancelLure() {
+    if (S.state === 'lureView' && !isBlocked()) lureView.cancel();
   }
 
   function pressDown() {
@@ -165,7 +174,7 @@ export function createFishing({
     if (S.state === 'charge') { if (isBlocked()) toIdle(); else cast(); }
     else if (S.state === 'fight') S.reeling = false;
   }
-  bindInput(stage.renderer.domElement, { S, pressDown, pressUp, toIdle, setRig });
+  bindInput(stage.renderer.domElement, { S, pressDown, pressUp, toIdle, setRig, cancelLure });
 
   function update(dt, t) {
     const gear = getGear();
@@ -220,6 +229,7 @@ export function createFishing({
       if (S.biteT <= 0) {
         if (S.rig === 'senuelo') {
           audio.play('escape');
+          ui.bite(false);
           ui.toast('Se fue tras el señuelo… síguele trabajando', 'warn');
           startLureView();
         } else missed();
@@ -250,10 +260,12 @@ export function createFishing({
     if (showRing) {
       ring.visible = true;
       const surf = waveHeight(bPos.x, bPos.z, t);
-      ring.position.set(bPos.x, surf + 0.04, bPos.z);
-      ring.material.color.set((S.landedZone ?? getZone()).color);
-      ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
-    } else if (S.state !== 'charge') {
+      if (S.state !== 'charge') {
+        ring.position.set(bPos.x, surf + 0.04, bPos.z);
+        ring.material.color.set((S.landedZone ?? getZone()).color);
+        ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
+      }
+    } else {
       ring.visible = false;
     }
     if (S.state !== 'charge') {
@@ -295,6 +307,7 @@ export function createFishing({
     },
     dismissCatch,
     reset() {
+      lureView.end();
       if (S.catchMesh) { scene.remove(S.catchMesh); S.catchMesh = null; }
       S.pendingCatch = null;
       S.catchData = null;

@@ -5,7 +5,6 @@ import { makeFishMesh } from './fish.js';
 // ---------- Vida extra de la cala ----------
 // Peces que saltan en la distancia y plancton bioluminiscente nocturno.
 // Los saltos solo ocurren donde hay AGUA (isWater lo decide la isla).
-// Las mallas de pez se reutilizan (geometría compartida con las capturas).
 const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'jurel', 'dorada'];
 const PLANKTON_COUNT = 150;
 
@@ -130,14 +129,12 @@ export function createWildlife({ scene, camera, renderer, particles, audio, isWa
   return {
     setQuality(q) {
       uniforms.uDensity.value = Math.min(1, q.droplets / 64);
-      // CORRECCIÓN: sincronizar uPixelRatio con la resolución adaptable.
-      // Antes se quedaba fijo en el valor inicial y el plancton cambiaba de
-      // tamaño aparente cuando el gobernador bajaba/subía la escala interna.
-      uniforms.uPixelRatio.value = renderer.getPixelRatio();
     },
     update(dt, t, night) {
       uniforms.uTime.value = t;
       uniforms.uNight.value = night;
+      // Sigue a la resolución adaptable, que cambia sobre la marcha
+      uniforms.uPixelRatio.value = renderer.getPixelRatio();
       plankton.visible = night > 0.02;
       timer -= dt;
       if (timer <= 0) {

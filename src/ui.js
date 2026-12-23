@@ -42,10 +42,6 @@ export function createUI({
   qualityEl.addEventListener('change', () => { onQuality(qualityEl.value); qualityEl.blur(); });
   speedEl.addEventListener('change', () => { onSpeed(speedEl.value); speedEl.blur(); });
 
-  // CORRECCIÓN CRÍTICA: El HTML tiene 'guide-btn' en hud-right, NO 'guide-badge'.
-  // Buscar el ID incorrecto devolvía null y rompía createUI antes de registrar
-  // los listeners de collection-btn y shop-btn. Ahora cada botón cierra los
-  // demás paneles ANTES de abrir el suyo, sin superposiciones.
   const guideBtn = $('guide-btn');
   if (guideBtn) {
     guideBtn.addEventListener('click', () => {
@@ -59,14 +55,11 @@ export function createUI({
     });
   }
 
+  // El cuaderno ya abre y cierra su botón (collection.js): aquí solo se
+  // apartan los demás paneles. Un segundo "toggle" lo anulaba.
   $('collection-btn').addEventListener('click', () => {
-    if (collection.isOpen) {
-      collection.closeCollection();
-    } else {
-      guide.close();
-      audio.closeAudio();
-      collection.toggleCollection();
-    }
+    guide.close();
+    audio.closeAudio();
   });
 
   $('shop-btn').addEventListener('click', () => {

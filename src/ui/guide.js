@@ -8,6 +8,14 @@ export function createGuide() {
   const body = document.getElementById('guide-body');
   let open = false;
 
+  // Textos del señuelo ajustados a lo que hay hoy en el juego
+  const EXTRA = {
+    senuelo: {
+      como: ' Con clic derecho o Q lo recoges sin esperar.',
+      peces: 'Depredadores y cazadores: aguja, espetón, barracuda, pez vela, bonito, lampuga…',
+    },
+  };
+
   function build() {
     const rigsHtml = RIGS.map((r) => `
       <div class="gd-rig">
@@ -15,21 +23,21 @@ export function createGuide() {
           <span class="gd-rig-icon">${r.icon}</span>
           <div><h3>${r.name}</h3><span class="gd-key">Tecla ${r.key}</span></div>
         </div>
-        <div class="gd-row"><i>Cómo se pesca</i><p>${r.guide.como}</p></div>
+        <div class="gd-row"><i>Cómo se pesca</i><p>${r.guide.como}${EXTRA[r.id]?.como ?? ''}</p></div>
         <div class="gd-row"><i>La señal</i><p>${r.guide.senal}</p></div>
         <div class="gd-row"><i>Consejo del farero</i><p>${r.guide.consejo}</p></div>
-        <div class="gd-row"><i>Qué pica así</i><p>${r.guide.peces}</p></div>
+        <div class="gd-row"><i>Qué pica así</i><p>${EXTRA[r.id]?.peces ?? r.guide.peces}</p></div>
       </div>`).join('');
 
     const gearHtml = `
       <div class="gd-gear">
         <div class="gd-gear-item">
           <h4>🎣 Caña</h4>
-          <p>Decide hasta dónde lanzas dentro de tu zona. A más alcance, más lejos llega el cebo y más grandes son las piezas que puedes tentar.</p>
+          <p>Cada nivel lanza más lejos, hasta el tope de la zona. Cuanto más lejos, más grandes son las piezas.</p>
         </div>
         <div class="gd-gear-item">
           <h4>🌀 Carrete</h4>
-          <p><b>🛡 Freno</b>: domina la tensión para que el sedal no reviente con los tirones. <b>⚙️ Recobrado</b>: qué rápido ganas progreso en la lucha y recoges el señuelo.</p>
+          <p><b>🛡 Freno</b>: domina la tensión para que el sedal no reviente con los tirones. <b>⚙️ Recobrado</b>: qué rápido ganas progreso en la lucha.</p>
         </div>
         <div class="gd-gear-item">
           <h4>🧵 Sedal</h4>

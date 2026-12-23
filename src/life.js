@@ -51,8 +51,7 @@ export function createLife(scene) {
   const dummy = new THREE.Object3D();
 
   // ---------- Canal balizado: postes fijos con luz ----------
-  // Postes a ambos lados del carril (rojo a babor, verde a estribor) y una
-  // puerta de entrada. Fundidos en una malla estática: cero coste por frame.
+  // Rojo a babor, verde a estribor y una puerta de entrada, en una malla estática.
   const postParts = [];
   const POST_WOOD = 0x5f4a34, LIGHT_RED = 0xff6b5e, LIGHT_GREEN = 0x3ee6a8;
   const gateLight = 0xffd54a;
@@ -196,23 +195,17 @@ export function createLife(scene) {
       for (let i = 0; i < shadows.length; i++) {
         const s = shadows[i];
         const u = s.userData;
-        if (lure && i < 2) {
-          tmp.copy(lure).sub(u.pos);
-          tmp.y = 0;
-          if (tmp.length() > 1.2) {
-            tmp.normalize();
-            u.pos.addScaledVector(tmp, u.speed * 1.4 * dt);
-          }
-        } else {
+        const chasing = lure && i < 2;
+        if (!chasing) {
           u.timer -= dt;
           if (u.timer <= 0) newTarget(u);
-          tmp.copy(u.target).sub(u.pos);
-          tmp.y = 0;
-          if (tmp.length() > 0.3) {
-            tmp.normalize();
-            u.pos.addScaledVector(tmp, u.speed * dt);
-            s.rotation.y = Math.atan2(tmp.x, tmp.z);
-          }
+        }
+        tmp.copy(chasing ? lure : u.target).sub(u.pos);
+        tmp.y = 0;
+        if (tmp.length() > (chasing ? 1.2 : 0.3)) {
+          tmp.normalize();
+          u.pos.addScaledVector(tmp, u.speed * (chasing ? 1.4 : 1) * dt);
+          s.rotation.y = Math.atan2(-tmp.z, tmp.x);
         }
         s.position.set(u.pos.x, waveHeight(u.pos.x, u.pos.z, t) + 0.025, u.pos.z);
       }

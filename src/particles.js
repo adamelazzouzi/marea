@@ -24,9 +24,7 @@ export function createParticles(scene) {
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
 
-  // OPTIMIZACIÓN: las gotas nacen aparcadas (fuera de cámara, escala mínima).
-  // Así, cuando no hay ninguna viva, el bucle entero se salta: ni matrices,
-  // ni subida de instanceMatrix a la GPU. La mayoría del tiempo no hay gotas.
+  // Las gotas nacen aparcadas: sin ninguna viva, el bucle entero se salta.
   dummy.position.set(0, -50, 0);
   dummy.scale.setScalar(0.0001);
   dummy.updateMatrix();
@@ -90,10 +88,12 @@ export function createParticles(scene) {
             d.life -= dt;
             d.vel.y -= 9.8 * dt;
             d.pos.addScaledVector(d.vel, dt);
-            const k = Math.max(0, d.life / d.max);
+          }
+          // La gota que acaba de morir se aparca en este mismo frame
+          if (d.life > 0) {
             dummy.position.copy(d.pos);
-            dummy.scale.setScalar(0.5 + k);
-            if (d.life > 0) count++;
+            dummy.scale.setScalar(0.5 + d.life / d.max);
+            count++;
           } else {
             dummy.position.set(0, -50, 0);
             dummy.scale.setScalar(0.0001);

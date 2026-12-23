@@ -82,13 +82,16 @@ const CONTROLS = `
 <tr><td>A / D</td><td>girar el timón</td></tr>
 <tr><td>E</td><td>pescar en el círculo · bajar al muelle</td></tr>
 <tr class="sep"><td colspan="2">Pescando</td></tr>
+<tr><td>1 · 2 · 3</td><td>fondo · bolla · señuelo</td></tr>
 <tr><td>Mantener clic</td><td>cargar y lanzar</td></tr>
 <tr><td>Clic</td><td>enganchar · recobrar el sedal</td></tr>
+<tr><td>Clic derecho / Q</td><td>recoger el señuelo</td></tr>
 <tr><td>Espacio</td><td>igual que el clic</td></tr>
 <tr><td>E</td><td>dejar de pescar</td></tr>
 <tr><td>T</td><td>tienda del farero</td></tr>
 <tr class="sep"><td colspan="2">Siempre</td></tr>
 <tr><td>C</td><td>cuaderno de especies</td></tr>
+<tr><td>G</td><td>guía de pesca</td></tr>
 <tr><td>M</td><td>este menú</td></tr>
 </table></details>`;
 

@@ -1,6 +1,6 @@
 import {
-  RODS, LINES, SPECIES, SHORE_SPECIES, SEA_SPECIES, AVAILABLE_SPECIES,
-  NEW_SPECIES_BONUS, speciesZone, isAvailable,
+  RODS, REELS, LINES, SPECIES, SHORE_SPECIES, SEA_SPECIES, AVAILABLE_SPECIES,
+  NEW_SPECIES_BONUS, MAR_TIER, speciesZone, isAvailable,
 } from '../config.js';
 
 // ---------- Monedas, capturas y HUD ----------
@@ -53,17 +53,15 @@ export function createProgress(app) {
     return bait.cost > 0 ? app.spend(bait.cost) : true;
   }
 
+  // Un aviso por mejora, y solo si la tienda ya la vende
   function checkAfford() {
-    const nextRod = RODS[app.game.rod];
-    if (nextRod && app.game.coins >= nextRod.price && app.affordSeen.rod < nextRod.level) {
-      app.affordSeen.rod = nextRod.level;
-      app.ui.toast(`Ya te llega para la ${nextRod.name} · abre la tienda (T)`, 'warn');
+    for (const [key, list, art] of [['rod', RODS, 'la'], ['reel', REELS, 'el'], ['line', LINES, 'el']]) {
+      const next = list[app.game[key]];
+      if (!next || app.game.coins < next.price || app.affordSeen[key] >= next.level) continue;
+      if (next.level >= MAR_TIER && !app.game.boatUnlocked) continue;
+      app.affordSeen[key] = next.level;
+      app.ui.toast(`Ya te llega para ${art} ${next.name} · abre la tienda (T)`, 'warn');
       return;
-    }
-    const nextLine = LINES[app.game.line];
-    if (nextLine && app.game.coins >= nextLine.price && app.affordSeen.line < nextLine.level) {
-      app.affordSeen.line = nextLine.level;
-      app.ui.toast(`Ya te llega para el ${nextLine.name} · abre la tienda (T)`, 'warn');
     }
   }
 

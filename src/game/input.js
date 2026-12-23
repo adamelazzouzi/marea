@@ -31,9 +31,9 @@ export function bindGlobalInput(app) {
       return;
     }
 
-    // CORRECCIÓN: C, T y G comprueban SU PROPIO estado antes de cualquier otra cosa.
-    // No dependen de overlaysOpen(): si el cuaderno está abierto y pulsas C,
-    // se cierra. Si pulsas G con el cuaderno abierto, se cierra el cuaderno y se abre la guía.
+    // Con el menú de pausa abierto no se abre nada detrás.
+    if (app.menu.isOpen) return;
+
     if (e.code === 'KeyG') {
       if (app.ui.guideOpen) {
         app.ui.closeGuide();
