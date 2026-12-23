@@ -1,0 +1,310 @@
+import * as THREE from 'three';
+import { CAST, FIGHT, waveHeight, rigById } from './config.js';
+import { createTackle, ROD_BASE_PITCH } from './fishing/tackle.js';
+import { createAim } from './fishing/aim.js';
+import { createBite } from './fishing/bite.js';
+import { createFight } from './fishing/fight.js';
+import { createCatch } from './fishing/catch.js';
+import { createLureView } from './fishing/lureview.js';
+import { bindInput } from './fishing/input.js';
+
+// ---------- Pesca ----------
+// idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
+// NUEVO fase 3B: el señuelo se juega con una vista cenital (lureView) y cada
+// mecánica tiene su figura (bolla, veleta, cucharilla).
+export function createFishing({
+  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone,
+}) {
+  const { camera, scene } = stage;
+  const S = {
+    state: 'idle', active: false, power: 0, chargeDir: 1,
+    rig: 'bolla',
+    baseYaw: 0, basePitch: -0.05,
+    yaw: 0, yawTarget: 0, pitch: 0, pitchTarget: 0,
+    lurePointer: { x: 0, y: 0 },
+    rodKick: 0, rodLift: 0, shake: 0,
+    waitT: 0, biteAt: 0, nibbles: [], dipT: 0, biteT: 0, landedZone: null,
+    fondoFakeT: 0,
+    castDist: 0,
+    reelT: 0, reelDur: 0.45, reeling: false,
+    catchData: null, catchMesh: null, catchT: 0, cardShown: false, pendingCatch: null,
+    fightTension: 0, fightProgress: 0, fightPhase: 'rest', fightPhaseT: 0,
+    fightStrength: 1, fightOverload: 0, fightRelax: FIGHT.relax, fightReel: 1,
+    gateMult: 1, rigParams: FIGHT.rig.bolla,
+    legendFight: false, legendStage: 1,
+    activeGear: getGear(),
+    bPos: new THREE.Vector3(), _tip: new THREE.Vector3(), _dir: new THREE.Vector3(),
+  };
+  const { bPos, _tip, _dir } = S;
+  const bVel = new THREE.Vector3();
+  const reelFrom = new THREE.Vector3();
+  const reelTo = new THREE.Vector3();
+  const tackle = createTackle(scene, camera);
+  const { rod, tip, bobber, quill, lure, line, ring, dots, updateLine } = tackle;
+  const env = {
+    S, scene, camera, ui, audio, particles, tackle,
+    getHour, getCaught, getZone, onCatch, onDismiss, toIdle,
+  };
+  const { predict, distFromCamera, updateCharge, castSpeed } = createAim(env);
+  const { land, startBite, startBiteFromLure, missed, scareFondo, updateWait } = createBite({ ...env, distFromCamera });
+  const { beginCatch, dismissCatch, updateCatch } = createCatch(env);
+  const { hook, updateFight } = createFight({ ...env, distFromCamera, beginCatch });
+  const lureView = createLureView({ scene, camera, ui, audio, particles, tackle, S });
+  const HINTS = {
+    idle: 'Mantén clic o Espacio para cargar · 1/2/3 aparejo · T tienda · C cuaderno · E dejar de pescar',
+    charge: 'Suelta para lanzar · el techo de la zona manda',
+    fly: 'Allá va…',
+    wait: 'Espera la picada… clic para recobrar el sedal',
+    bite: '¡PICA! ¡Clic o Espacio YA!',
+    fight: 'Mantén para recobrar · suelta antes de la marca roja',
+    reel: 'Recobrando…',
+    catch: 'Clic o Espacio para continuar',
+  };
+  const HINT_LANDED = '¡Pez capturado! Espera un momento…';
+
+  function setRig(id) {
+    if (S.state !== 'idle') return;
+    const rig = rigById(id);
+    if (!rig || rig.id === S.rig) return;
+    S.rig = rig.id;
+    ui.setRig(rig.id);
+    audio.play('ui');
+    const g = getGear();
+    if (!g.bait.rigs?.includes(rig.id)) {
+      ui.toast(`${g.bait.name} no sirve para ${rig.name}: cambia el cebo en la tienda (T)`, 'warn');
+    } else {
+      ui.toast(`Aparejo: ${rig.icon} ${rig.name} · ${rig.desc}`, 'normal');
+    }
+  }
+
+  function toIdle() {
+    S.state = 'idle';
+    S.power = 0;
+    S.reeling = false;
+    S.legendFight = false;
+    S.fondoFakeT = 0;
+    bobber.visible = false;
+    quill.visible = false;
+    lure.visible = false;
+    line.visible = false;
+    ring.visible = false;
+    dots.visible = false;
+    ui.setPower(null);
+    ui.setZone(null);
+    ui.setFight(false);
+    ui.setLegendFight(false);
+    ui.bite(false);
+  }
+  function retrieve() {
+    if (S.state !== 'fly' && S.state !== 'wait' && S.state !== 'bite') return;
+    ui.bite(false);
+    S.state = 'reel';
+    S.reelDur = 0.45;
+    S.reelT = 0;
+    reelFrom.copy(bPos);
+    reelTo.copy(_tip);
+    audio.play('reel');
+  }
+  function startCharge() {
+    S.state = 'charge';
+    S.power = 0;
+    S.chargeDir = 1;
+    audio.play('ui');
+  }
+  function cast() {
+    const g = getGear();
+    if (!g.bait.rigs?.includes(S.rig)) {
+      ui.toast(`${g.bait.name} no vale para ${rigById(S.rig).name}`, 'bad');
+      toIdle();
+      return;
+    }
+    if (!onCast(g.bait)) { toIdle(); return; }
+    S.activeGear = g;
+    const pr = predict(S.power, castSpeed(g));
+    S.castDist = pr.dist;
+    bPos.copy(_tip);
+    camera.getWorldDirection(_dir);
+    _dir.y = 0;
+    _dir.normalize();
+    bVel.copy(_dir).multiplyScalar(pr.vx);
+    bVel.y = pr.vy;
+    S.state = 'fly';
+    S.rodKick = 1;
+    audio.play('cast');
+    ui.setPower(null);
+    dots.visible = false;
+  }
+
+  // Al terminar la vista cenital del señuelo
+  function onLureArrive(struck) {
+    rod.visible = true;
+    if (struck) startBiteFromLure();
+    else { toIdle(); ui.toast('Nada picó al señuelo: vuelve a lanzar', 'normal'); }
+  }
+  function startLureView() {
+    S.state = 'lureView';
+    rod.visible = false;
+    bobber.visible = false;
+    quill.visible = false;
+    lureView.start(S.landedZone.reach, S.landedZone.color, onLureArrive);
+  }
+
+  function pressDown() {
+    if (isBlocked()) return;
+    if (S.state === 'idle') startCharge();
+    else if (S.state === 'wait') {
+      if (S.rig === 'fondo' && S.fondoFakeT > 0) scareFondo();
+      else retrieve();
+    }
+    else if (S.state === 'lureView') lureView.twitch();
+    else if (S.state === 'bite') hook();
+    else if (S.state === 'fight') S.reeling = true;
+    else if (S.state === 'catch') dismissCatch();
+  }
+  function pressUp() {
+    if (S.state === 'charge') { if (isBlocked()) toIdle(); else cast(); }
+    else if (S.state === 'fight') S.reeling = false;
+  }
+  bindInput(stage.renderer.domElement, { S, pressDown, pressUp, toIdle, setRig });
+
+  function update(dt, t) {
+    const gear = getGear();
+    // La vista cenital lleva su propia cámara y su propio control
+    if (S.state === 'lureView') {
+      lureView.setPointer(S.lurePointer.x, S.lurePointer.y);
+      lureView.update(dt, t);
+      ui.setFight(false);
+      return;
+    }
+    S.yaw += (S.yawTarget - S.yaw) * (1 - Math.exp(-10 * dt));
+    S.pitch += (S.pitchTarget - S.pitch) * (1 - Math.exp(-10 * dt));
+    camera.rotation.set(S.basePitch + S.pitch, S.baseYaw + S.yaw, 0);
+    S.rodLift = Math.max(0, S.rodLift - dt * 1.6);
+    rod.position.y = -0.46 - S.rodLift * 0.55;
+    let rp = ROD_BASE_PITCH + S.rodLift * 0.5;
+    if (S.state === 'charge') rp += S.power * 0.35;
+    if (S.state === 'fight') rp += S.fightTension * 0.6;
+    if (S.rig === 'fondo' && S.state === 'wait') rp += S.fondoFakeT > 0 ? 0.12 : 0;
+    rp -= S.rodKick * 0.3;
+    S.rodKick = Math.max(0, S.rodKick - dt * 3);
+    rod.rotation.x += (rp - rod.rotation.x) * (1 - Math.exp(-14 * dt));
+    const pulling = S.state === 'fight' && S.fightPhase === 'pull';
+    S.shake = pulling ? 0.005 : 0;
+    camera.rotation.z = Math.sin(t * 40) * S.shake;
+    camera.updateMatrixWorld();
+    tip.getWorldPosition(_tip);
+    if (S.state === 'charge') {
+      updateCharge(dt, t, gear);
+    } else if (S.state === 'fly') {
+      bVel.y -= CAST.gravity * dt;
+      bPos.addScaledVector(bVel, dt);
+      bobber.position.copy(bPos);
+      bobber.rotation.x += dt * 9;
+      if (bPos.y <= waveHeight(bPos.x, bPos.z, t)) {
+        land(t);
+        if (S.rig === 'senuelo') startLureView();
+      }
+    } else if (S.state === 'wait') {
+      updateWait(dt, t);
+      if (S.rig === 'fondo') {
+        // La veleta flota sobre el cebo hundido y tiembla con los toques falsos
+        const surf = waveHeight(bPos.x, bPos.z, t);
+        quill.position.set(bPos.x, surf + 0.02 - (S.fondoFakeT > 0 ? 0.05 : 0), bPos.z);
+      }
+    } else if (S.state === 'bite') {
+      S.biteT -= dt;
+      const surf = waveHeight(bPos.x, bPos.z, t);
+      bPos.y = (S.rig === 'fondo' ? surf - 0.3 : surf - 0.24) + Math.sin(t * 30) * 0.03;
+      bobber.position.copy(bPos);
+      if (S.rig === 'fondo') quill.position.set(bPos.x, surf - 0.12, bPos.z);
+      if (S.biteT <= 0) {
+        if (S.rig === 'senuelo') {
+          audio.play('escape');
+          ui.toast('Se fue tras el señuelo… síguele trabajando', 'warn');
+          startLureView();
+        } else missed();
+      }
+    } else if (S.state === 'fight') {
+      updateFight(dt, t);
+    } else if (S.state === 'reel') {
+      S.reelT += dt / S.reelDur;
+      const k = Math.min(1, S.reelT);
+      const e = 1 - (1 - k) * (1 - k);
+      bPos.lerpVectors(reelFrom, reelTo, e);
+      bPos.y = Math.max(bPos.y, waveHeight(bPos.x, bPos.z, t) + 0.02);
+      bobber.position.copy(bPos);
+      if (k >= 1) toIdle();
+    } else if (S.state === 'catch' && S.catchMesh) {
+      updateCatch(dt, t);
+    }
+    const inWater = S.state === 'fly' || S.state === 'wait' || S.state === 'bite' || S.state === 'fight' || S.state === 'reel';
+    // Figura según mecánica: bolla, veleta o nada (el señuelo vive en la vista cenital)
+    bobber.visible = inWater && S.rig === 'bolla';
+    quill.visible = (S.state === 'wait' || S.state === 'bite') && S.rig === 'fondo';
+    line.visible = inWater;
+    if (inWater) {
+      const sag = S.state === 'fight' ? 0.06 * (1 - S.fightTension) : (S.state === 'wait' && S.rig !== 'fondo') ? 0.18 : 0.06;
+      updateLine(_tip, bPos, sag);
+    }
+    const showRing = S.state === 'charge' || ((S.state === 'wait' || S.state === 'bite') && S.rig === 'bolla');
+    if (showRing) {
+      ring.visible = true;
+      const surf = waveHeight(bPos.x, bPos.z, t);
+      ring.position.set(bPos.x, surf + 0.04, bPos.z);
+      ring.material.color.set((S.landedZone ?? getZone()).color);
+      ring.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
+    } else if (S.state !== 'charge') {
+      ring.visible = false;
+    }
+    if (S.state !== 'charge') {
+      dots.visible = false;
+      ui.setPower(null);
+    }
+    if (S.state !== 'charge' && S.state !== 'wait' && S.state !== 'bite') ui.setZone(null);
+    ui.setFight(S.state === 'fight');
+    const hint = S.state === 'catch' && !S.cardShown ? HINT_LANDED : HINTS[S.state];
+    ui.setHint(hint, S.state === 'bite' ? 'bite' : 'normal');
+  }
+  return {
+    update,
+    setRig,
+    get state() { return S.state; },
+    // Mientras la vista cenital mueve la cámara, el bucle no debe pisarla
+    get cameraOverride() { return S.state === 'lureView'; },
+    enter(pose) {
+      S.active = true;
+      this.reset();
+      rod.visible = true;
+      S.rodLift = 1;
+      S.rig = 'bolla';
+      ui.setRig('bolla');
+      S.baseYaw = pose?.yaw ?? 0;
+      S.basePitch = pose?.pitch ?? -0.05;
+      S.yaw = S.yawTarget = 0;
+      S.pitch = S.pitchTarget = 0;
+    },
+    exit() {
+      S.active = false;
+      this.reset();
+      rod.visible = false;
+    },
+    cancel() {
+      if (S.state === 'charge') toIdle();
+      else if (S.state === 'fly' || S.state === 'wait' || S.state === 'bite') retrieve();
+      else if (S.state === 'catch') dismissCatch();
+    },
+    dismissCatch,
+    reset() {
+      if (S.catchMesh) { scene.remove(S.catchMesh); S.catchMesh = null; }
+      S.pendingCatch = null;
+      S.catchData = null;
+      S.landedZone = null;
+      S.cardShown = false;
+      ui.hideCard();
+      toIdle();
+    },
+    get lure() {
+      return S.state === 'wait' || S.state === 'bite' || S.state === 'fight' ? bPos : null;
+    },
+  };
+}

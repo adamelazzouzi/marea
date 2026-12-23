@@ -1,0 +1,197 @@
+import {
+  SPECIES, BAITS, TIME, QUALITY, DEFAULT_QUALITY, TOTAL_SPECIES, WORLD, SAIL, isAvailable,
+} from './config.js';
+
+// ---------- Guardado ----------
+const KEY = 'marea-save-v1';
+export const SAVE_EVERY = 5;
+const MAX_FILE = 256 * 1024;
+const MAX_ENTRIES = TOTAL_SPECIES;
+const BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
+const BAIT_IDS = new Set(BAITS.map((b) => b.id));
+const SPEED_KEYS = Object.keys(TIME.speeds);
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const r3 = (v) => Math.round(v * 1000) / 1000;
+
+export function serialize(game, { hour, speed, quality, seated, spot, sailing, boat, player }) {
+  return {
+    app: 'marea',
+    v: 1,
+    savedAt: Date.now(),
+    coins: Math.round(game.coins),
+    catches: game.catches,
+    rod: game.rod,
+    reel: game.reel,
+    line: game.line,
+    bait: game.bait,
+    day: game.day,
+    hour: r3(hour),
+    speed,
+    quality,
+    playtime: Math.round(game.playtime),
+    earned: Math.round(game.earned),
+    completed: !!game.completed,
+    best: game.best ? { id: game.best.id, cm: game.best.cm } : null,
+    rey: game.rey ? { cm: game.rey.cm, kg: r3(game.rey.kg) } : null,
+    collection: [...game.collection].map(([id, e]) => [id, e.count, e.bestCm]),
+    seated: !!seated,
+    spot: spot === 'boat' ? 'boat' : 'chair',
+    sailing: !!sailing,
+    boatUnlocked: !!game.boatUnlocked,
+    shoreDone: !!game.shoreDone,
+    seaDone: !!game.seaDone,
+    allDone: !!game.allDone,
+    boat: { x: r3(boat.x), z: r3(boat.z), heading: r3(boat.heading) },
+    player: {
+      x: r3(player.x), y: r3(player.y), z: r3(player.z),
+      yaw: r3(player.yaw), pitch: r3(player.pitch),
+    },
+  };
+}
+
+export function validate(raw) {
+  if (!raw || typeof raw !== 'object' || raw.app !== 'marea' || raw.v !== 1) {
+    throw new Error('No es una partida de Marea');
+  }
+  const num = (x, lo, hi, name) => {
+    if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error(`Dato no válido: ${name}`);
+    return clamp(x, lo, hi);
+  };
+  const int = (x, lo, hi, name) => Math.round(num(x, lo, hi, name));
+  // NUEVO tope: el equipo llega ahora a nivel 6
+  const rod = int(raw.rod, 1, 6, 'caña');
+  const reel = int(raw.reel ?? 1, 1, 6, 'carrete');
+  const line = int(raw.line, 1, 6, 'sedal');
+  let bait = BAIT_IDS.has(raw.bait) ? raw.bait : 'pan';
+  const baitDef = BAITS.find((b) => b.id === bait);
+  if (baitDef && baitDef.reqRod > rod) bait = 'pan';
+  if (!Array.isArray(raw.collection)) throw new Error('Cuaderno no válido');
+  const collection = [];
+  const seen = new Set();
+  for (const entry of raw.collection.slice(0, MAX_ENTRIES * 2)) {
+    if (!Array.isArray(entry) || entry.length !== 3) continue;
+    const [id, count, bestCm] = entry;
+    const sp = BY_ID.get(id);
+    if (!sp || seen.has(id)) continue;
+    seen.add(id);
+    collection.push([id, int(count, 1, 1e6, 'capturas'), int(bestCm, sp.minCm, sp.maxCm, 'tamaño')]);
+    if (collection.length >= MAX_ENTRIES) break;
+  }
+  let best = null;
+  if (raw.best && typeof raw.best === 'object') {
+    const sp = BY_ID.get(raw.best.id);
+    if (sp) best = { id: sp.id, name: sp.name, cm: int(raw.best.cm, sp.minCm, sp.maxCm, 'mejor pieza') };
+  }
+  const reySp = SPECIES.find((s) => s.legend);
+  let rey = null;
+  if (raw.rey && typeof raw.rey === 'object') {
+    rey = { cm: int(raw.rey.cm, reySp.minCm, reySp.maxCm, 'tamaño del Rey'), kg: num(raw.rey.kg, 0, 500, 'peso del Rey') };
+  }
+  const completed = !!raw.completed;
+  let boatUnlocked = !!raw.boatUnlocked;
+  let shoreDone = !!raw.shoreDone;
+  let seaDone = !!raw.seaDone;
+  let allDone = !!raw.allDone;
+  if (completed) {
+    for (const sp of SPECIES) {
+      if (!isAvailable(sp) && !sp.legend) continue;
+      if (!seen.has(sp.id)) { seen.add(sp.id); collection.push([sp.id, 1, sp.minCm]); }
+    }
+    if (!rey) rey = { cm: reySp.minCm, kg: 30 };
+    if (!best || best.cm < rey.cm) best = { id: reySp.id, name: reySp.name, cm: rey.cm };
+    boatUnlocked = true; shoreDone = true; seaDone = true; allDone = true;
+  }
+  let player = { ...WORLD.spawn };
+  if (raw.player && typeof raw.player === 'object') {
+    try {
+      player = {
+        x: num(raw.player.x, -42, 42, 'posición X'),
+        y: num(raw.player.y, 0, 12, 'posición Y'),
+        z: num(raw.player.z, -8, 74, 'posición Z'),
+        yaw: num(raw.player.yaw, -1e4, 1e4, 'giro'),
+        pitch: num(raw.player.pitch, -1.45, 1.45, 'inclinación'),
+      };
+    } catch { player = { ...WORLD.spawn }; }
+  }
+  let boat = { x: WORLD.mooring.x, z: WORLD.mooring.z, heading: WORLD.mooring.heading };
+  if (raw.boat && typeof raw.boat === 'object') {
+    try {
+      boat = {
+        x: num(raw.boat.x, -SAIL.bounds, SAIL.bounds, 'barca X'),
+        z: num(raw.boat.z, -160, 40, 'barca Z'),
+        heading: num(raw.boat.heading, -1e4, 1e4, 'rumbo'),
+      };
+    } catch { /* amarre por defecto */ }
+  }
+  const spot = raw.spot === 'boat' ? 'boat' : 'chair';
+  let sailing = !!raw.sailing;
+  let seated = !!raw.seated;
+  if (!boatUnlocked) { sailing = false; if (spot === 'boat') seated = false; }
+  if (sailing && seated) sailing = false;
+
+  return {
+    savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : Date.now(),
+    coins: int(raw.coins, 0, 1e12, 'monedas'),
+    catches: int(raw.catches, 0, 1e6, 'capturas'),
+    rod, reel, line, bait,
+    day: int(raw.day, 1, 1e6, 'día'),
+    hour: num(raw.hour, 0, 24, 'hora') % 24,
+    speed: SPEED_KEYS.includes(raw.speed) ? raw.speed : TIME.defaultSpeed,
+    quality: Object.prototype.hasOwnProperty.call(QUALITY, raw.quality) ? raw.quality : DEFAULT_QUALITY,
+    playtime: num(raw.playtime, 0, 1e7, 'tiempo jugado'),
+    earned: int(raw.earned, 0, 1e12, 'monedas ganadas'),
+    completed, best, rey, collection,
+    seated, spot, sailing, boat,
+    boatUnlocked, shoreDone, seaDone, allDone,
+    player,
+  };
+}
+
+export function readLocal() {
+  try {
+    const s = localStorage.getItem(KEY);
+    return s ? validate(JSON.parse(s)) : null;
+  } catch { return null; }
+}
+export function writeLocal(data) {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  catch { return false; }
+}
+
+export function downloadJson(data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `marea-dia-${data.day}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function pickFile() {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    const done = (value) => { input.remove(); resolve(value); };
+    input.addEventListener('cancel', () => done(null), { once: true });
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return done(null);
+      if (file.size > MAX_FILE) { input.remove(); return reject(new Error('El archivo es demasiado grande')); }
+      try {
+        const text = await file.text();
+        const data = validate(JSON.parse(text));
+        input.remove();
+        resolve(data);
+      } catch (e) {
+        input.remove();
+        reject(e instanceof SyntaxError ? new Error('El archivo no es un JSON válido') : e);
+      }
+    }, { once: true });
+    input.click();
+  });
+}

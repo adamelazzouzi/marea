@@ -1,0 +1,264 @@
+import * as THREE from 'three';
+import { waveHeight } from '../config.js';
+
+// ---------- Vista de señuelo ----------
+// Minijuego cenital: la cámara sube sobre la zona, el puntero mueve la cucharilla
+// y las sombras de los peces se interesan al acercarte moviéndote. Un clic sacude
+// el señuelo y dispara el interés; cuando una sombra embiste, la cámara vuelve.
+const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export function createLureView({ scene, camera, ui, audio, particles, tackle, S }) {
+  const lure = tackle.lure;
+  const INTRO = 0.8, OUTRO = 0.55, STRIKE_HOLD = 0.3, MAX_PLAY = 30;
+
+  let phase = 'idle';      // idle | intro | play | strike | outro
+  let tPhase = 0;
+  let struck = false;
+  let onArrive = null;
+  let playT = 0;
+
+  const center = new THREE.Vector3();
+  let areaRadius = 12;
+
+  const camStart = new THREE.Vector3();
+  const quatStart = new THREE.Quaternion();
+  const camTop = new THREE.Vector3();
+  const quatTop = new THREE.Quaternion();
+  const lookTarget = new THREE.Vector3();
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+
+  const lurePos = new THREE.Vector3();
+  const lureTarget = new THREE.Vector3();
+  const lastPos = new THREE.Vector3();
+  const lureVel = new THREE.Vector3();
+  let lureSpeed = 0;
+  let pointer = { x: 0, y: 0 };
+
+  const raycaster = new THREE.Raycaster();
+  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ndc = new THREE.Vector2();
+  const hit = new THREE.Vector3();
+  const _to = new THREE.Vector3();
+  const _back = new THREE.Vector3();
+
+  // Área de juego: un anillo en el color de la zona
+  const areaRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.96, 1, 72).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x3ee6a8, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide })
+  );
+  areaRing.renderOrder = 2;
+  areaRing.visible = false;
+  scene.add(areaRing);
+
+  // Sombras de peces que deambulan por el área
+  const FISH_COUNT = 5;
+  const shadowGeo = new THREE.CircleGeometry(1, 20);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x06121e, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const fish = [];
+  for (let i = 0; i < FISH_COUNT; i++) {
+    const m = new THREE.Mesh(shadowGeo, shadowMat);
+    const s = 0.9 + Math.random() * 0.7;
+    m.scale.set(s, 1, s * 0.45);
+    m.renderOrder = 1;
+    m.visible = false;
+    scene.add(m);
+    fish.push({ mesh: m, pos: new THREE.Vector3(), vel: new THREE.Vector3(), interest: 0, dart: false, dartT: 0, wanderT: Math.random() * 2 });
+  }
+
+  function scatter() {
+    for (const f of fish) {
+      const a = Math.random() * Math.PI * 2;
+      const r = (0.25 + Math.random() * 0.7) * areaRadius;
+      f.pos.set(center.x + Math.cos(a) * r, 0, center.z + Math.sin(a) * r);
+      const wa = Math.random() * Math.PI * 2;
+      f.vel.set(Math.cos(wa), 0, Math.sin(wa)).multiplyScalar(0.6 + Math.random() * 1.4);
+      f.interest = 0; f.dart = false; f.dartT = 0; f.wanderT = Math.random() * 2;
+      f.mesh.visible = true;
+    }
+  }
+
+  function start(reach, zoneColor, cb) {
+    center.copy(S.bPos); center.y = 0;
+    // El Mar Abierto tiene un área más amplia que la Orilla
+    areaRadius = reach >= 34 ? 16 : 11;
+    onArrive = cb;
+    struck = false;
+    playT = 0;
+    lureSpeed = 0;
+    camStart.copy(camera.position);
+    quatStart.copy(camera.quaternion);
+    const H = areaRadius * 1.35;
+    camTop.set(center.x, center.y + H, center.z + H * 0.3);
+    lookTarget.copy(center);
+    _m.lookAt(camTop, lookTarget, camera.up);
+    quatTop.setFromRotationMatrix(_m);
+    areaRing.position.set(center.x, 0.34, center.z);
+    areaRing.scale.setScalar(areaRadius);
+    areaRing.material.color.set(zoneColor);
+    areaRing.visible = true;
+    lurePos.copy(center);
+    lureTarget.copy(center);
+    lastPos.copy(center);
+    lure.visible = true;
+    scatter();
+    phase = 'intro'; tPhase = 0;
+    ui.setHint('Mueve el señuelo con el ratón · acércalo a las sombras · clic para sacudir', 'normal');
+    ui.setZone(null);
+  }
+
+  function setPointer(nx, ny) { pointer.x = nx; pointer.y = ny; }
+
+  function pointerToWorld() {
+    ndc.set(pointer.x, pointer.y);
+    raycaster.setFromCamera(ndc, camera);
+    if (!raycaster.ray.intersectPlane(waterPlane, hit)) return false;
+    const dx = hit.x - center.x, dz = hit.z - center.z;
+    const d = Math.hypot(dx, dz);
+    if (d > areaRadius) {
+      hit.x = center.x + (dx / d) * areaRadius;
+      hit.z = center.z + (dz / d) * areaRadius;
+    }
+    return true;
+  }
+
+  function twitch() {
+    if (phase !== 'play') return;
+    audio.play('reel');
+    particles.ring(lurePos, 0.6);
+    for (const f of fish) {
+      if (f.dart) continue;
+      if (f.pos.distanceTo(lurePos) < areaRadius * 0.55) f.interest = Math.min(1.25, f.interest + 0.34);
+    }
+  }
+
+  function end() {
+    phase = 'idle';
+    areaRing.visible = false;
+    lure.visible = false;
+    for (const f of fish) f.mesh.visible = false;
+  }
+
+  function doStrike() {
+    if (struck) return;
+    struck = true;
+    phase = 'strike'; tPhase = 0;
+    audio.play('bite');
+    particles.splash(lurePos, 18, 0xcfeef2, 1.2);
+    particles.ring(lurePos, 1.8);
+    ui.bite(true, false);
+  }
+
+  function updateLureVisual(t) {
+    lure.position.set(lurePos.x, waveHeight(lurePos.x, lurePos.z, t) + 0.04, lurePos.z);
+    lure.rotation.y += 0.08 + lureSpeed * 0.02;
+  }
+
+  function update(dt, t) {
+    if (phase === 'idle') return false;
+    tPhase += dt;
+
+    if (phase === 'intro') {
+      const k = smooth(clamp(tPhase / INTRO, 0, 1));
+      camera.position.lerpVectors(camStart, camTop, k);
+      _m.lookAt(camera.position, lookTarget, camera.up);
+      _q.setFromRotationMatrix(_m);
+      camera.quaternion.slerpQuaternions(quatStart, _q, k);
+      updateLureVisual(t);
+      if (tPhase >= INTRO) { phase = 'play'; tPhase = 0; }
+      return true;
+    }
+
+    if (phase === 'play') {
+      playT += dt;
+      if (pointerToWorld()) lureTarget.set(hit.x, 0, hit.z);
+      // El señuelo nada hacia donde apunta el puntero
+      _to.subVectors(lureTarget, lurePos); _to.y = 0;
+      const dist = _to.length();
+      if (dist > 0.001) {
+        const step = Math.min(dist, 7.5 * dt);
+        lurePos.addScaledVector(_to.normalize(), step);
+      }
+      lureVel.subVectors(lurePos, lastPos).divideScalar(Math.max(dt, 1e-4));
+      lureSpeed = lureVel.length();
+      lastPos.copy(lurePos);
+      S.bPos.copy(lurePos);
+
+      let maxInterest = 0;
+      let struckNow = false;
+      for (const f of fish) {
+        if (f.dart) {
+          f.dartT += dt;
+          _to.subVectors(lurePos, f.pos); _to.y = 0;
+          const d = _to.length();
+          if (d > 0.05) f.pos.addScaledVector(_to.normalize(), 7 * dt);
+          if (d < 0.6 || f.dartT > 0.7) struckNow = true;
+        } else {
+          f.wanderT -= dt;
+          if (f.wanderT <= 0) {
+            f.wanderT = 1.2 + Math.random() * 2.2;
+            const a = Math.random() * Math.PI * 2;
+            f.vel.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.6 + Math.random() * 1.4);
+          }
+          const d = f.pos.distanceTo(lurePos);
+          const moving = lureSpeed > 0.6;
+          if (d < areaRadius * 0.5 && moving) {
+            f.interest += dt * (0.22 + (1 - d / (areaRadius * 0.5)) * 0.5);
+          } else {
+            f.interest -= dt * 0.18;
+          }
+          f.interest = clamp(f.interest, 0, 1.25);
+          if (f.interest > 0.5) {
+            _to.subVectors(lurePos, f.pos); _to.y = 0;
+            const dd = _to.length();
+            if (dd > 0.5) f.vel.lerp(_to.normalize().multiplyScalar(1.8), 0.06);
+          }
+          if (f.interest >= 1.0) { f.dart = true; f.dartT = 0; }
+        }
+        f.pos.addScaledVector(f.vel, dt);
+        const dc = Math.hypot(f.pos.x - center.x, f.pos.z - center.z);
+        if (dc > areaRadius * 0.95) {
+          _back.set(center.x - f.pos.x, 0, center.z - f.pos.z).normalize();
+          f.vel.lerp(_back.multiplyScalar(1.6), 0.12);
+        }
+        f.mesh.position.set(f.pos.x, waveHeight(f.pos.x, f.pos.z, t) - 0.04, f.pos.z);
+        f.mesh.rotation.y = Math.atan2(-f.vel.z, f.vel.x) - Math.PI / 2;
+        if (!f.dart) maxInterest = Math.max(maxInterest, f.interest);
+      }
+      if (struckNow) doStrike();
+      ui.setPower(maxInterest);
+      updateLureVisual(t);
+      if (playT > MAX_PLAY) { struck = false; phase = 'outro'; tPhase = 0; ui.bite(false); ui.setPower(null); }
+      return true;
+    }
+
+    if (phase === 'strike') {
+      updateLureVisual(t);
+      if (tPhase >= STRIKE_HOLD) { phase = 'outro'; tPhase = 0; ui.bite(false); ui.setPower(null); }
+      return true;
+    }
+
+    if (phase === 'outro') {
+      const k = smooth(clamp(tPhase / OUTRO, 0, 1));
+      camera.position.lerpVectors(camTop, camStart, k);
+      camera.quaternion.slerpQuaternions(quatTop, quatStart, k);
+      updateLureVisual(t);
+      if (tPhase >= OUTRO) {
+        S.bPos.copy(lurePos);
+        const cb = onArrive;
+        const did = struck;
+        end();
+        cb?.(did);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  return {
+    start, setPointer, twitch, update, end,
+    get active() { return phase !== 'idle'; },
+  };
+}

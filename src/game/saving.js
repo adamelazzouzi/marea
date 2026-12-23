@@ -1,0 +1,176 @@
+import { TIME, WORLD } from '../config.js';
+import { serialize, writeLocal, downloadJson, pickFile } from '../save.js';
+
+// ---------- Guardar, importar y partida nueva ----------
+export function createSaving(app) {
+  const snap = () => serialize(app.game, {
+    hour: app.daynight.hour,
+    speed: app.speedKey,
+    quality: app.quality,
+    seated: app.mode === 'fish',
+    spot: app.spot,
+    sailing: app.mode === 'sail',
+    boat: app.boat.pose(),
+    player: app.player.pose(),
+  });
+
+  function saveNow(manual = false) {
+    if (!app.started || app.loading || app.cinema.busy) return false;
+    const ok = writeLocal(app.snap());
+    if (ok) {
+      app.ui.setSaved();
+      if (manual) { app.audio.play('ok'); app.ui.toast('Partida guardada'); }
+    } else if (manual || !app.saveWarned) {
+      app.saveWarned = true;
+      app.ui.toast('No se puede guardar en este navegador (usa Exportar)', 'bad');
+    }
+    return ok;
+  }
+
+  function doExport() {
+    downloadJson(app.snap());
+    app.audio.play('ok');
+    app.ui.toast('Partida exportada');
+  }
+
+  async function doImport() {
+    try {
+      const data = await pickFile();
+      if (!data) return;
+      app.applyData(data);
+      app.started = true;
+      app.menu.close();
+      app.music.set('game');
+      app.saveNow();
+      app.audio.play('unlock');
+      app.ui.toast('Partida importada');
+      if (app.mode === 'walk') app.player.lock(() => app.ui.setResume(true));
+    } catch (e) {
+      app.audio.play('deny');
+      app.ui.toast(e.message || 'No se pudo importar la partida', 'bad');
+    }
+  }
+
+  function enterChair() {
+    app.spot = 'chair';
+    app.mode = 'fish';
+    app.player.setPose(WORLD.stand.x, WORLD.stand.y, WORLD.stand.z, WORLD.stand.yaw, -0.02);
+    app.stage.camera.position.set(WORLD.seat.x, WORLD.seat.y, WORLD.seat.z);
+    app.stage.camera.rotation.set(WORLD.seat.pitch, WORLD.seat.yaw, 0);
+    app.fishing.enter({ yaw: WORLD.seat.yaw, pitch: WORLD.seat.pitch });
+    app.ui.setMode('fish');
+  }
+
+  function enterBoatSeat() {
+    app.spot = 'boat';
+    app.mode = 'fish';
+    app.boat.anchor();
+    const p = app.boat.seatPose();
+    app.player.setPose(WORLD.pierReturn.x, WORLD.pierReturn.y, WORLD.pierReturn.z, WORLD.pierReturn.yaw, -0.02);
+    app.stage.camera.position.set(p.x, p.y, p.z);
+    app.stage.camera.rotation.set(p.pitch, p.yaw, 0);
+    app.fishing.enter({ yaw: p.yaw, pitch: p.pitch });
+    app.ui.setMode('fish');
+  }
+
+  function enterSail(d) {
+    app.mode = 'sail';
+    app.spot = 'boat';
+    app.boat.setPose(d.boat);
+    app.boat.board();
+    app.player.setPose(WORLD.pierReturn.x, WORLD.pierReturn.y, WORLD.pierReturn.z, WORLD.pierReturn.yaw, -0.02);
+    const p = app.boat.seatPose();
+    app.stage.camera.position.set(p.x, p.y, p.z);
+    app.stage.camera.rotation.set(p.pitch, p.yaw, 0);
+    app.fishing.exit();
+    app.ui.setMode('sail');
+    app.ui.setHint('W/S remar · A/D girar · E pescar en el círculo o bajar al muelle', 'normal');
+  }
+
+  function applyData(d) {
+    app.loading = true;
+    const g = app.game;
+    g.coins = d.coins; g.catches = d.catches;
+    g.rod = d.rod; g.reel = d.reel; g.line = d.line; g.bait = d.bait;
+    g.day = d.day; g.playtime = d.playtime; g.earned = d.earned;
+    g.best = d.best; g.completed = d.completed; g.rey = d.rey;
+    g.boatUnlocked = d.boatUnlocked; g.shoreDone = d.shoreDone;
+    g.seaDone = d.seaDone; g.allDone = d.allDone;
+    g.collection.clear();
+    for (const [id, count, bestCm] of d.collection) g.collection.set(id, { count, bestCm });
+    app.affordSeen.rod = g.rod;
+    app.affordSeen.reel = g.reel;
+    app.affordSeen.line = g.line;
+    app.dexAnnounced = g.allDone;
+    app.firstSitDone = g.catches > 0;
+    app.firstSailDone = g.boatUnlocked;
+    app.pendingEnding = false;
+    app.ui.closeCollection();
+    app.ui.closeAudio();
+    app.shop.close();
+    app.ending.hide();
+    app.daynight.setHour(d.hour);
+    app.speedKey = d.speed;
+    app.ui.setSpeedValue(app.speedKey);
+    app.applyQuality(d.quality);
+    app.boat.setUnlocked(g.boatUnlocked);
+    app.boat.moor();
+    if (d.seated && d.spot === 'boat' && g.boatUnlocked) enterBoatSeat();
+    else if (d.seated) enterChair();
+    else if (d.sailing && g.boatUnlocked) enterSail(d);
+    else {
+      app.mode = 'walk';
+      app.spot = 'chair';
+      app.fishing.exit();
+      app.player.setPose(d.player.x, d.player.y, d.player.z, d.player.yaw, d.player.pitch);
+      app.ui.setMode('walk');
+      app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+    }
+    app.syncHud();
+    app.loading = false;
+  }
+
+  function newGame() {
+    app.loading = true;
+    const g = app.game;
+    g.coins = 0; g.catches = 0;
+    g.rod = 1; g.reel = 1; g.line = 1; g.bait = 'pan';
+    g.collection.clear();
+    g.day = 1; g.playtime = 0; g.earned = 0; g.best = null;
+    g.completed = false; g.rey = null;
+    g.boatUnlocked = false; g.shoreDone = false; g.seaDone = false; g.allDone = false;
+    app.affordSeen.rod = 1;
+    app.affordSeen.reel = 1;
+    app.affordSeen.line = 1;
+    app.dexAnnounced = false;
+    app.firstSitDone = false;
+    app.firstSailDone = false;
+    app.pendingEnding = false;
+    app.mode = 'walk';
+    app.spot = 'chair';
+    app.fishing.exit();
+    app.boat.setUnlocked(false);
+    app.boat.moor();
+    app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
+    app.ui.closeCollection();
+    app.ui.closeAudio();
+    app.shop.close();
+    app.ending.hide();
+    app.daynight.setHour(TIME.startHour);
+    app.speedKey = TIME.defaultSpeed;
+    app.ui.setSpeedValue(app.speedKey);
+    app.ui.setMode('walk');
+    app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+    app.loading = false;
+    app.started = true;
+    app.menu.close();
+    app.music.set('game');
+    app.syncHud();
+    app.saveNow();
+    app.audio.play('unlock');
+    app.ui.toast('Despiertas en tu choza. El muelle te espera al sur.', 'warn');
+    app.player.lock(() => app.ui.setResume(true));
+  }
+
+  return { snap, saveNow, doExport, doImport, applyData, newGame };
+}

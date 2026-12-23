@@ -1,0 +1,129 @@
+import { CAST, FIGHT, waveHeight } from '../config.js';
+import { rollCatch } from '../fish.js';
+
+// ---------- Caída, espera y picada ----------
+// Bolla: corcho que se hunde. Fondo: toques falsos + veleta que se hunde.
+// El señuelo no pasa por aquí: lo lleva la vista cenital (lureview.js).
+export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, distFromCamera, toIdle }) {
+  const { bPos } = S;
+  const { bobber } = tackle;
+
+  function scheduleWait() {
+    S.waitT = 0;
+    const mul = S.activeGear.bait.biteMul ?? 1;
+    const zone = S.landedZone ?? getZone();
+    const far = Math.min(1, S.castDist / zone.reach);
+    const zoneWait = zone.id === 'medio' ? 1.4 : 0;
+    S.biteAt = (2.5 + Math.random() * 4 + zoneWait + far * CAST.deepWaitBonus) * mul;
+    S.nibbles = [];
+    const n = Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      S.nibbles.push({ at: 0.4 + Math.random() * Math.max(0.3, S.biteAt - 0.9), done: false });
+    }
+    S.nibbles.sort((x, y) => x.at - y.at);
+  }
+
+  function scheduleFondoWait() {
+    S.waitT = 0;
+    S.fondoFakeT = 0;
+    const mul = S.activeGear.bait.biteMul ?? 1;
+    S.biteAt = (3.5 + Math.random() * 4) * mul;
+    S.nibbles = [];
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      S.nibbles.push({ at: 0.6 + Math.random() * Math.max(0.5, S.biteAt - 1.2), done: false });
+    }
+    S.nibbles.sort((x, y) => x.at - y.at);
+  }
+
+  function land(t) {
+    const surf = waveHeight(bPos.x, bPos.z, t);
+    bPos.y = surf + 0.02;
+    particles.splash(bPos, 14, 0xcfeef2, 1);
+    particles.ring(bPos, 1);
+    audio.play('splash');
+    S.landedZone = getZone();
+    ui.setZone(S.landedZone, distFromCamera(bPos));
+    if (S.rig === 'senuelo') return;
+    S.state = 'wait';
+    if (S.rig === 'fondo') {
+      scheduleFondoWait();
+      ui.setHint('Cebo en el fondo. No claves en los toquecitos: espera a que la veleta se hunda', 'normal');
+    } else {
+      scheduleWait();
+    }
+  }
+
+  function updateWait(dt, t) {
+    S.waitT += dt;
+    const isFondo = S.rig === 'fondo';
+    for (const nb of S.nibbles) {
+      if (!nb.done && S.waitT >= nb.at) {
+        nb.done = true;
+        S.dipT = isFondo ? 0.18 : 0.25;
+        if (isFondo) S.fondoFakeT = FIGHT.fondo.fakeWindow;
+        audio.play('nibble');
+        if (!isFondo) particles.ring(bPos, 0.4);
+      }
+    }
+    if (S.fondoFakeT > 0) S.fondoFakeT -= dt;
+    S.dipT = Math.max(0, S.dipT - dt);
+    const surf = waveHeight(bPos.x, bPos.z, t);
+    if (isFondo) {
+      bPos.y = surf - 0.5 + (S.dipT > 0 ? -0.05 : 0);
+    } else {
+      const dip = S.dipT > 0 ? -0.07 * (S.dipT / 0.25) : 0;
+      bPos.y = surf + 0.02 + dip;
+    }
+    bobber.position.copy(bPos);
+    if (S.waitT >= S.biteAt) startBite();
+  }
+
+  function startBite() {
+    // CORRECCIÓN: verificar que algo puede picar ANTES de mostrar la picada.
+    // Si rollCatch devuelve null (ningún pez cumple filtros), el sedal se recoge
+    // sin picada en lugar de inventar un pez que ignora las condiciones.
+    const g = S.activeGear;
+    const zone = S.landedZone ?? getZone();
+    const test = rollCatch(zone.id, g.bait, getHour(), getCaught(), 0, S.rig);
+    if (!test) {
+      audio.play('escape');
+      ui.toast('Nada ha picado: revisa el cebo, el aparejo y la hora en la guía', 'warn');
+      toIdle();
+      return;
+    }
+    S.pendingCatch = test;
+    S.state = 'bite';
+    S.biteT = S.rig === 'fondo' ? FIGHT.fondo.biteWindow : CAST.biteWindow;
+    ui.bite(true, false);
+    audio.play('bite');
+    particles.ring(bPos, 1.4);
+    particles.splash(bPos, 8, 0xcfeef2, 0.8);
+    if (S.rig === 'fondo') ui.toast('¡La veleta se hunde! Clava ahora', 'warn');
+  }
+
+  function startBiteFromLure() {
+    S.state = 'bite';
+    S.biteT = 0.9;
+    ui.bite(true, false);
+    audio.play('hook');
+  }
+
+  function scareFondo() {
+    audio.play('escape');
+    ui.toast('Era un toque falso: el pez se asustó', 'warn');
+    particles.ring(bPos, 0.5);
+    S.fondoFakeT = 0;
+    scheduleFondoWait();
+  }
+
+  function missed() {
+    ui.bite(false);
+    audio.play('escape');
+    ui.toast(S.rig === 'fondo' ? 'Se soltó de la curva… sigue esperando' : 'Se escapó… espera otra picada o recobra', 'warn');
+    S.state = 'wait';
+    if (S.rig === 'fondo') scheduleFondoWait(); else scheduleWait();
+  }
+
+  return { land, startBite, startBiteFromLure, missed, scareFondo, updateWait };
+}

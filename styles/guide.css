@@ -1,0 +1,86 @@
+/* Guía de pesca: el "manual del farero" (tecla G) */
+
+#guide {
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(680px, 94vw); max-height: 90dvh; z-index: 32;
+  display: none; flex-direction: column; overflow: hidden;
+  border: 1px solid rgba(216, 176, 106, .4); border-radius: 16px;
+  background:
+    radial-gradient(120% 80% at 12% 0%, rgba(216,176,106,.10), transparent 58%),
+    linear-gradient(180deg, #0c1c2c, #071320);
+  box-shadow: 0 40px 110px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.06);
+}
+#guide.on { display: flex; }
+
+.gd-cover {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 54px 14px 20px;
+  border-bottom: 1px solid rgba(216, 176, 106, .34);
+  background:
+    repeating-linear-gradient(135deg, rgba(255,255,255,.014) 0 3px, transparent 3px 7px),
+    linear-gradient(100deg, rgba(216,176,106,.14), rgba(95,208,255,.07) 52%, rgba(62,230,168,.10));
+}
+.gd-eyebrow { display: block; font-size: 9.5px; letter-spacing: .26em; text-transform: uppercase; color: #d8b06a; }
+.gd-title {
+  margin: 4px 0 0; font-size: clamp(19px, 3.4vw, 26px); font-weight: 800; letter-spacing: .03em;
+  background: linear-gradient(100deg, #fff6dd, #d8b06a 42%, #3ee6a8);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+#guide-close { position: absolute; top: 12px; right: 12px; }
+
+.gd-body { overflow-y: auto; padding: 16px 20px 20px; }
+
+.gd-sec { margin-bottom: 20px; }
+.gd-sec h2 {
+  margin: 0 0 12px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+  color: #d8b06a; padding-bottom: 6px; border-bottom: 1px solid rgba(216,176,106,.25);
+}
+
+/* ---------- Aparejos ---------- */
+.gd-rig {
+  background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px; padding: 13px 15px; margin-bottom: 10px;
+}
+.gd-rig-head { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }
+.gd-rig-icon { font-size: 26px; }
+.gd-rig-head h3 { margin: 0; font-size: 15px; letter-spacing: .02em; }
+.gd-key {
+  display: inline-block; margin-top: 2px; font-size: 10px; color: #04120c; font-weight: 800;
+  background: linear-gradient(100deg, #3ee6a8, #5fd0ff); border-radius: 12px; padding: 2px 8px;
+}
+.gd-row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; padding: 5px 0; font-size: 12.5px; }
+.gd-row i { font-style: normal; color: #8fa8b5; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
+.gd-row p { margin: 0; color: #c8dde4; line-height: 1.5; }
+
+/* ---------- Equipo ---------- */
+.gd-gear { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.gd-gear-item { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.09); border-radius: 11px; padding: 12px; }
+.gd-gear-item h4 { margin: 0 0 6px; font-size: 13.5px; }
+.gd-gear-item p { margin: 0; font-size: 11.5px; color: #c8dde4; line-height: 1.5; }
+.gd-gear-item b { color: #5fd0ff; }
+.gd-note { margin: 12px 0 0; font-size: 11.5px; color: #a9c2cc; line-height: 1.5; }
+.gd-note b { color: #ffd54a; }
+
+/* ---------- Cebos ---------- */
+.gd-baits { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.gd-bait {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.09);
+  border-radius: 9px; padding: 8px 11px; font-size: 12px;
+}
+.gd-bait-icon { font-size: 16px; }
+.gd-bait-name { font-weight: 700; flex: 1; }
+.gd-bait-rigs { letter-spacing: .1em; font-size: 13px; }
+.gd-bait-cost { color: #ffb347; font-weight: 700; font-size: 11px; }
+
+.gd-foot { margin: 8px 0 0; font-size: 11.5px; font-style: italic; color: #8fa8b5; text-align: center; }
+
+/* ---------- Scrollbar ---------- */
+.gd-body { scrollbar-width: thin; scrollbar-color: #d8b06a rgba(255,255,255,.05); }
+.gd-body::-webkit-scrollbar { width: 10px; }
+.gd-body::-webkit-scrollbar-track { background: rgba(255,255,255,.04); border-radius: 10px; }
+.gd-body::-webkit-scrollbar-thumb {
+  border-radius: 10px; border: 2px solid transparent; background-clip: padding-box;
+  background-image: linear-gradient(180deg, #d8b06a, #3ee6a8 60%, #5fd0ff);
+}
+.gd-body::-webkit-scrollbar-thumb:hover { background-image: linear-gradient(180deg, #f0cf94, #7dffc4 60%, #9fe8ff); }

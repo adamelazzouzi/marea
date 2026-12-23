@@ -1,0 +1,372 @@
+import {
+  RARITY, RARITY_ORDER, SPECIES, ZONES, BAITS, RODS, LINES, REELS, WINDOWS, RIGS,
+  SHORE_SPECIES, SEA_SPECIES, AVAILABLE_SPECIES,
+  speciesZone, isAvailable, zoneById, inWindow, rigById,
+} from '../config.js';
+import { canBite } from '../fish.js';
+import { $, hhmm, fmt } from './format.js';
+
+// ---------- Cuaderno de campo ----------
+// Cubierta con sello, pestañas, índice con buscador y filtros (zona, estado,
+// hora, aparejo), y fichas de espécimen que se abren con nota de campo y
+// condiciones en vivo.
+const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+const TABS = [
+  { id: 'peces', label: 'Especies', icon: '🐟' },
+  { id: 'zonas', label: 'Zonas', icon: '🗺' },
+  { id: 'equipo', label: 'Equipo', icon: '🎣' },
+  { id: 'camino', label: 'El camino', icon: '🧭' },
+];
+const STATUS = [
+  { id: 'all', label: 'Todas' },
+  { id: 'got', label: '✓ Registradas' },
+  { id: 'todo', label: '🔒 Pendientes' },
+  { id: 'now', label: '🎯 Ahora' },
+];
+const WINDOW_CHIPS = [{ id: 'all', label: 'Todas', color: '#9fb6c2' },
+  ...Object.entries(WINDOWS).map(([id, w]) => ({ id, label: `${w.icon} ${w.label}`, color: w.color }))];
+const RIG_CHIPS = [{ id: 'all', label: 'Todos', color: '#9fb6c2' },
+  ...RIGS.map((r) => ({ id: r.id, label: `${r.icon} ${r.name}`, color: '#3ee6a8' }))];
+
+function windowBadge(sp) {
+  const w = sp.window ? WINDOWS[sp.window] : null;
+  if (!w) return { label: '🌗 Siempre', color: '#9fb6c2', hours: 'cualquier hora' };
+  return { label: `${w.icon} ${w.label}`, color: w.color, hours: `${hhmm(w.from)}–${hhmm(w.to)}` };
+}
+function baitIcons(sp) {
+  if (!sp.baits) return '🍞 🪱 🦐 ✨';
+  return sp.baits.map((id) => BAITS.find((b) => b.id === id)?.icon ?? id).join(' ');
+}
+function baitNames(sp) {
+  if (!sp.baits) return 'cualquier cebo';
+  return sp.baits.map((id) => BAITS.find((b) => b.id === id)?.name ?? id).join(' · ');
+}
+
+export function createCollection({ onCollection }) {
+  const el = $('collection');
+  const grid = $('col-grid');
+  const page = $('jr-page');
+  const empty = $('col-empty');
+  const nowEl = $('col-now');
+  const sealEl = $('jr-seal');
+  const sealN = $('jr-seal-n');
+  const sealT = $('jr-seal-t');
+  const subEl = $('jr-sub');
+  const zonesEl = $('jr-zones');
+  const tabsEl = $('jr-tabs');
+  const fZone = $('jr-fzone');
+  const fStatus = $('jr-fstatus');
+  const fWindow = $('jr-fwindow');
+  const fRig = $('jr-frig');
+  const searchEl = $('jr-search');
+  const sortEl = $('jr-sort');
+  const footEl = $('jr-foot');
+
+  let open = false;
+  let tab = 'peces';
+  let zone = 'all';
+  let status = 'all';
+  let win = 'all';
+  let rig = 'all';
+  let sort = 'zona';
+  let query = '';
+  let expanded = null;
+  let game = null;
+  let hour = 18;
+  let spot = 'chair';
+
+  const zoneCount = (id) => SPECIES.filter((s) => speciesZone(s) === id && game?.collection.has(s.id)).length;
+  const total = () => zoneCount('orilla') + zoneCount('medio');
+  const currentZoneId = () => (spot === 'boat' ? 'medio' : 'orilla');
+
+  function chip(c, active, attr) {
+    return `<button type="button" class="jr-chip${active ? ' on' : ''}" data-${attr}="${c.id}"
+      style="--chip:${c.color ?? '#3ee6a8'}">${c.label}</button>`;
+  }
+  function buildChips() {
+    fZone.innerHTML = [{ id: 'all', label: 'Todas', color: '#3ee6a8' },
+      ...ZONES.map((z) => ({ id: z.id, label: `${z.icon} ${z.short}${z.soon ? ' ·' : ''}`, color: z.color }))]
+      .map((c) => chip(c, c.id === zone, 'zone')).join('');
+    fStatus.innerHTML = STATUS.map((c) => chip(c, c.id === status, 'status')).join('');
+    fWindow.innerHTML = WINDOW_CHIPS.map((c) => chip(c, c.id === win, 'window')).join('');
+    fRig.innerHTML = RIG_CHIPS.map((c) => chip(c, c.id === rig, 'rig')).join('');
+  }
+  fZone.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zone]'); if (!b) return;
+    zone = b.dataset.zone; buildChips(); paint();
+  });
+  fStatus.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-status]'); if (!b) return;
+    status = b.dataset.status; buildChips(); paint();
+  });
+  fWindow.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-window]'); if (!b) return;
+    win = b.dataset.window; buildChips(); paint();
+  });
+  fRig.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rig]'); if (!b) return;
+    rig = b.dataset.rig; buildChips(); paint();
+  });
+  searchEl.addEventListener('input', () => { query = searchEl.value.trim().toLowerCase(); paint(); });
+  sortEl.addEventListener('change', () => { sort = sortEl.value; paint(); });
+
+  tabsEl.innerHTML = TABS.map((t) =>
+    `<button type="button" class="jr-tab${t.id === tab ? ' on' : ''}" data-tab="${t.id}">
+      <span>${t.icon}</span>${t.label}</button>`).join('');
+  tabsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    tab = b.dataset.tab;
+    expanded = null;
+    for (const n of tabsEl.children) n.classList.toggle('on', n.dataset.tab === tab);
+    paint();
+  });
+
+  grid.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    expanded = expanded === b.dataset.id ? null : b.dataset.id;
+    paint();
+  });
+  $('collection-btn').addEventListener('click', () => toggleCollection());
+  $('col-close').addEventListener('click', () => closeCollection());
+
+  function toggleCollection() {
+    open = !open;
+    el.classList.toggle('on', open);
+    if (open) onCollection();
+  }
+  function closeCollection() {
+    open = false;
+    el.classList.remove('on');
+  }
+
+  function paintCover() {
+    const got = total();
+    const pct = Math.round((got / AVAILABLE_SPECIES) * 100);
+    sealN.textContent = String(got);
+    sealT.textContent = `/${AVAILABLE_SPECIES}`;
+    sealEl.style.setProperty('--p', String(pct));
+    sealEl.title = `${pct} % del cuaderno`;
+    const w = game?.collection.has('rey');
+    subEl.innerHTML = game?.allDone
+      ? '🏁 Cuaderno cerrado · el Abismo abre en la próxima actualización'
+      : `${pct} % registrado · ${game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca del farero bloqueada'}${w ? ' · 👑' : ''}`;
+    zonesEl.innerHTML = [
+      { z: ZONES[0], n: zoneCount('orilla'), max: SHORE_SPECIES },
+      { z: ZONES[1], n: zoneCount('medio'), max: SEA_SPECIES },
+    ].map(({ z, n, max }) => `
+      <div class="jr-zbar" style="--c:${z.color}">
+        <div class="jr-zbar-top"><span>${z.icon} ${z.name}</span><b>${n}/${max}</b></div>
+        <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%"></div></div>
+      </div>`).join('');
+    footEl.textContent = game?.allDone
+      ? '«Ya conoces cada pez de esta cala y de su mar. Lo que queda está más abajo, y todavía no tengo barca para llevarte.»'
+      : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
+  }
+
+  function paintNow() {
+    const baitId = game?.bait ?? 'pan';
+    const bait = BAITS.find((b) => b.id === baitId) ?? BAITS[0];
+    const zid = currentZoneId();
+    const list = SPECIES.filter((s) => canBite(s, zid, baitId, hour));
+    const fresh = list.filter((s) => !game?.collection.has(s.id));
+    const z = zoneById(zid);
+    nowEl.innerHTML =
+      `<div class="jr-now-head">${hhmm(hour)} · ${bait.icon} ${bait.name}</div>` +
+      `<div class="jr-now-body">En <b style="color:${z.color}">${z.name}</b> pueden picar ` +
+      `<b>${list.length}</b> especies${fresh.length ? ` · <b>${fresh.length}</b> sin registrar` : ' · ya las tienes todas'}.</div>`;
+  }
+
+  function speciesList() {
+    const baitId = game?.bait ?? 'pan';
+    const zid = currentZoneId();
+    let list = SPECIES.filter((sp) => {
+      const sz = sp.legend ? 'abismo' : speciesZone(sp);
+      if (zone !== 'all' && sz !== zone) return false;
+      if (rig !== 'all' && sp.rig !== rig) return false;
+      const got = game?.collection.has(sp.id);
+      const avail = isAvailable(sp);
+      if (status === 'got' && !got) return false;
+      if (status === 'todo' && (got || !avail)) return false;
+      if (status === 'now' && !canBite(sp, zid, baitId, hour)) return false;
+      if (win !== 'all' && (sp.window ?? 'all') !== win) return false;
+      if (query && !sp.name.toLowerCase().includes(query)) return false;
+      return true;
+    });
+    const rank = (s) => RARITY_ORDER.indexOf(s.rarity);
+    const zRank = (s) => ['orilla', 'medio', 'abismo'].indexOf(s.legend ? 'abismo' : speciesZone(s));
+    list = list.slice().sort((a, b) => {
+      if (sort === 'nombre') return a.name.localeCompare(b.name, 'es');
+      if (sort === 'rareza') return rank(b) - rank(a) || a.name.localeCompare(b.name, 'es');
+      if (sort === 'tam') return b.maxCm - a.maxCm;
+      return zRank(a) - zRank(b) || rank(a) - rank(b) || a.name.localeCompare(b.name, 'es');
+    });
+    return list;
+  }
+
+  function plate(sp) {
+    const got = game?.collection.get(sp.id);
+    const avail = isAvailable(sp);
+    const z = zoneById(sp.legend ? 'abismo' : speciesZone(sp));
+    const rar = RARITY[sp.rarity];
+    const rg = rigById(sp.rig);
+    const wb = windowBadge(sp);
+    const isOpen = expanded === sp.id;
+    const dot = got ? css(sp.color) : avail ? '#4a5a66' : '#33414d';
+    const baitId = game?.bait ?? 'pan';
+    const zid = currentZoneId();
+    const liveZone = speciesZone(sp) === zid && avail;
+    const liveHour = !sp.window || inWindow(hour, WINDOWS[sp.window]);
+    const liveBait = !sp.baits || sp.baits.includes(baitId);
+    const canNow = avail && canBite(sp, zid, baitId, hour);
+    const last = game?.lastCatchId === sp.id;
+    const rec = !avail
+      ? '<span class="jr-soon-tag">🕓 Próximamente</span>'
+      : got
+        ? `<span class="jr-rec-ok">Mejor ${got.bestCm} cm · ×${got.count}</span>`
+        : '<span class="jr-rec-no">🔒 Sin capturar</span>';
+    return `<button type="button" class="jr-plate${got ? ' got' : ''}${avail ? '' : ' soon'}${isOpen ? ' open' : ''}"
+        data-id="${sp.id}" style="--z:${z.color}">
+      <span class="jr-dot" style="color:${dot};background:${dot}"></span>
+      <span class="jr-phead">
+        <span class="jr-name">${sp.name}${last ? '<em class="jr-last">última</em>' : ''}</span>
+        <span class="jr-rar" style="--c:${rar.color}">${rar.label}</span>
+      </span>
+      <span class="jr-tags">
+        <span class="jr-tag" style="--c:${z.color}">${z.icon} ${z.short}</span>
+        <span class="jr-tag" style="--c:#3ee6a8">${rg.icon} ${rg.name}</span>
+        <span class="jr-tag" style="--c:${wb.color}">${wb.label}</span>
+        ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar</span>' : ''}
+      </span>
+      <span class="jr-baits">${baitIcons(sp)}</span>
+      <span class="jr-rec">${rec}</span>
+      ${isOpen ? `<span class="jr-more">
+        <span class="jr-note">«${sp.note}»</span>
+        <span class="jr-kv"><i>Aparejo</i><b>${rg.icon} ${rg.name}</b></span>
+        <span class="jr-kv"><i>Horario</i><b>${wb.hours}</b></span>
+        <span class="jr-kv"><i>Cebos</i><b>${baitNames(sp)}</b></span>
+        <span class="jr-kv"><i>Tamaño</i><b>${sp.minCm}–${sp.maxCm} cm</b></span>
+        <span class="jr-kv"><i>Valor base</i><b>${fmt.format(sp.value)} 🪙</b></span>
+        <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2)}</b></span>
+        ${avail ? `<span class="jr-live">
+          <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zoneById(zid).name})</em>
+          <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
+          <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
+        </span>` : '<span class="jr-live"><em>🕓 Esta especie llegará con el Abismo</em></span>'}
+      </span>` : '<span class="jr-hint">pulsa para abrir la ficha</span>'}
+    </button>`;
+  }
+
+  function zonesPage() {
+    return ZONES.map((z) => {
+      const id = z.id;
+      const max = id === 'orilla' ? SHORE_SPECIES : id === 'medio' ? SEA_SPECIES : SPECIES.filter((s) => speciesZone(s) === 'abismo').length;
+      const n = id === 'abismo' ? 0 : zoneCount(id);
+      const names = SPECIES.filter((s) => (s.legend ? 'abismo' : speciesZone(s)) === id).map((s) => s.name);
+      const access = z.soon ? '🕓 Próximamente'
+        : id === 'orilla' ? '✓ Desde la silla del muelle'
+          : game?.boatUnlocked ? '✓ Con tu barca, en el círculo' : '🔒 Vacía la orilla y duerme de noche';
+      return `<div class="jr-card${z.soon ? ' soon' : ''}" style="--c:${z.color}">
+        <div class="jr-card-head">
+          <span class="jr-card-icon">${z.icon}</span>
+          <div><h3>${z.name}</h3><span>${z.tag} · techo ${z.reach} m</span></div>
+          <b class="jr-card-n">${n}/${max}</b>
+        </div>
+        <div class="jr-card-body">
+          <p>${z.mood}</p>
+          <div class="jr-kv"><i>Acceso</i><b>${access}</b></div>
+          <div class="jr-kv"><i>Límite</i><b>${z.desc}</b></div>
+          <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%;background:${z.color}"></div></div>
+          <div class="jr-list">${names.map((nm) => `<span>${nm}</span>`).join('')}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function gearPage() {
+    const rows = (arr, cur, label, stat) => arr.map((it) => `
+      <div class="jr-kv${it.level === cur ? ' on' : ''}">
+        <i>${label} Nv${it.level}${it.level === cur ? ' · actual' : ''}</i>
+        <b>${it.name} · ${stat(it)}${it.price ? ` · ${fmt.format(it.price)} 🪙` : ' · inicial'}</b>
+      </div>`).join('');
+    const baits = BAITS.map((b) => `
+      <div class="jr-kv${game?.bait === b.id ? ' on' : ''}">
+        <i>${b.icon} ${b.name}${game?.bait === b.id ? ' · en uso' : ''}</i>
+        <b>${b.cost === 0 ? 'gratis' : `${b.cost} 🪙 por lance`}${b.reqRod > 1 ? ` · caña Nv${b.reqRod}` : ''}</b>
+      </div>`).join('');
+    return `<div class="jr-card" style="--c:#ffb347">
+        <div class="jr-card-head"><span class="jr-card-icon">🎣</span><div><h3>Cañas</h3><span>Alcance dentro de tu zona</span></div></div>
+        <div class="jr-card-body">${rows(RODS, game?.rod ?? 1, 'Caña', (r) => `≈ ${r.maxDist} m`)}</div>
+      </div>
+      <div class="jr-card" style="--c:#3ee6a8">
+        <div class="jr-card-head"><span class="jr-card-icon">🌀</span><div><h3>Carretes</h3><span>🛡 Freno · ⚙️ Recobrado</span></div></div>
+        <div class="jr-card-body">${rows(REELS, game?.reel ?? 1, 'Carrete', (r) => `freno ×${r.freno.toFixed(2)} · recobrado ×${r.recobrado.toFixed(2)}`)}</div>
+      </div>
+      <div class="jr-card" style="--c:#5fd0ff">
+        <div class="jr-card-head"><span class="jr-card-icon">🧵</span><div><h3>Sedales</h3><span>Fuerza que aguantan</span></div></div>
+        <div class="jr-card-body">${rows(LINES, game?.line ?? 1, 'Sedal', (l) => `fuerza ${l.capacity.toFixed(2)}`)}</div>
+      </div>
+      <div class="jr-card" style="--c:#3ee6a8">
+        <div class="jr-card-head"><span class="jr-card-icon">🪱</span><div><h3>Cebos</h3><span>Se pagan al lanzar · cada uno vale para ciertos aparejos</span></div></div>
+        <div class="jr-card-body">${baits}</div>
+      </div>`;
+  }
+
+  function roadPage() {
+    const shore = zoneCount('orilla');
+    const sea = zoneCount('medio');
+    const steps = [
+      { ok: shore >= SHORE_SPECIES, txt: `Vaciar La Orilla · ${shore}/${SHORE_SPECIES}` },
+      { ok: !!game?.boatUnlocked, txt: 'Dormir en la choza de noche para que el farero te preste la barca' },
+      { ok: sea >= SEA_SPECIES, txt: `Vaciar Mar Abierto · ${sea}/${SEA_SPECIES}` },
+      { ok: false, soon: true, txt: 'El Abismo y el Rey de la Marea · próxima actualización' },
+    ];
+    const banner = game?.allDone
+      ? `<div class="jr-banner">🏁 <b>Enhorabuena.</b> Has registrado las ${AVAILABLE_SPECIES} especies disponibles.
+         El Abismo abre en la próxima actualización.</div>`
+      : '';
+    return banner + `<div class="jr-card" style="--c:#ffd54a">
+      <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza al fondo del mar</span></div></div>
+      <div class="jr-card-body">
+        <ul class="jr-road">${steps.map((s) =>
+          `<li class="jr-step${s.ok ? ' ok' : s.soon ? ' soon' : ''}"><span>${s.ok ? '✓' : s.soon ? '🕓' : '✗'}</span>${s.txt}</li>`).join('')}</ul>
+        <p class="jr-note">«Primero la cala, luego el mar. Al fondo negro no se baja con una barca de remos.»</p>
+      </div>
+    </div>`;
+  }
+
+  function paint() {
+    if (!game) return;
+    el.dataset.tab = tab;
+    paintCover();
+    paintNow();
+    if (tab === 'peces') {
+      const list = speciesList();
+      empty.style.display = list.length ? 'none' : 'block';
+      grid.innerHTML = list.map(plate).join('');
+      page.innerHTML = '';
+    } else {
+      empty.style.display = 'none';
+      grid.innerHTML = '';
+      page.innerHTML = tab === 'zonas' ? zonesPage() : tab === 'equipo' ? gearPage() : roadPage();
+    }
+  }
+
+  function renderCollection(g, h, s = 'chair') {
+    game = g;
+    hour = h;
+    spot = s;
+    buildChips();
+    sortEl.value = sort;
+    paint();
+  }
+  function updateLegendChecks() { if (tab === 'camino') paint(); }
+
+  buildChips();
+  return {
+    get isOpen() { return open; },
+    closeCollection,
+    toggleCollection,
+    renderCollection,
+    updateLegendChecks,
+  };
+}

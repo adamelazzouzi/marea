@@ -1,0 +1,48 @@
+import { RODS, REELS, LINES, BAITS, DEFAULT_QUALITY, TIME, zoneById } from '../config.js';
+
+// ---------- Estado de la partida y de la sesión ----------
+export function createState() {
+  const game = {
+    coins: 0,
+    catches: 0,
+    rod: 1,
+    reel: 1,            // NUEVO: el carrete
+    line: 1,
+    bait: 'pan',
+    collection: new Map(),
+    day: 1,
+    playtime: 0,
+    earned: 0,
+    best: null,
+    completed: false,
+    rey: null,
+    boatUnlocked: false,
+    shoreDone: false,
+    seaDone: false,
+    allDone: false,
+    lastCatchId: null,
+  };
+  const app = {
+    game,
+    mode: 'walk',
+    spot: 'chair',
+    started: false,
+    loading: false,
+    quality: DEFAULT_QUALITY,
+    speedKey: TIME.defaultSpeed,
+    pendingEnding: false,
+    saveWarned: false,
+    firstSitDone: false,
+    firstSailDone: false,
+    affordSeen: { rod: 1, reel: 1, line: 1 },
+    dexAnnounced: false,
+  };
+  app.getGear = () => ({
+    rod: RODS[game.rod - 1],
+    reel: REELS[game.reel - 1],
+    line: LINES[game.line - 1],
+    bait: BAITS.find((b) => b.id === game.bait) ?? BAITS[0],
+  });
+  app.currentZone = () => zoneById(app.spot === 'boat' ? 'medio' : 'orilla');
+  return app;
+}

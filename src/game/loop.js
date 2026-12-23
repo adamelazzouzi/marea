@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { TIME, WORLD, CINE_MODES } from '../config.js';
+import { SAVE_EVERY } from '../save.js';
+
+// ---------- Bucle principal ----------
+export function startLoop(app) {
+  const clock = new THREE.Clock();
+  let t = 0;
+  let fpsTime = 0;
+  let frames = 0;
+  let gullTimer = 6 + Math.random() * 8;
+  let ambTimer = 0;
+  let checkTimer = 0;
+  let saveTimer = 0;
+  const vistaTarget = new THREE.Vector3();
+
+  function loop() {
+    requestAnimationFrame(loop);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    t += dt;
+    const cineMode = CINE_MODES.has(app.mode);
+    const frozen = !app.started || app.overlaysOpen() || cineMode;
+    app.daynight.speed = frozen ? 0 : (TIME.speeds[app.speedKey] ?? TIME.speeds[TIME.defaultSpeed]);
+    app.daynight.update(dt);
+    if (app.cinema.busy) app.cinema.update(dt);
+    if (!frozen) {
+      app.game.playtime += dt;
+      if (app.mode === 'walk') app.player.update(dt);
+      else if (app.mode === 'fish') app.fishing.update(dt, t);
+      saveTimer += dt;
+      if (saveTimer >= SAVE_EVERY) { saveTimer = 0; app.saveNow(); }
+    }
+
+    app.boat.update(dt, t, frozen ? 'idle' : app.mode, app.daynight.night, app.stage.parts.lampLevel.value);
+
+    // La vista cenital del señuelo mueve la cámara: no la pisamos
+    if (!app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && app.spot === 'boat'))) {
+      if (!app.fishing.cameraOverride) {
+        const p = app.boat.seatPose();
+        app.stage.camera.position.set(p.x, p.y, p.z);
+        if (app.mode === 'sail') {
+          app.stage.camera.rotation.set(p.pitch, p.yaw, app.boat.roll * 0.35);
+        }
+      }
+    }
+
+    if (!app.started) {
+      app.stage.camera.position.set(6 + Math.sin(t * 0.1) * 0.6, 3.2, 15.5);
+      vistaTarget.set(0, 1.2, -20);
+      app.stage.camera.lookAt(vistaTarget);
+    }
+
+    // ---------- Avisos de interacción ----------
+    if (app.started && !app.overlaysOpen() && !app.cinema.busy) {
+      if (app.mode === 'walk') {
+        const p = app.player.pose();
+        if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
+        else if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) app.ui.setPrompt('Dormir hasta el amanecer');
+        else if (app.boat.nearMooringFrom(p)) {
+          app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca del farero · bloqueada');
+        } else app.ui.setPrompt(null);
+      } else if (app.mode === 'sail') {
+        if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
+        else if (app.boat.nearMooring()) app.ui.setPrompt('Bajar al muelle');
+        else app.ui.setPrompt(null);
+      } else if (app.mode === 'fish') {
+        app.ui.setPrompt(app.fishing.state === 'idle'
+          ? (app.spot === 'boat' ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
+          : null);
+      }
+    } else if (!app.cinema.busy) {
+      app.ui.setPrompt(null);
+    }
+
+    // ---------- HUD de navegación ----------
+    if (app.mode === 'sail' && app.started && !app.overlaysOpen()) {
+      app.ui.setSail({
+        speed: app.boat.speed,
+        circle: app.boat.distToCircle(),
+        pier: app.boat.distToPier(),
+        bearing: app.boat.bearingToCircle(),
+        hint: app.boat.nearCircle() ? 'E · Pescar aquí'
+          : app.boat.nearMooring() ? 'E · Bajar al muelle'
+            : app.boat.bumped ? '⚠ No te salgas del canal' : '',
+      });
+    } else {
+      app.ui.setSail(null);
+    }
+
+    app.island.setRodTaken(app.mode === 'fish');
+    app.island.setBeacon(app.mode === 'walk' && app.started);
+    app.stage.update(dt, t);
+    app.water.update(t);
+    app.life.update(dt, t, app.fishing.lure, app.game.boatUnlocked);
+    app.wildlife.update(dt, t, app.daynight.night);
+    app.particles.update(dt);
+    app.island.update(t, app.daynight.night, app.stage.parts.lampLevel.value);
+    app.audio.update(dt, t);
+    app.music.update(dt);
+    app.ui.setTime(app.daynight.hour, app.game.day, app.daynight.night);
+    ambTimer += dt;
+    if (ambTimer >= 0.5) {
+      ambTimer = 0;
+      app.audio.setNight(app.daynight.night);
+    }
+    checkTimer += dt;
+    if (checkTimer >= 1) {
+      checkTimer = 0;
+      if (app.ui.collectionOpen) app.ui.renderCollection(app.game, app.daynight.hour, app.spot);
+    }
+    gullTimer -= dt;
+    if (gullTimer <= 0) {
+      gullTimer = 8 + Math.random() * 10;
+      if (app.started && app.daynight.night < 0.4) app.audio.gull();
+    }
+    app.stage.renderer.render(app.stage.scene, app.stage.camera);
+    frames++;
+    fpsTime += dt;
+    if (fpsTime >= 0.5) {
+      app.ui.setFps(Math.round(frames / fpsTime), app.stage.getScale());
+      frames = 0;
+      fpsTime = 0;
+    }
+  }
+  loop();
+}

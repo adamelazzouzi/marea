@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Marea · la isla</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles/base.css" />
+  <link rel="stylesheet" href="./styles/hud.css" />
+  <link rel="stylesheet" href="./styles/modals.css" />
+  <link rel="stylesheet" href="./styles/journal.css" />
+  <link rel="stylesheet" href="./styles/guide.css" />
+  <link rel="stylesheet" href="./styles/responsive.css" />
+</head>
+<body data-mode="walk">
+  <canvas id="stage"></canvas>
+
+  <div id="hud-left" class="panel">
+    <div id="coins">🪙 0</div>
+    <div id="stat-line"><b>0</b> capturas · <b>0/48</b> especies</div>
+    <div id="gear-line"></div>
+    <div id="clock-row">
+      <div id="clock">🌅 <b>18:00</b> <span class="day">Día 1</span></div>
+      <span id="saveTag">guardado</span>
+    </div>
+    <div id="goal">🚶 Sal de la choza: el muelle y su silla te esperan al sur.</div>
+  </div>
+
+  <div id="hud-right" class="panel">
+    <select id="speed" aria-label="Velocidad del tiempo">
+      <option value="pause">⏸ Pausa</option>
+      <option value="normal" selected>▶ Normal</option>
+      <option value="fast">⏩ Rápido</option>
+    </select>
+    <label>Calidad <select id="quality"></select></label>
+    <span id="fps">-- FPS</span>
+    <button id="shop-btn" class="hbtn" type="button">🛒 Tienda</button>
+    <button id="collection-btn" class="hbtn" type="button">📖 Cuaderno</button>
+    <!-- NUEVO: botón de Guía en el HUD superior -->
+    <button id="guide-btn" class="hbtn" type="button" title="Guía de pesca (G)">📖 Guía</button>
+    <button id="sound" class="hbtn" type="button" aria-pressed="true">🔊 Sonido</button>
+    <button id="audio-btn" class="hbtn" type="button" title="Volúmenes de música y efectos" aria-expanded="false" aria-controls="audio-panel">🎚</button>
+    <button id="menu-btn" class="hbtn" type="button" title="Menú (M)" aria-label="Menú">☰</button>
+    <div id="audio-panel">
+      <div class="ap-title">Audio · canales separados</div>
+      <div class="ap-row"><span>🎵 Música</span><b id="music-val">55%</b></div>
+      <input id="music-vol" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Volumen de la música" />
+      <div class="ap-row"><span>🔊 Efectos y ambiente</span><b id="sfx-val">70%</b></div>
+      <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volumen de los efectos" />
+      <button id="audio-mute" class="hbtn" type="button">🔇 Silenciar todo</button>
+      <div class="ap-note">Los efectos incluyen el mar, las gaviotas, tus pasos y la campana del faro.</div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="prompt" class="panel"><kbd>E</kbd><span id="prompt-text"></span></div>
+  <div id="resume" class="panel">
+    <div class="r-main">🖱️ Haz clic para volver al juego</div>
+    <div class="r-sub">Esc soltó el ratón · M abre el menú</div>
+  </div>
+
+  <div id="sail" class="panel">
+    <div class="sail-top">
+      <span class="sail-label">🎯 Círculo de pesca</span>
+      <b id="sail-dist">-- m</b>
+    </div>
+    <div class="sail-row">
+      <span id="sail-arrow">▲</span>
+      <div class="sail-bar"><div id="sail-speed-fill"></div></div>
+      <b id="sail-speed">0,0 m/s</b>
+    </div>
+    <div class="sail-bottom">
+      <span id="sail-pier">⚓ Muelle a -- m</span>
+      <span id="sail-state"></span>
+    </div>
+  </div>
+
+  <div id="rig-select" class="panel">
+    <button class="rig" data-rig="fondo" type="button"><span>🪨</span> Fondo <kbd>1</kbd></button>
+    <button class="rig on" data-rig="bolla" type="button"><span>🔴</span> Bolla <kbd>2</kbd></button>
+    <button class="rig" data-rig="senuelo" type="button"><span>🥄</span> Señuelo <kbd>3</kbd></button>
+  </div>
+
+  <!-- ELIMINADO: #guide-badge (ahora está en hud-right como #guide-btn) -->
+
+  <div id="zone-chip" class="panel"></div>
+  <div id="power" class="panel"><div class="track"><div id="power-fill"></div></div></div>
+
+  <div id="fight" class="panel">
+    <div id="fight-legend"></div>
+    <div id="fight-state" class="fight-state rest">CANSADO</div>
+    <div class="fight-row"><span class="lbl">Tensión</span><div class="track" id="tension-track"><div id="tension-fill"></div></div></div>
+    <div class="fight-row"><span class="lbl">Progreso</span><div class="track"><div id="progress-fill"></div></div></div>
+    <div id="fight-warn">⚠ Tu sedal no aguanta a este pez</div>
+  </div>
+
+  <div id="hint" class="panel">WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú</div>
+  <div id="flash"></div>
+
+  <div id="card" class="panel">
+    <div id="card-top">
+      <span id="card-rarity"></span>
+      <span id="card-new">¡NUEVA ESPECIE!</span>
+      <span id="card-bonus"></span>
+    </div>
+    <div id="card-name"></div>
+    <div id="card-stats">
+      <span>📏 <b id="card-cm"></b></span>
+      <span>⚖️ <b id="card-kg"></b></span>
+      <span id="card-value"></span>
+    </div>
+    <div id="card-continue">Clic o Espacio para seguir pescando</div>
+  </div>
+
+  <div id="collection" class="panel journal" data-tab="peces">
+    <div class="jr-cover">
+      <div class="jr-cover-txt">
+        <span class="jr-eyebrow">Cuaderno de campo · del farero</span>
+        <h2 class="jr-title">La cala y el mar</h2>
+        <span class="jr-sub" id="jr-sub"></span>
+      </div>
+      <div class="jr-seal" id="jr-seal"><span class="jr-seal-in"><b id="jr-seal-n">0</b><i id="jr-seal-t">/48</i></span></div>
+      <button id="col-close" class="hbtn jr-close" type="button" aria-label="Cerrar cuaderno">✕</button>
+    </div>
+    <div class="jr-zones" id="jr-zones"></div>
+    <div class="jr-tabs" id="jr-tabs"></div>
+    <div class="jr-body">
+      <aside class="jr-rail">
+        <label class="jr-search"><span>🔎</span><input id="jr-search" type="search" placeholder="Buscar especie…" autocomplete="off" /></label>
+        <div class="jr-fgroup"><span class="jr-flabel">Zona</span><div class="jr-chips" id="jr-fzone"></div></div>
+        <div class="jr-fgroup"><span class="jr-flabel">Estado</span><div class="jr-chips" id="jr-fstatus"></div></div>
+        <div class="jr-fgroup"><span class="jr-flabel">Hora</span><div class="jr-chips" id="jr-fwindow"></div></div>
+        <div class="jr-fgroup"><span class="jr-flabel">Aparejo</span><div class="jr-chips" id="jr-frig"></div></div>
+        <div class="jr-fgroup"><span class="jr-flabel">Orden</span>
+          <select id="jr-sort">
+            <option value="zona">Por zona</option>
+            <option value="nombre">Por nombre</option>
+            <option value="rareza">Por rareza</option>
+            <option value="tam">Por tamaño</option>
+          </select>
+        </div>
+        <div class="jr-now" id="col-now"></div>
+      </aside>
+      <section class="jr-main">
+        <div id="col-empty" class="jr-empty">Ninguna especie encaja con estos filtros. Prueba otra zona, otra hora o borra la búsqueda.</div>
+        <div id="col-grid" class="jr-grid"></div>
+        <div id="jr-page"></div>
+      </section>
+    </div>
+    <div class="jr-foot" id="jr-foot"></div>
+  </div>
+
+  <div id="guide" class="panel">
+    <div class="gd-cover">
+      <div class="gd-cover-txt">
+        <span class="gd-eyebrow">Manual del farero</span>
+        <h2 class="gd-title">Guía de pesca</h2>
+      </div>
+      <button id="guide-close" class="hbtn" type="button" aria-label="Cerrar guía">✕</button>
+    </div>
+    <div class="gd-body" id="guide-body"></div>
+  </div>
+
+  <div id="shop" class="panel">
+    <div id="shop-head" class="modal-head">
+      <h2>🛒 La tienda del farero</h2>
+      <div id="shop-coins">🪙 0</div>
+      <button id="shop-close" class="hbtn modal-close" type="button">✕</button>
+    </div>
+    <div id="shop-body" class="modal-body"></div>
+  </div>
+
+  <div id="ending">
+    <div class="end-card">
+      <div class="end-ribbon"></div>
+      <div class="end-inner">
+        <div class="end-eyebrow">La leyenda se ha cumplido</div>
+        <h1 class="end-title">Has completado Marea</h1>
+        <div id="ending-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cine"></div>
+  <div id="fade"></div>
+  <div id="toast"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

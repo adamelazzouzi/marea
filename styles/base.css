@@ -1,0 +1,57 @@
+/* Variables, reinicio, panel común y deslizadores */
+:root {
+  --bg: #0a1626;
+  --surface: rgba(12, 22, 34, .84);
+  --surface-2: rgba(20, 34, 48, .8);
+  --line: rgba(94, 200, 220, .22);
+  --line-strong: rgba(94, 200, 220, .45);
+  --ink: #eaf4f6;
+  --muted: #8fa8b5;
+  --sea: #3ee6a8;
+  --info: #5fd0ff;
+  --amber: #ffb347;
+  --gold: #ffd54a;
+  --coral: #ff6b5e;
+  --magenta: #e05fd0;
+  --violet: #a878ff;
+  --deep: #126b4c;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+canvas { display: block; touch-action: none; cursor: crosshair; }
+body[data-mode="walk"] canvas { cursor: default; }
+.panel {
+  position: fixed; z-index: 10;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+/* ---------- Deslizadores ---------- */
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  height: 18px; background: transparent; cursor: pointer; margin: 0; display: block;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,.07);
+  background: linear-gradient(90deg, rgba(62,230,168,.55), rgba(95,208,255,.38) 58%, rgba(255,213,74,.30));
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 15px; height: 15px; margin-top: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #eafff6, var(--sea) 62%, var(--deep));
+  border: 1px solid rgba(255,255,255,.5);
+  box-shadow: 0 0 10px rgba(62,230,168,.6);
+  transition: box-shadow .15s, transform .15s;
+}
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.14); box-shadow: 0 0 16px rgba(62,230,168,.9), 0 0 0 4px rgba(95,208,255,.20); }
+input[type=range]::-moz-range-track { height: 5px; border-radius: 4px; background: linear-gradient(90deg, rgba(62,230,168,.55), rgba(255,213,74,.30)); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--sea); border: 1px solid rgba(255,255,255,.5); box-shadow: 0 0 10px rgba(62,230,168,.6); }
+input[type=range]:focus-visible { outline: 2px solid var(--info); outline-offset: 4px; border-radius: 6px; }
