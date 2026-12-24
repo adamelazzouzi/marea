@@ -5,7 +5,8 @@ import { makeFishMesh } from './fish.js';
 // ---------- Vida extra de la cala ----------
 // Peces que saltan en la distancia y plancton bioluminiscente nocturno.
 // Los saltos solo ocurren donde hay AGUA (isWater lo decide la isla).
-const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'jurel', 'dorada'];
+// Solo especies de la Orilla: es lo que vive en la cala.
+const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'sardina', 'mujol'];
 const PLANKTON_COUNT = 150;
 
 const PLANKTON_VERT = /* glsl */ `

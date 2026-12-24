@@ -1,5 +1,7 @@
 import { WORLD, WINDOWS, inWindow } from '../config.js';
 
+const WALK_HINT = 'WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú';
+
 // ---------- Sentarse, levantarse, navegar y dormir ----------
 // Cada transición es una cinemática corta con el reloj y la entrada congelados.
 // Las de barca CONGELAN el cabeceo del casco para que la cámara acabe exactamente
@@ -23,7 +25,7 @@ export function createModes(app) {
         app.saveNow();
         if (!app.firstSitDone) {
           app.firstSitDone = true;
-          app.ui.toast('La caña del farero es tuya mientras estés sentado. E para levantarte.', 'warn');
+          app.ui.toast('Coges la caña al sentarte. E para levantarte.', 'warn');
         }
       },
     });
@@ -43,7 +45,7 @@ export function createModes(app) {
         app.mode = 'walk';
         app.player.setPose(WORLD.stand.x, WORLD.stand.y, WORLD.stand.z, WORLD.stand.yaw, -0.02);
         app.ui.setMode('walk');
-        app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+        app.ui.setHint(WALK_HINT, 'walk');
         app.syncHud();
         app.ui.setResume(true);
         app.saveNow();
@@ -92,9 +94,11 @@ export function createModes(app) {
         app.boat.freeze(false);
         app.boat.moor();
         app.mode = 'walk';
+        // En tierra la zona vuelve a ser la Orilla
+        app.spot = 'chair';
         app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
         app.ui.setMode('walk');
-        app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+        app.ui.setHint(WALK_HINT, 'walk');
         app.syncHud();
         app.ui.setResume(true);
         app.saveNow();
@@ -128,7 +132,7 @@ export function createModes(app) {
         const q = seatCamera();
         app.fishing.enter({ yaw: q.yaw, pitch: q.pitch });
         app.ui.setMode('fish');
-        app.ui.toast('Mar Abierto: techo de 34 m y peces que no se acercan a la orilla', 'warn');
+        app.ui.toast('Mar Abierto: hasta 34 m de lance y peces que no se acercan a la orilla', 'warn');
         app.syncHud();
         app.saveNow();
       },
@@ -144,15 +148,16 @@ export function createModes(app) {
     app.boat.freeze(true);
     const p = app.boat.seatPose();
     app.cinema.move({
-      pos: { x: p.x, y: p.y + 0.22, z: p.z }, pitch: p.pitch, yaw: p.yaw,
-      dur: 1.5, lift: 0.12,
+      // Acaba justo en el asiento; el arco "lift" ya da la sensación de incorporarse
+      pos: { x: p.x, y: p.y, z: p.z }, pitch: p.pitch, yaw: p.yaw,
+      dur: 1.5, lift: 0.22,
       onDone: () => {
         app.boat.freeze(false);
         // Sin volver a 'sailing' el timón se queda muerto
         app.boat.board();
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint('W/S remar · A/D girar · E pescar en el círculo o bajar al muelle', 'normal');
+        app.ui.setHint('W/S remar · A/D girar · E pescar en la zona de pesca o bajar al muelle', 'normal');
         app.syncHud();
         app.saveNow();
       },

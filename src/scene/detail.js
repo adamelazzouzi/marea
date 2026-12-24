@@ -58,7 +58,7 @@ export function applyDetail(scene, camera) {
     o.receiveShadow = true;
     if (o.isInstancedMesh || done.has(m)) return;
     done.add(m);
-    patch(m, m.isMeshPhongMaterial && m.vertexColors);
+    patch(m, m.isMeshPhongMaterial && m.vertexColors && !m.userData.still);
   });
   return fakes;
 }

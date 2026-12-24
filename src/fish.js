@@ -15,6 +15,9 @@ const legendMat = new THREE.MeshPhongMaterial({
   vertexColors: true, shininess: 34, specular: 0x665522,
   emissive: 0xffd54a, emissiveIntensity: 0.6, side: THREE.DoubleSide,
 });
+// Un pez verde no es una planta: que el viento no lo deforme (ver scene/detail.js)
+bodyMat.userData.still = true;
+legendMat.userData.still = true;
 
 // Aleta plana a partir de su contorno en el plano XY
 function flat(points, color) {

@@ -34,6 +34,8 @@ export function createBoatController({ boat, island, audio }) {
   let state = 'moored';
   let unlocked = false;
   let frozen = false;
+  let resumed = false;
+  let settle = 0;
   let oarT = 0;
   let bumpT = 0;
   let tiltPitch = 0, tiltRoll = 0, hullY = 0;
@@ -102,7 +104,10 @@ export function createBoatController({ boat, island, audio }) {
     get bumped() { return bumpT > 0; },
     seatPose,
     setUnlocked(v) { unlocked = !!v; },
-    freeze(v) { frozen = !!v; },
+    freeze(v) {
+      if (frozen && !v) resumed = true;
+      frozen = !!v;
+    },
     moor() {
       state = 'moored';
       pos.set(WORLD.mooring.x, WORLD.mooring.z);
@@ -174,7 +179,15 @@ export function createBoatController({ boat, island, audio }) {
           if (oarT >= SAIL.oarEvery) { oarT = 0; audio.play('step', 'wood'); }
         } else oarT = SAIL.oarEvery * 0.6;
       }
-      if (!frozen) applyTransform(t);
+      if (!frozen) {
+        const before = hullY;
+        applyTransform(t);
+        // Al descongelar, el casco alcanza la ola poco a poco en vez de saltar
+        if (resumed) { settle = before - hullY; resumed = false; }
+        settle *= Math.exp(-3 * dt);
+        hullY += settle;
+        boat.position.y = hullY;
+      }
       if (lamp) lamp.material.emissiveIntensity = unlocked ? lampLevel * 0.85 : 0;
     },
   };

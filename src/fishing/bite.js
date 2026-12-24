@@ -46,12 +46,8 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     ui.setZone(S.landedZone, distFromCamera(bPos));
     if (S.rig === 'senuelo') return;
     S.state = 'wait';
-    if (S.rig === 'fondo') {
-      scheduleFondoWait();
-      ui.setHint('Cebo en el fondo. No claves en los toquecitos: espera a que la veleta se hunda', 'normal');
-    } else {
-      scheduleWait();
-    }
+    if (S.rig === 'fondo') scheduleFondoWait();
+    else scheduleWait();
   }
 
   function updateWait(dt, t) {
@@ -123,7 +119,7 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
   function missed() {
     ui.bite(false);
     audio.play('escape');
-    ui.toast(S.rig === 'fondo' ? 'Se soltó de la curva… sigue esperando' : 'Se escapó… espera otra picada o recobra', 'warn');
+    ui.toast(S.rig === 'fondo' ? 'Soltó el cebo… sigue esperando' : 'Se escapó… espera otra picada o recobra', 'warn');
     S.state = 'wait';
     if (S.rig === 'fondo') scheduleFondoWait(); else scheduleWait();
   }

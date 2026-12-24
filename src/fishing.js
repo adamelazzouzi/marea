@@ -51,14 +51,16 @@ export function createFishing({
   const lureView = createLureView({ scene, camera, ui, audio, particles, tackle, S });
   const HINTS = {
     idle: 'Mantén clic o Espacio para cargar · 1/2/3 aparejo · T tienda · C cuaderno · E dejar de pescar',
-    charge: 'Suelta para lanzar · el techo de la zona manda',
+    charge: 'Suelta para lanzar · el tope de la zona manda',
     fly: 'Allá va…',
     wait: 'Espera la picada… clic para recobrar el sedal',
+    lureView: 'Mueve con el ratón · clic sacude · clic derecho o Q recoge',
     bite: '¡PICA! ¡Clic o Espacio YA!',
     fight: 'Mantén para recobrar · suelta antes de la marca roja',
     reel: 'Recobrando…',
     catch: 'Clic o Espacio para continuar',
   };
+  const HINT_FONDO = 'No claves en los toquecitos: espera a que la veleta se hunda · clic recobra';
   const HINT_LANDED = '¡Pez capturado! Espera un momento…';
 
   function setRig(id) {
@@ -270,11 +272,14 @@ export function createFishing({
     }
     if (S.state !== 'charge') {
       dots.visible = false;
-      ui.setPower(null);
+      // En la vista del señuelo esta barra marca el interés del pez
+      if (S.state !== 'lureView') ui.setPower(null);
     }
     if (S.state !== 'charge' && S.state !== 'wait' && S.state !== 'bite') ui.setZone(null);
     ui.setFight(S.state === 'fight');
-    const hint = S.state === 'catch' && !S.cardShown ? HINT_LANDED : HINTS[S.state];
+    let hint = HINTS[S.state];
+    if (S.state === 'catch' && !S.cardShown) hint = HINT_LANDED;
+    else if (S.state === 'wait' && S.rig === 'fondo') hint = HINT_FONDO;
     ui.setHint(hint, S.state === 'bite' ? 'bite' : 'normal');
   }
   return {
@@ -288,8 +293,8 @@ export function createFishing({
       this.reset();
       rod.visible = true;
       S.rodLift = 1;
-      S.rig = 'bolla';
-      ui.setRig('bolla');
+      // Se conserva el último aparejo usado
+      ui.setRig(S.rig);
       S.baseYaw = pose?.yaw ?? 0;
       S.basePitch = pose?.pitch ?? -0.05;
       S.yaw = S.yawTarget = 0;
