@@ -443,3 +443,7 @@ body[data-mode="fish"] #rig-select { display: flex; }
   margin-top: 12px; font-size: 11px; letter-spacing: .08em;
   text-transform: uppercase; color: rgba(200, 218, 226, .72);
 }
+
+/* El Abismo — Tanda A */
+#sail.abyss { border-color: rgba(224,95,208,.45); }
+#sail.abyss #sail-arrow { color: var(--magenta); }

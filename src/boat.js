@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, SAIL, LANE, waveHeight } from './config.js';
+import { WORLD, SAIL, LANE, LANE_SEA_COUNT, waveHeight } from './config.js';
 
 // ---------- La barca del farero ----------
 // Tres estados: amarrada, navegando y fondeada. La barca es la DUEÑA de su
@@ -14,9 +14,10 @@ const ROCKS = [
   { x: -27, z: -33, r: 3.2 },
 ];
 
-function laneDistance(x, z) {
+function laneDistance(x, z, count = LANE.length) {
   let best = Infinity;
-  for (let i = 0; i < LANE.length - 1; i++) {
+  const n = Math.min(count, LANE.length) - 1;
+  for (let i = 0; i < n; i++) {
     const a = LANE[i], b = LANE[i + 1];
     const dx = b.x - a.x, dz = b.z - a.z;
     const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
@@ -32,6 +33,8 @@ export function createBoatController({ boat, island, audio }) {
   let speed = 0;
   let state = 'moored';
   let unlocked = false;
+  let abyssUnlocked = false;
+  let target = 'sea';
   let frozen = false;
   let resumed = false;
   let settle = 0;
@@ -57,7 +60,7 @@ export function createBoatController({ boat, island, audio }) {
   boat.rotation.order = 'YXZ';
 
   function floatable(x, z) {
-    if (laneDistance(x, z) > SAIL.laneHalf) return false;
+    if (laneDistance(x, z, abyssUnlocked ? LANE.length : LANE_SEA_COUNT) > SAIL.laneHalf) return false;
     if (Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds) return false;
     const h = SAIL.hull;
     if (island.groundAt(x, z) > SAIL.minDepth) return false;
@@ -67,6 +70,15 @@ export function createBoatController({ boat, island, audio }) {
     if (island.groundAt(x, z - h) > SAIL.minDepth) return false;
     for (const r of ROCKS) if (Math.hypot(x - r.x, z - r.z) < r.r + h) return false;
     return true;
+  }
+
+  function bearingTo(tx, tz) {
+    const dx = tx - pos.x, dz = tz - pos.y;
+    const want = Math.atan2(-dx, -dz);
+    let d = want - heading;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
   }
 
   const _pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -99,6 +111,8 @@ export function createBoatController({ boat, island, audio }) {
   return {
     get state() { return state; },
     get unlocked() { return unlocked; },
+    get abyssUnlocked() { return abyssUnlocked; },
+    get target() { return target; },
     get sailing() { return state === 'sailing'; },
     get anchored() { return state === 'anchored'; },
     get speed() { return speed; },
@@ -106,6 +120,42 @@ export function createBoatController({ boat, island, audio }) {
     get bumped() { return bumpT > 0; },
     seatPose,
     setUnlocked(v) { unlocked = !!v; },
+    setAbyssUnlocked(v) {
+      const next = !!v;
+      if (next && !abyssUnlocked) target = 'abyss';
+      else if (!next && target === 'abyss') target = 'sea';
+      abyssUnlocked = next;
+    },
+    cycleTarget() {
+      const order = abyssUnlocked ? ['abyss', 'sea', 'pier'] : ['sea', 'pier'];
+      const i = order.indexOf(target);
+      target = order[(i + 1) % order.length];
+      return target;
+    },
+    navInfo() {
+      if (target === 'abyss' && abyssUnlocked) {
+        return {
+          target: 'abyss',
+          label: '🕳 El Abismo',
+          dist: Math.hypot(WORLD.abyssSpot.x - pos.x, WORLD.abyssSpot.z - pos.y),
+          bearing: bearingTo(WORLD.abyssSpot.x, WORLD.abyssSpot.z),
+        };
+      }
+      if (target === 'pier') {
+        return {
+          target: 'pier',
+          label: '⚓ Muelle',
+          dist: Math.hypot(WORLD.mooring.x - pos.x, WORLD.mooring.z - pos.y),
+          bearing: bearingTo(WORLD.mooring.x, WORLD.mooring.z),
+        };
+      }
+      return {
+        target: 'sea',
+        label: '🌊 Mar Abierto',
+        dist: Math.hypot(WORLD.seaSpot.x - pos.x, WORLD.seaSpot.z - pos.y),
+        bearing: bearingTo(WORLD.seaSpot.x, WORLD.seaSpot.z),
+      };
+    },
     freeze(v) {
       if (frozen && !v) resumed = true;
       frozen = !!v;
@@ -122,29 +172,32 @@ export function createBoatController({ boat, island, audio }) {
       state = 'sailing';
       speed = 0;
     },
-    anchor() {
+    anchor(spot = 'boat') {
       state = 'anchored';
-      pos.set(WORLD.seaSpot.x, WORLD.seaSpot.z);
-      heading = Math.atan2(
-        -(WORLD.seaSpot.x - WORLD.mooring.x),
-        -(WORLD.seaSpot.z - WORLD.mooring.z)
-      );
+      if (spot === 'abyss' && abyssUnlocked) {
+        pos.set(WORLD.abyssSpot.x, WORLD.abyssSpot.z);
+        heading = Math.atan2(
+          -(WORLD.abyssSpot.x - WORLD.seaSpot.x),
+          -(WORLD.abyssSpot.z - WORLD.seaSpot.z)
+        );
+      } else {
+        pos.set(WORLD.seaSpot.x, WORLD.seaSpot.z);
+        heading = Math.atan2(
+          -(WORLD.seaSpot.x - WORLD.mooring.x),
+          -(WORLD.seaSpot.z - WORLD.mooring.z)
+        );
+      }
       speed = 0;
       keys.clear();
     },
     nearCircle() { return Math.hypot(pos.x - WORLD.seaSpot.x, pos.y - WORLD.seaSpot.z) <= WORLD.seaSpot.r; },
+    nearAbyss() { return abyssUnlocked && Math.hypot(pos.x - WORLD.abyssSpot.x, pos.y - WORLD.abyssSpot.z) <= WORLD.abyssSpot.r; },
     nearMooring() { return Math.hypot(pos.x - WORLD.mooring.x, pos.y - WORLD.mooring.z) <= WORLD.mooring.sailR; },
     nearMooringFrom(p) { return Math.hypot(p.x - WORLD.mooring.x, p.z - WORLD.mooring.z) <= WORLD.mooring.r; },
     distToCircle() { return Math.hypot(pos.x - WORLD.seaSpot.x, pos.y - WORLD.seaSpot.z); },
+    distToAbyss() { return Math.hypot(pos.x - WORLD.abyssSpot.x, pos.y - WORLD.abyssSpot.z); },
     distToPier() { return Math.hypot(pos.x - WORLD.mooring.x, pos.y - WORLD.mooring.z); },
-    bearingToCircle() {
-      const dx = WORLD.seaSpot.x - pos.x, dz = WORLD.seaSpot.z - pos.y;
-      const want = Math.atan2(-dx, -dz);
-      let d = want - heading;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      return d;
-    },
+    bearingToCircle() { return bearingTo(WORLD.seaSpot.x, WORLD.seaSpot.z); },
     pose() { return { x: pos.x, z: pos.y, heading }; },
     setPose(p) {
       if (p && floatable(p.x, p.z)) pos.set(p.x, p.z);

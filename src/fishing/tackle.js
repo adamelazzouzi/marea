@@ -18,13 +18,16 @@ const ROD_STYLE = [
   [0x3a4658, 0x5fd0ff, 0x1c2028, 0xe4ecf2],
   [0x1f7a80, 0xf0f4f4, 0x23282c, 0xd8e0e4],
   [0xf0e6cc, 0xc8382c, 0x5a2a20, 0xffd54a],
+  [0x2a1a40, 0xe05fd0, 0x140e20, 0xa878ff],
+  [0x0f1622, 0x5fd0ff, 0x1b0e28, 0xe05fd0],
 ];
 // Carrete [cuerpo, detalle]
 const REEL_STYLE = [
   [0x8a5a34, 0x5a3a22], [0xc8a040, 0x8a6a28], [0x2e343c, 0x101214],
   [0xa86a38, 0xe0a060], [0x9aa4ae, 0x4a525c], [0xffd54a, 0xc8382c],
+  [0x3d2a5a, 0xe05fd0], [0x1b2840, 0x5fd0ff],
 ];
-const LINE_COLOR = [0xd8d0a0, 0x6fd06a, 0xf4f8ff, 0x8fe8ff, 0xc0c8d0, 0xc090ff];
+const LINE_COLOR = [0xd8d0a0, 0x6fd06a, 0xf4f8ff, 0x8fe8ff, 0xc0c8d0, 0xc090ff, 0x9b6ae8, 0xe05fd0];
 
 const gear = { rod: 1, reel: 1, line: 1 };
 let redress = null;
@@ -207,10 +210,12 @@ export function createTackle(scene, camera) {
   }
 
   function build() {
-    const lv = gear.rod, rv = gear.reel;
+    const lv = THREE.MathUtils.clamp(gear.rod, 1, ROD_STYLE.length);
+    const rv = THREE.MathUtils.clamp(gear.reel, 1, REEL_STYLE.length);
+    const lineIdx = THREE.MathUtils.clamp(gear.line, 1, LINE_COLOR.length) - 1;
     const [blank, wrap, grip, metal] = ROD_STYLE[lv - 1];
     const [main, detail] = REEL_STYLE[rv - 1];
-    const lineHex = LINE_COLOR[gear.line - 1];
+    const lineHex = LINE_COLOR[lineIdx];
     const p = [];
     seg(p, [0, -0.17, 0], [0, 0.14, 0], 0.036, 0.032, grip, 12);
     seg(p, [0, 0.14, 0], [0, 0.29, 0], 0.024, 0.024, metal, 12);   // portacarrete
@@ -244,7 +249,7 @@ export function createTackle(scene, camera) {
     seg(f, [0.02, 0, 0], [0.075, 0, -0.02], 0.009, 0.009, detail);   // pie
     seg(f, [0.012, 0, 0], [0.028, 0, 0], R, R, main, 20);
     seg(f, [-0.022, 0, 0], [0.012, 0, 0], R * 0.68, R * 0.68, lineHex, 20);   // bobina llena
-    if (rv === 3 || rv === 5) torus(f, R, 0.008, detail, 0.02, 0, 0, 0, Math.PI / 2);
+    if (rv === 3 || rv === 5 || rv >= 7) torus(f, R, 0.008, detail, 0.02, 0, 0, 0, Math.PI / 2);
     swap(reelBody, f);
 
     const s = [];
@@ -259,7 +264,8 @@ export function createTackle(scene, camera) {
     seg(s, [-0.05, 0, 0], [-0.05, R * 1.15, 0], 0.007, 0.007, metal, 6);   // manivela
     seg(s, [-0.085, R * 1.15, 0], [-0.045, R * 1.15, 0], 0.013, 0.013, grip, 8);
     swap(spinner, s);
-    lantern.visible = lv === 6;
+    lantern.visible = lv >= 6;
+    lantern.material.color.setHex(lv >= 8 ? 0x5fd0ff : lv === 7 ? 0xe05fd0 : 0xffe08a);
   }
 
   // ---------- Bolla (mecánica bolla) ----------
@@ -309,6 +315,8 @@ export function createTackle(scene, camera) {
     vinilo: buildVinyl(),
     popper: buildPopper(),
     luminoso: buildGlow(),
+    calamar_lum: buildGlow(),
+    jig_abisal: buildGlow(),
   };
   for (const k of Object.keys(lures)) {
     lures[k].visible = false;
@@ -362,7 +370,7 @@ export function createTackle(scene, camera) {
     // La manivela gira según se recoge o se suelta sedal
     spinner.rotation.x += THREE.MathUtils.clamp(lastLen - len, -0.3, 0.3) * 8;
     lastLen = len;
-    lineMat.color.set(LINE_COLOR[gear.line - 1]);
+    lineMat.color.set(LINE_COLOR[THREE.MathUtils.clamp(gear.line, 1, LINE_COLOR.length) - 1]);
     _mid.addVectors(A, B).multiplyScalar(0.5);
     _mid.y -= len * sag * 0.5 + 0.05;
     _prev.copy(A);

@@ -232,3 +232,8 @@
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.warn { border-color: rgba(255, 179, 71, .52); border-left-color: var(--amber); }
 #toast.bad { border-color: rgba(255, 107, 94, .55); border-left-color: var(--coral); }
+
+/* El Abismo — Tanda A */
+.up-zone.abismo { color: var(--magenta); border: 1px solid rgba(224,95,208,.45); }
+.pips i.on.pip-abismo { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
+.b-abyss { color: var(--magenta); border-color: rgba(224,95,208,.45); }

@@ -1,13 +1,21 @@
-import { RODS, REELS, LINES, BAITS, ZONES, RIGS, SHORE_SPECIES, SPECIES, speciesZone, MAR_TIER } from './config.js';
+import {
+  RODS, REELS, LINES, BAITS, ZONES, RIGS,
+  SHORE_SPECIES, SEA_SPECIES, SPECIES, speciesZone, MAR_TIER, ABYSS_TIER,
+} from './config.js';
 
 // ---------- Tienda del farero ----------
-// Se adapta a las zonas: los niveles 1-3 son de la Orilla y los 4-6 del Mar,
-// que se bloquean hasta que tienes la barca. Todo sale de las tablas de config.
+// Niveles 1–3 Orilla · 4–6 Mar Abierto (barca) · 7–8 El Abismo (abismo abierto)
 const fmt = new Intl.NumberFormat('es-ES');
-const zoneIcon = (level) => level >= MAR_TIER ? '🌊' : '🏖';
+const MAX_LVL = 8;
+
+const zoneOfLevel = (level) => level >= ABYSS_TIER ? 'abismo' : level >= MAR_TIER ? 'mar' : 'orilla';
+const zoneIcon = (z) => z === 'abismo' ? '🕳' : z === 'mar' ? '🌊' : '🏖';
+const zoneLabelOf = (z) => z === 'abismo' ? 'Abismo' : z === 'mar' ? 'Mar' : 'Orilla';
 const pips = (level) =>
-  Array.from({ length: 6 }, (_, i) =>
-    `<i class="${i < level ? 'on' : ''} ${i < MAR_TIER - 1 ? 'pip-orilla' : 'pip-mar'}"></i>`).join('');
+  Array.from({ length: MAX_LVL }, (_, i) => {
+    const cls = i < MAR_TIER - 1 ? 'pip-orilla' : i < ABYSS_TIER - 1 ? 'pip-mar' : 'pip-abismo';
+    return `<i class="${i < level ? 'on' : ''} ${cls}"></i>`;
+  }).join('');
 
 export function createShop({ game, audio, toast, onChange }) {
   const el = document.getElementById('shop');
@@ -19,10 +27,11 @@ export function createShop({ game, audio, toast, onChange }) {
   function upgradeCard(icon, title, stat, arr, level, act) {
     const cur = arr[level - 1];
     const next = arr[level];
-    const marTier = !!next && next.level >= MAR_TIER;
-    const locked = marTier && !game.boatUnlocked;
-    const zoneState = !next ? 'max' : (marTier ? 'mar' : 'orilla');
-    const zoneLabel = !next ? '★ Máximo' : `${zoneIcon(next.level)} ${marTier ? 'Mar' : 'Orilla'}`;
+    const nextZone = next ? zoneOfLevel(next.level) : null;
+    const locked = (nextZone === 'mar' && !game.boatUnlocked) || (nextZone === 'abismo' && !game.abyssUnlocked);
+    const zoneState = !next ? 'max' : nextZone;
+    const zoneLabel = !next ? '★ Máximo' : `${zoneIcon(nextZone)} ${zoneLabelOf(nextZone)}`;
+    const lockText = nextZone === 'abismo' ? '🔒 El Abismo' : '🔒 Mar Abierto';
     return `
       <div class="up-card${locked ? ' locked' : ''}${!next ? ' maxed' : ''}" data-zone="${zoneState}">
         <div class="up-top">
@@ -30,17 +39,17 @@ export function createShop({ game, audio, toast, onChange }) {
           <div class="up-txt">
             <div class="up-name">
               <span>${title}</span>
-              <span class="up-lvl">Nv ${level}/6</span>
+              <span class="up-lvl">Nv ${level}/${MAX_LVL}</span>
               <span class="up-zone ${zoneState}">${zoneLabel}</span>
             </div>
             <div class="up-stat">${stat(cur)}</div>
           </div>
-          <span class="pips" aria-label="Nivel ${level} de 6">${pips(level)}</span>
+          <span class="pips" aria-label="Nivel ${level} de ${MAX_LVL}">${pips(level)}</span>
         </div>
         ${next
           ? `<div class="up-next">Siguiente: <b>${next.name}</b> · ${stat(next)}</div>
              <button class="buy" data-act="${act}" ${game.coins < next.price || locked ? 'disabled' : ''}>
-               ${locked ? `🔒 Mar Abierto · ${fmt.format(next.price)} 🪙` : `Mejorar · ${fmt.format(next.price)} 🪙`}
+               ${locked ? `${lockText} · ${fmt.format(next.price)} 🪙` : `Mejorar · ${fmt.format(next.price)} 🪙`}
              </button>`
           : `<div class="up-next maxed">Equipo al máximo</div>`}
       </div>`;
@@ -48,18 +57,24 @@ export function createShop({ game, audio, toast, onChange }) {
 
   function render() {
     coinsEl.textContent = `🪙 ${fmt.format(game.coins)}`;
-    const unlockedBaits = BAITS.filter((b) => game.rod >= b.reqRod).length;
+    const baitUnlocked = (b) => game.rod >= b.reqRod && (b.reqZone !== 'abismo' || game.abyssUnlocked);
+    const unlockedBaits = BAITS.filter(baitUnlocked).length;
     const baitRows = BAITS.map((b) => {
-      const locked = game.rod < b.reqRod;
+      const abyssLock = b.reqZone === 'abismo' && !game.abyssUnlocked;
+      const rodLock = game.rod < b.reqRod;
+      const locked = abyssLock || rodLock;
       const active = game.bait === b.id;
       const rigIcons = b.rigs.map((id) => RIGS.find((r) => r.id === id)?.icon ?? '').join(' ');
+      const lockMsg = abyssLock
+        ? '🔒 Requiere abrir El Abismo'
+        : `🔒 Requiere Caña Nv${b.reqRod}`;
       return `
         <button class="bait-row${active ? ' active' : ''}${locked ? ' locked' : ''}"
                 data-bait="${b.id}" ${locked ? 'disabled' : ''}>
           <span class="b-icon">${b.icon}</span>
           <span class="b-txt">
-            <span class="b-name">${b.name}${b.legend ? ' <em>· leyenda</em>' : ''}${active ? ' <strong class="b-use">En uso</strong>' : ''}</span>
-            <span class="b-desc">${locked ? `🔒 Requiere Caña Nv${b.reqRod}` : b.desc}</span>
+            <span class="b-name">${b.name}${b.reqZone === 'abismo' ? ' <em class="b-abyss">· abismo</em>' : b.legend ? ' <em>· leyenda</em>' : ''}${active ? ' <strong class="b-use">En uso</strong>' : ''}</span>
+            <span class="b-desc">${locked ? lockMsg : b.desc}</span>
           </span>
           <span class="b-rigs" aria-hidden="true">${rigIcons}</span>
           <span class="b-cost">${b.cost === 0 ? 'gratis' : `${b.cost} 🪙`}</span>
@@ -67,13 +82,21 @@ export function createShop({ game, audio, toast, onChange }) {
     }).join('');
 
     const shore = SPECIES.filter((s) => speciesZone(s) === 'orilla' && game.collection.has(s.id)).length;
-    const openZones = ZONES.filter((z) => !z.soon && (z.id === 'orilla' || game.boatUnlocked)).length;
+    const sea = SPECIES.filter((s) => speciesZone(s) === 'medio' && game.collection.has(s.id)).length;
+    const openZones = ZONES.filter((z) =>
+      z.id === 'orilla' || (z.id === 'medio' && game.boatUnlocked) || (z.id === 'abismo' && game.abyssUnlocked)
+    ).length;
+
     const zoneRows = ZONES.map((z) => {
       let status, locked;
-      if (z.soon) { status = '🕓 próximamente'; locked = true; }
-      else if (z.id === 'orilla') { status = '✓ abierta'; locked = false; }
-      else if (game.boatUnlocked) { status = '✓ abierta'; locked = false; }
-      else { status = `🔒 orilla ${shore}/${SHORE_SPECIES}`; locked = true; }
+      if (z.id === 'orilla') { status = '✓ abierta'; locked = false; }
+      else if (z.id === 'medio') {
+        if (game.boatUnlocked) { status = '✓ abierta'; locked = false; }
+        else { status = `🔒 orilla ${shore}/${SHORE_SPECIES}`; locked = true; }
+      } else {
+        if (game.abyssUnlocked) { status = '✓ abierta'; locked = false; }
+        else { status = `🔒 mar ${sea}/${SEA_SPECIES}`; locked = true; }
+      }
       return `
         <div class="zone-row${locked ? ' locked' : ''}">
           <span class="z-dot" style="background:${z.color};box-shadow:0 0 9px ${z.color}"></span>
@@ -85,8 +108,8 @@ export function createShop({ game, audio, toast, onChange }) {
 
     body.innerHTML = `
       <section class="shop-sec">
-        <h3><span>Equipo</span><small>1–3 Orilla · 4–6 Mar</small></h3>
-        ${upgradeCard('🎣', 'Caña', (r) => `Alcance ≈ ${r.maxDist} m${r.maxDist > 18 ? ' · en la Orilla, 18' : ''}${r.level === 2 || r.level === 3 ? ' · desbloquea cebos' : ''}`, RODS, game.rod, 'rod')}
+        <h3><span>Equipo</span><small>1–3 Orilla · 4–6 Mar · 7–8 Abismo</small></h3>
+        ${upgradeCard('🎣', 'Caña', (r) => `Alcance ≈ ${r.maxDist} m${r.maxDist > 18 ? ' · en la Orilla, 18' : ''}${r.level === 2 || r.level === 3 || r.level === 6 || r.level === 7 ? ' · desbloquea cebos' : ''}`, RODS, game.rod, 'rod')}
         ${upgradeCard('🌀', 'Carrete', (r) => `🛡 Freno ×${r.freno.toFixed(2).replace('.', ',')} · ⚙️ Recobrado ×${r.recobrado.toFixed(2).replace('.', ',')}`, REELS, game.reel, 'reel')}
         ${upgradeCard('🧵', 'Sedal', (l) => `Aguanta fuerza ${l.capacity.toFixed(2).replace('.', ',')}`, LINES, game.line, 'line')}
       </section>
@@ -98,13 +121,14 @@ export function createShop({ game, audio, toast, onChange }) {
         <h3><span>Zonas</span><small>${openZones}/${ZONES.length} abiertas</small></h3>
         <div class="zone-list">${zoneRows}</div>
       </section>
-      <p class="shop-foot">«El freno del carrete no deja al pez romper el sedal, chico. Y el equipo del mar no se lo doy a quien no se lo ha ganado.»</p>
+      <p class="shop-foot">«El equipo del mar te lleva lejos, pero al Abismo solo se baja con acero negro y calamar frío.»</p>
     `;
   }
 
   function buy(arr, key, label, stat) {
     const next = arr[game[key]];
     if (!next) return;
+    if (next.level >= ABYSS_TIER && !game.abyssUnlocked) { audio.play('deny'); toast('Ese nivel es del Abismo: duerme tras completar Mar Abierto', 'bad'); return; }
     if (next.level >= MAR_TIER && !game.boatUnlocked) { audio.play('deny'); toast('Ese nivel es del Mar: primero la barca', 'bad'); return; }
     if (game.coins < next.price) { audio.play('deny'); toast(`No tienes monedas para mejorar: ${label}`, 'bad'); return; }
     game.coins -= next.price;
@@ -117,7 +141,10 @@ export function createShop({ game, audio, toast, onChange }) {
 
   function pickBait(id) {
     const b = BAITS.find((x) => x.id === id);
-    if (!b || game.rod < b.reqRod) { audio.play('deny'); return; }
+    if (!b || game.rod < b.reqRod || (b.reqZone === 'abismo' && !game.abyssUnlocked)) {
+      audio.play('deny');
+      return;
+    }
     game.bait = id;
     audio.play('ui');
     render();

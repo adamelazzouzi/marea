@@ -83,15 +83,30 @@ export function bindGlobalInput(app) {
       return;
     }
 
+    if (e.code === 'Tab' && app.mode === 'sail') {
+      e.preventDefault();
+      app.boat.cycleTarget?.();
+      app.audio.play('ui');
+      return;
+    }
+
     if (e.code === 'KeyE') {
       if (app.mode === 'fish') {
-        if (app.spot === 'boat') app.standBoat(); else app.standUp();
+        if (app.spot === 'boat' || app.spot === 'abyss') app.standBoat(); else app.standUp();
         return;
       }
       if (app.mode === 'sail') {
-        if (app.boat.nearCircle()) app.sitBoat();
+        if (app.boat.nearAbyss?.() || app.boat.nearCircle()) app.sitBoat();
         else if (app.boat.nearMooring()) app.disembarkBoat();
-        else { app.audio.play('deny'); app.ui.toast('Acércate a la zona de pesca para pescar, o al muelle para bajar', 'warn'); }
+        else {
+          app.audio.play('deny');
+          app.ui.toast(
+            app.game.abyssUnlocked
+              ? 'Acércate a Mar Abierto o a El Abismo para pescar, o al muelle para bajar'
+              : 'Acércate a la zona de pesca para pescar, o al muelle para bajar',
+            'warn'
+          );
+        }
         return;
       }
       if (app.mode !== 'walk') return;

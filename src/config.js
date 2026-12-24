@@ -50,19 +50,23 @@ export const WORLD = {
   mooring: { x: 2.6, z: 7.0, heading: 0, r: 2.7, sailR: 4.2 },
   pierReturn: { x: 0.82, y: 0.61, z: 8.2, yaw: Math.PI },
   seaSpot: { x: 10, z: -52, r: 7 },
+  abyssSpot: { x: -8, z: -96, r: 8 },
   boatSeat: { dx: 0, dy: 1.02, dz: 0.16, pitch: -0.07 },
 };
 export const LANE = [
   { x: WORLD.mooring.x, z: WORLD.mooring.z },
   { x: 15, z: -20 },
   { x: WORLD.seaSpot.x, z: WORLD.seaSpot.z },
+  { x: 4, z: -74 },
+  { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z },
 ];
+export const LANE_SEA_COUNT = 3;
 export const SAIL = {
   accel: 3.6, reverse: 1.8, drag: 0.8,
   maxSpeed: 7.6, maxReverse: 2.6,
   turn: 1.7, gripMin: 0.6,
   hull: 0.85, minDepth: -0.05,
-  laneHalf: 9, bounds: 120, oarEvery: 0.9,
+  laneHalf: 9, bounds: 130, oarEvery: 0.9,
 };
 export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'board', 'disembark', 'sitBoat', 'standBoat']);
 
@@ -92,9 +96,9 @@ export const ZONES = [
     tag: 'Corriente y fondo', desc: 'Solo con la barca, en la zona de pesca · techo 34 m',
     mood: 'Agua azul profunda sobre cien metros de fondo. Aquí mandan la gamba, la sardina y los señuelos.' },
   { id: 'abismo', name: 'El Abismo', short: 'Abismo', icon: '🕳',
-    color: '#e05fd0', accent: '#a878ff', spot: null, reach: 34, soon: true,
-    tag: 'Próximamente', desc: 'Se abrirá en la próxima actualización',
-    mood: 'El fondo negro, donde el agua ya no devuelve la luz. Ahí espera el Rey de la Marea.' },
+    color: '#e05fd0', accent: '#a878ff', spot: 'abyss', reach: 38,
+    tag: 'Fosa negra', desc: 'Con la barca, al fondo del canal · techo 38 m',
+    mood: 'El fondo negro, donde el agua ya no devuelve la luz. Aquí mandan el equipo abisal y los cebos bioluminiscentes.' },
 ];
 export const zoneById = (id) => ZONES.find((z) => z.id === id) ?? ZONES[0];
 
@@ -146,6 +150,8 @@ export const RODS = [
   { level: 4, name: 'Caña de grafito',    maxDist: 29, price: 700 },
   { level: 5, name: 'Caña compuesta',     maxDist: 32, price: 1400 },
   { level: 6, name: 'Caña del farero',    maxDist: 34, price: 2600 },
+  { level: 7, name: 'Caña abisal',        maxDist: 36, price: 4200 },
+  { level: 8, name: 'Caña de la fosa',    maxDist: 38, price: 6800 },
 ];
 export const REELS = [
   { level: 1, name: 'Carrete de madera',  freno: 1.00, recobrado: 1.00, price: 0 },
@@ -154,50 +160,62 @@ export const REELS = [
   { level: 4, name: 'Carrete de bronce',  freno: 1.90, recobrado: 1.75, price: 650 },
   { level: 5, name: 'Carrete blindado',   freno: 2.25, recobrado: 2.05, price: 1350 },
   { level: 6, name: 'Carrete del farero', freno: 2.65, recobrado: 2.40, price: 2600 },
+  { level: 7, name: 'Carrete abisal',     freno: 3.10, recobrado: 2.80, price: 4000 },
+  { level: 8, name: 'Carrete de la fosa', freno: 3.60, recobrado: 3.25, price: 6600 },
 ];
 export const LINES = [
-  { level: 1, name: 'Sedal viejo',       capacity: 0.85, price: 0 },
-  { level: 2, name: 'Sedal trenzado',    capacity: 1.20, price: 80 },
-  { level: 3, name: 'Sedal reforzado',   capacity: 1.60, price: 260 },
-  { level: 4, name: 'Sedal de nailon',   capacity: 2.10, price: 600 },
-  { level: 5, name: 'Sedal de acero',    capacity: 2.55, price: 1250 },
-  { level: 6, name: 'Sedal del abismo',  capacity: 3.10, price: 2400 },
+  { level: 1, name: 'Sedal viejo',          capacity: 0.85, price: 0 },
+  { level: 2, name: 'Sedal trenzado',       capacity: 1.20, price: 80 },
+  { level: 3, name: 'Sedal reforzado',      capacity: 1.60, price: 260 },
+  { level: 4, name: 'Sedal de nailon',      capacity: 2.10, price: 600 },
+  { level: 5, name: 'Sedal de acero',       capacity: 2.55, price: 1250 },
+  { level: 6, name: 'Sedal del abismo',     capacity: 3.10, price: 2400 },
+  { level: 7, name: 'Sedal trenzado negro', capacity: 3.70, price: 3800 },
+  { level: 8, name: 'Sedal de la fosa',     capacity: 4.40, price: 6200 },
 ];
 export const MAR_TIER = 4;
+export const ABYSS_TIER = 7;
 
 // ---------- Cebos ----------
 export const BAITS = [
-  { id: 'pan',        name: 'Pan',              icon: '🍞', cost: 0,  reqRod: 1, biteMul: 1.00, rareMul: 1.0, rigs: ['bolla'],
+  { id: 'pan',         name: 'Pan',              icon: '🍞', cost: 0,  reqRod: 1, biteMul: 1.00, rareMul: 1.0, rigs: ['bolla'],
     favours: ['anchoa', 'sargo', 'sardina', 'caballa', 'mujol', 'chopa'],
     desc: 'Gratis y siempre disponible. Lo básico de la orilla.' },
-  { id: 'lombriz',    name: 'Lombriz',          icon: '🪱', cost: 3,  reqRod: 1, biteMul: 0.82, rareMul: 1.4, rigs: ['bolla', 'fondo'],
+  { id: 'lombriz',     name: 'Lombriz',          icon: '🪱', cost: 3,  reqRod: 1, biteMul: 0.82, rareMul: 1.4, rigs: ['bolla', 'fondo'],
     favours: ['lubina', 'platija', 'escorpion', 'faneca', 'boga', 'herrera', 'doncella'],
     desc: 'El clásico de la cala. Con ella se cierra casi toda la orilla.' },
-  { id: 'mejillon',   name: 'Mejillón',         icon: '🐚', cost: 4,  reqRod: 1, biteMul: 0.90, rareMul: 1.2, rigs: ['fondo'],
+  { id: 'mejillon',    name: 'Mejillón',         icon: '🐚', cost: 4,  reqRod: 1, biteMul: 0.90, rareMul: 1.2, rigs: ['fondo'],
     favours: ['salmonete', 'faneca', 'herrera'],
     desc: 'Carne de roca para los que hozcan en el lecho.' },
-  { id: 'cangrejo',   name: 'Cangrejo',         icon: '🦀', cost: 7,  reqRod: 2, biteMul: 0.85, rareMul: 1.5, rigs: ['fondo'],
+  { id: 'cangrejo',    name: 'Cangrejo',         icon: '🦀', cost: 7,  reqRod: 2, biteMul: 0.85, rareMul: 1.5, rigs: ['fondo'],
     favours: ['platija', 'corvina', 'escorpion', 'raya'],
     desc: 'Caparazón duro: los planos y las rayas no se resisten.' },
-  { id: 'gamba',      name: 'Gamba',            icon: '🦐', cost: 10, reqRod: 2, biteMul: 0.75, rareMul: 1.9, rigs: ['bolla', 'fondo'],
+  { id: 'gamba',       name: 'Gamba',            icon: '🦐', cost: 10, reqRod: 2, biteMul: 0.75, rareMul: 1.9, rigs: ['bolla', 'fondo'],
     favours: ['congrio', 'jurel', 'dorada', 'pampano', 'breca', 'besugo', 'chicharro', 'pargo', 'sama', 'gallineta'],
     desc: 'La llave de los medianos del mar abierto.' },
-  { id: 'sardina',    name: 'Trozo de sardina', icon: '🐟', cost: 8,  reqRod: 2, biteMul: 0.80, rareMul: 1.7, rigs: ['fondo'],
+  { id: 'sardina',     name: 'Trozo de sardina', icon: '🐟', cost: 8,  reqRod: 2, biteMul: 0.80, rareMul: 1.7, rigs: ['fondo'],
     favours: ['congrio', 'corvina', 'pezarana', 'raya', 'bacalao', 'alfonsino', 'morena', 'gatuzo'],
     desc: 'Sangre y escama: lo que huele en el fondo atrae a los grandes.' },
-  { id: 'cucharilla', name: 'Cucharilla',       icon: '🥄', cost: 9,  reqRod: 2, biteMul: 0.70, rareMul: 1.8, rigs: ['senuelo'],
+  { id: 'cucharilla',  name: 'Cucharilla',       icon: '🥄', cost: 9,  reqRod: 2, biteMul: 0.70, rareMul: 1.8, rigs: ['senuelo'],
     favours: ['melva', 'lampuga', 'aguja', 'sierra', 'pejerrey', 'ballesta', 'palometa', 'anjova', 'espoton'],
     desc: 'Brilla y vibra al moverla. Los cazadores la confunden con presa.' },
-  { id: 'vinilo',     name: 'Pez vinilo',       icon: '🪝', cost: 14, reqRod: 3, biteMul: 0.65, rareMul: 2.2, rigs: ['senuelo'],
+  { id: 'vinilo',      name: 'Pez vinilo',       icon: '🪝', cost: 14, reqRod: 3, biteMul: 0.65, rareMul: 2.2, rigs: ['senuelo'],
     favours: ['barracuda', 'serviola', 'bonito', 'atun', 'espoton', 'denton'],
     desc: 'Imita un pez herido. Irresistible para los depredadores.' },
-  { id: 'popper',     name: 'Popper',           icon: '🐦', cost: 16, reqRod: 3, biteMul: 0.60, rareMul: 2.4, rigs: ['senuelo'],
+  { id: 'popper',      name: 'Popper',           icon: '🐦', cost: 16, reqRod: 3, biteMul: 0.60, rareMul: 2.4, rigs: ['senuelo'],
     favours: ['pezvuelo', 'pezvela', 'lampuga'],
     desc: 'Golpea la superficie y escupe agua. Solo lo atacan los que cazan arriba.' },
-  { id: 'luminoso',   name: 'Señuelo luminoso', icon: '💡', cost: 20, reqRod: 3, biteMul: 0.60, rareMul: 2.6, rigs: ['senuelo', 'fondo'],
-    favours: ['calamar', 'emperador', 'rape', 'pezluna', 'sable', 'granadero', 'pezdragon', 'quimera', 'gatuzo'],
+  { id: 'luminoso',    name: 'Señuelo luminoso', icon: '💡', cost: 20, reqRod: 3, biteMul: 0.60, rareMul: 2.6, rigs: ['senuelo', 'fondo'],
+    favours: ['calamar', 'emperador', 'rape', 'granadero', 'quimera', 'gatuzo', 'abadejo', 'mero'],
     legend: true,
-    desc: 'Brilla en la oscuridad. El único que llama a los peces del fondo… y al Rey.' },
+    desc: 'Brilla en la oscuridad. Abre paso a las especies del fondo… y al Abismo.' },
+  { id: 'calamar_lum', name: 'Calamar biolum.',  icon: '🦑', cost: 30, reqRod: 6, reqZone: 'abismo', biteMul: 0.56, rareMul: 2.9, rigs: ['fondo'],
+    favours: ['pezdragon', 'pezluna', 'quimera', 'rape', 'mero'],
+    desc: 'Pulsa violeta en el fondo negro. Exclusivo de El Abismo.' },
+  { id: 'jig_abisal',  name: 'Jig abisal',       icon: '💠', cost: 35, reqRod: 7, reqZone: 'abismo', biteMul: 0.54, rareMul: 3.2, rigs: ['senuelo'],
+    favours: ['marlin', 'tiburon', 'sable', 'atun'],
+    legend: true,
+    desc: 'Acero frío con pulso abisal. Solo los cazadores de la fosa se atreven.' },
 ];
 export const RARITY_BIAS = { comun: 0, poco: 0.5, raro: 1, muyraro: 1.4, legendario: 1.6 };
 export const RARITY_ORDER = ['comun', 'poco', 'raro', 'muyraro', 'legendario'];
@@ -402,40 +420,40 @@ export const SPECIES = [
   { id: 'gatuzo', name: 'Gatuzo', rarity: 'poco', window: 'madrugada', baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 3, reqReel: 2, reqLine: 3,
     color: 0x7a8a8a, belly: 0xd0d8d8, fin: 0x5a6a6a, len: 1.10, height: 0.34, width: 0.26, minCm: 40, maxCm: 80, value: 38, density: 10, power: 1.00, zones: { medio: 18 },
     note: 'Un tiburón pequeño y manso, de piel rasposa.' },
-  // ===== EL ABISMO (próximamente) =====
-  { id: 'abadejo', name: 'Abadejo', rarity: 'comun', window: null, baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 4, reqReel: 3, reqLine: 4,
-    color: 0x7a8a7a, belly: 0xd8e0d0, fin: 0x4a5a4a, len: 1.20, height: 0.42, width: 0.28, minCm: 50, maxCm: 90, value: 38, density: 12, power: 0.90, zones: { abismo: 30 },
+  // ===== EL ABISMO (11) =====
+  { id: 'abadejo', name: 'Abadejo', rarity: 'comun', window: null, baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 6, reqReel: 5, reqLine: 5,
+    color: 0x7a8a7a, belly: 0xd8e0d0, fin: 0x4a5a4a, len: 1.20, height: 0.42, width: 0.28, minCm: 50, maxCm: 90, value: 65, density: 12, power: 1.35, zones: { abismo: 30 },
     note: 'El pan del fondo: nunca falta donde no llega la luz.' },
-  { id: 'granadero', name: 'Granadero', rarity: 'poco', window: null, baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x6a6a8a, belly: 0xc8c8e0, fin: 0x3a3a5a, len: 1.40, height: 0.34, width: 0.24, minCm: 30, maxCm: 60, value: 42, density: 10, power: 0.85, zones: { abismo: 22 },
+  { id: 'granadero', name: 'Granadero', rarity: 'poco', window: null, baits: ['luminoso'], rig: 'fondo', reqRod: 6, reqReel: 6, reqLine: 5,
+    color: 0x6a6a8a, belly: 0xc8c8e0, fin: 0x3a3a5a, len: 1.40, height: 0.34, width: 0.24, minCm: 30, maxCm: 60, value: 78, density: 10, power: 1.40, zones: { abismo: 22 },
     note: 'Cola de rata y ojos enormes para poca luz.' },
-  { id: 'atun', name: 'Atún', rarity: 'poco', window: 'dia', baits: ['vinilo', 'luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x2a4a7a, belly: 0xc8d4e0, fin: 0xf2c14e, len: 1.30, height: 0.45, width: 0.30, minCm: 80, maxCm: 160, value: 70, density: 14, power: 1.15, zones: { abismo: 26 },
+  { id: 'atun', name: 'Atún', rarity: 'poco', window: 'dia', baits: ['vinilo', 'luminoso', 'jig_abisal'], rig: 'senuelo', reqRod: 6, reqReel: 6, reqLine: 6,
+    color: 0x2a4a7a, belly: 0xc8d4e0, fin: 0xf2c14e, len: 1.30, height: 0.45, width: 0.30, minCm: 80, maxCm: 160, value: 95, density: 14, power: 1.52, zones: { abismo: 26 },
     note: 'Sangre caliente en un pez. No para de nadar ni cuando duerme.' },
-  { id: 'mero', name: 'Mero', rarity: 'raro', window: 'noche', baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x6a4a3a, belly: 0xb89a7a, fin: 0x4a3226, len: 1.10, height: 0.55, width: 0.34, minCm: 60, maxCm: 125, value: 60, density: 16, power: 1.20, zones: { abismo: 18 },
+  { id: 'mero', name: 'Mero', rarity: 'raro', window: 'noche', baits: ['sardina', 'luminoso', 'calamar_lum'], rig: 'fondo', reqRod: 6, reqReel: 6, reqLine: 6,
+    color: 0x6a4a3a, belly: 0xb89a7a, fin: 0x4a3226, len: 1.10, height: 0.55, width: 0.34, minCm: 60, maxCm: 125, value: 105, density: 16, power: 1.58, zones: { abismo: 18 },
     note: 'Dueño de la cueva. Se traga el anzuelo y se mete dentro a la fuerza.' },
-  { id: 'rape', name: 'Rape', rarity: 'raro', window: 'noche', baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x5a4a5a, belly: 0xa89a9a, fin: 0x3a2e3a, len: 0.95, height: 0.50, width: 0.40, minCm: 40, maxCm: 85, value: 55, density: 12, power: 1.05, zones: { abismo: 16 },
+  { id: 'rape', name: 'Rape', rarity: 'raro', window: 'noche', baits: ['luminoso', 'calamar_lum'], rig: 'fondo', reqRod: 6, reqReel: 6, reqLine: 6,
+    color: 0x5a4a5a, belly: 0xa89a9a, fin: 0x3a2e3a, len: 0.95, height: 0.50, width: 0.40, minCm: 40, maxCm: 85, value: 110, density: 12, power: 1.55, zones: { abismo: 16 },
     note: 'Boca más ancha que el cuerpo, y una caña propia con cebo luminoso.' },
-  { id: 'sable', name: 'Pez Sable', rarity: 'raro', window: 'noche', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x2a3a5a, belly: 0xb8c8d8, fin: 0x1a2a44, len: 1.75, height: 0.26, width: 0.20, minCm: 90, maxCm: 170, value: 85, density: 9, power: 1.22, zones: { abismo: 16 },
+  { id: 'sable', name: 'Pez Sable', rarity: 'raro', window: 'noche', baits: ['luminoso', 'jig_abisal'], rig: 'senuelo', reqRod: 7, reqReel: 6, reqLine: 6,
+    color: 0x2a3a5a, belly: 0xb8c8d8, fin: 0x1a2a44, len: 1.75, height: 0.26, width: 0.20, minCm: 90, maxCm: 170, value: 135, density: 9, power: 1.68, zones: { abismo: 16 },
     note: 'Una hoja de acero vertical que sube del negro a media agua.' },
-  { id: 'quimera', name: 'Quimera', rarity: 'raro', window: 'madrugada', baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x8a8aa0, belly: 0xd8d8e8, fin: 0x5a5a70, len: 1.30, height: 0.40, width: 0.28, minCm: 60, maxCm: 110, value: 95, density: 11, power: 1.15, zones: { abismo: 12 },
+  { id: 'quimera', name: 'Quimera', rarity: 'raro', window: 'madrugada', baits: ['luminoso', 'calamar_lum'], rig: 'fondo', reqRod: 7, reqReel: 6, reqLine: 6,
+    color: 0x8a8aa0, belly: 0xd8d8e8, fin: 0x5a5a70, len: 1.30, height: 0.40, width: 0.28, minCm: 60, maxCm: 110, value: 145, density: 11, power: 1.64, zones: { abismo: 12 },
     note: 'Cartílago antiguo, ojos de cristal y una costura cosida en el hocico.' },
-  { id: 'pezdragon', name: 'Pez Dragón', rarity: 'muyraro', window: 'noche', baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x2a1a3a, belly: 0x8a6a9a, fin: 0xf2c14e, len: 0.90, height: 0.34, width: 0.26, minCm: 20, maxCm: 45, value: 110, density: 12, power: 1.10, zones: { abismo: 8 },
-    note: 'Negro absoluto con un farolillo propio.' },
-  { id: 'pezluna', name: 'Pez Luna', rarity: 'muyraro', window: null, baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x8aa8b8, belly: 0xd8e8ee, fin: 0x6a8898, len: 0.85, height: 0.80, width: 0.30, minCm: 100, maxCm: 190, value: 120, density: 20, power: 1.30, zones: { abismo: 9 },
-    note: 'Un disco sin cola que toma el sol de lado en la superficie.' },
-  { id: 'marlin', name: 'Marlín', rarity: 'muyraro', window: 'dia', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x2a5a9a, belly: 0xc8dce8, fin: 0x1a3a6a, len: 2.00, height: 0.34, width: 0.24, minCm: 150, maxCm: 280, value: 150, density: 12, power: 1.40, zones: { abismo: 7 },
-    note: 'Pica de lanza y dorsal azul. Cambia de color cuando se enfada.' },
-  { id: 'tiburon', name: 'Tiburón Azul', rarity: 'muyraro', window: 'madrugada', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0x4a6a8a, belly: 0xd0dce4, fin: 0x2a4a6a, len: 2.10, height: 0.44, width: 0.32, minCm: 180, maxCm: 320, value: 180, density: 14, power: 1.45, zones: { abismo: 6 },
-    note: 'Índigo por arriba, blanco por abajo. Aparece sin ruido.' },
+  { id: 'pezdragon', name: 'Pez Dragón', rarity: 'muyraro', window: 'noche', baits: ['calamar_lum'], rig: 'fondo', reqRod: 7, reqReel: 7, reqLine: 6,
+    color: 0x2a1a3a, belly: 0x8a6a9a, fin: 0xf2c14e, len: 0.90, height: 0.34, width: 0.26, minCm: 20, maxCm: 45, value: 185, density: 12, power: 1.88, zones: { abismo: 8 },
+    note: 'Negro absoluto con un farolillo propio. Solo se acerca al calamar bioluminiscente.' },
+  { id: 'pezluna', name: 'Pez Luna', rarity: 'muyraro', window: null, baits: ['calamar_lum'], rig: 'fondo', reqRod: 7, reqReel: 7, reqLine: 7,
+    color: 0x8aa8b8, belly: 0xd8e8ee, fin: 0x6a8898, len: 0.85, height: 0.80, width: 0.30, minCm: 100, maxCm: 190, value: 210, density: 20, power: 2.05, zones: { abismo: 9 },
+    note: 'Un disco sin cola que sube de la fosa a dejarse ver junto a la barca.' },
+  { id: 'marlin', name: 'Marlín', rarity: 'muyraro', window: 'dia', baits: ['jig_abisal'], rig: 'senuelo', reqRod: 7, reqReel: 7, reqLine: 7,
+    color: 0x2a5a9a, belly: 0xc8dce8, fin: 0x1a3a6a, len: 2.00, height: 0.34, width: 0.24, minCm: 150, maxCm: 280, value: 260, density: 12, power: 2.25, zones: { abismo: 7 },
+    note: 'Pica de lanza y dorsal azul. No se lanza a nada menos vivo que un jig abisal.' },
+  { id: 'tiburon', name: 'Tiburón Azul', rarity: 'muyraro', window: 'madrugada', baits: ['jig_abisal'], rig: 'senuelo', reqRod: 8, reqReel: 8, reqLine: 8,
+    color: 0x4a6a8a, belly: 0xd0dce4, fin: 0x2a4a6a, len: 2.10, height: 0.44, width: 0.32, minCm: 180, maxCm: 320, value: 320, density: 14, power: 2.55, zones: { abismo: 6 },
+    note: 'Índigo por arriba, blanco por abajo. La prueba definitiva de la fosa.' },
   // ===== LA LEYENDA (próximamente) =====
   { id: 'rey', name: 'Rey de la Marea', rarity: 'legendario', window: 'noche', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
     color: 0xffd54a, belly: 0xfff0c0, fin: 0xff9a3c, len: 1.50, height: 0.55, width: 0.32, minCm: 200, maxCm: 260, value: 500, density: 18, power: 1.9, zones: {}, legend: true,
@@ -451,6 +469,7 @@ export function isAvailable(sp) {
 }
 export const SHORE_SPECIES = SPECIES.filter((s) => speciesZone(s) === 'orilla').length;
 export const SEA_SPECIES = SPECIES.filter((s) => speciesZone(s) === 'medio').length;
+export const ABYSS_SPECIES = SPECIES.filter((s) => speciesZone(s) === 'abismo' && !s.legend).length;
 export const AVAILABLE_SPECIES = SPECIES.filter(isAvailable).length;
 export const TOTAL_SPECIES = SPECIES.length;
 export const CATCHABLE_SPECIES = AVAILABLE_SPECIES;

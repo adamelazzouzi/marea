@@ -20,6 +20,8 @@ export function createState() {
     boatUnlocked: false,
     shoreDone: false,
     seaDone: false,
+    abyssUnlocked: false,
+    abyssDone: false,
     allDone: false,
     lastCatchId: null,
   };
@@ -50,6 +52,8 @@ export function createState() {
       coins: game.coins,
     };
   };
-  app.currentZone = () => zoneById(app.spot === 'boat' ? 'medio' : 'orilla');
+  app.currentZone = () => zoneById(
+    app.spot === 'abyss' ? 'abismo' : app.spot === 'boat' ? 'medio' : 'orilla'
+  );
   return app;
 }

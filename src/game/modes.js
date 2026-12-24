@@ -1,11 +1,11 @@
 import { WORLD, WINDOWS, inWindow } from '../config.js';
 
-const WALK_HINT = 'WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú';
+const WALK_HINT = 'WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú';
+const sailHint = (abyssUnlocked) => abyssUnlocked
+  ? 'W/S remar · A/D girar · Tab destino · L lámpara · E pescar o bajar'
+  : 'W/S remar · A/D girar · sigue las linternas · L lámpara · E pescar o bajar';
 
 // ---------- Sentarse, levantarse, navegar y dormir ----------
-// Cada transición es una cinemática corta con el reloj y la entrada congelados.
-// Las de barca CONGELAN el cabeceo del casco para que la cámara acabe exactamente
-// donde la barca está, sin corrección de último frame.
 export function createModes(app) {
   function sitDown() {
     app.mode = 'sit';
@@ -59,6 +59,7 @@ export function createModes(app) {
     app.player.unlock();
     app.ui.setMode('cine');
     app.audio.play('sit');
+    app.boat.setAbyssUnlocked?.(app.game.abyssUnlocked);
     app.boat.board();
     app.boat.freeze(true);
     const p = app.boat.seatPose();
@@ -69,7 +70,7 @@ export function createModes(app) {
         app.boat.freeze(false);
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint('W/S remar · A/D girar · sigue las linternas · E pescar o bajar', 'normal');
+        app.ui.setHint(sailHint(app.game.abyssUnlocked), 'normal');
         app.syncHud();
         app.saveNow();
         if (!app.firstSailDone) {
@@ -94,7 +95,6 @@ export function createModes(app) {
         app.boat.freeze(false);
         app.boat.moor();
         app.mode = 'walk';
-        // En tierra la zona vuelve a ser la Orilla
         app.spot = 'chair';
         app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
         app.ui.setMode('walk');
@@ -106,11 +106,14 @@ export function createModes(app) {
     });
   }
 
-  // Fondear: la barca se recoloca con la pantalla en negro, sin salto visible
+  // Fondear: detecta si estás en Mar Abierto ('boat') o en El Abismo ('abyss')
   function sitBoat() {
-    if (app.mode !== 'sail' || !app.boat.nearCircle()) return;
+    const inAbyss = app.game.abyssUnlocked && !!app.boat.nearAbyss?.();
+    const inSea = app.boat.nearCircle();
+    if (app.mode !== 'sail' || (!inAbyss && !inSea)) return;
+    const target = inAbyss ? 'abyss' : 'boat';
     app.mode = 'sitBoat';
-    app.spot = 'boat';
+    app.spot = target;
     app.ui.setMode('cine');
     app.audio.play('sit');
     app.boat.freeze(true);
@@ -122,7 +125,7 @@ export function createModes(app) {
     };
     app.cinema.fade({
       onBlack: () => {
-        app.boat.anchor();
+        app.boat.anchor(target);
         app.boat.freeze(false);
         app.audio.play('splash');
         seatCamera();
@@ -132,7 +135,12 @@ export function createModes(app) {
         const q = seatCamera();
         app.fishing.enter({ yaw: q.yaw, pitch: q.pitch });
         app.ui.setMode('fish');
-        app.ui.toast('Mar Abierto: hasta 34 m de lance y peces que no se acercan a la orilla', 'warn');
+        app.ui.toast(
+          target === 'abyss'
+            ? 'El Abismo: hasta 38 m · equipo Nv 7–8 y cebos abisales en la tienda (T)'
+            : 'Mar Abierto: hasta 34 m de lance y peces que no se acercan a la orilla',
+          'warn'
+        );
         app.syncHud();
         app.saveNow();
       },
@@ -148,16 +156,14 @@ export function createModes(app) {
     app.boat.freeze(true);
     const p = app.boat.seatPose();
     app.cinema.move({
-      // Acaba justo en el asiento; el arco "lift" ya da la sensación de incorporarse
       pos: { x: p.x, y: p.y, z: p.z }, pitch: p.pitch, yaw: p.yaw,
       dur: 1.5, lift: 0.22,
       onDone: () => {
         app.boat.freeze(false);
-        // Sin volver a 'sailing' el timón se queda muerto
         app.boat.board();
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint('W/S remar · A/D girar · E pescar en la zona de pesca o bajar al muelle', 'normal');
+        app.ui.setHint(sailHint(app.game.abyssUnlocked), 'normal');
         app.syncHud();
         app.saveNow();
       },
@@ -174,10 +180,10 @@ export function createModes(app) {
     app.mode = 'sleep';
     app.player.unlock();
     app.ui.setMode('cine');
-    let unlockedNow = false;
+    let boatNow = false;
+    let abyssNow = false;
     app.cinema.fade({
       onBlack: () => {
-        // Siempre se despierta en un amanecer nuevo, también de madrugada
         app.game.day++;
         app.daynight.setHour(WORLD.dawn);
         app.audio.play('sleep');
@@ -185,7 +191,11 @@ export function createModes(app) {
           app.game.boatUnlocked = true;
           app.boat.setUnlocked(true);
           app.boat.moor();
-          unlockedNow = true;
+          boatNow = true;
+        } else if (app.game.boatUnlocked && app.game.seaDone && !app.game.abyssUnlocked) {
+          app.game.abyssUnlocked = true;
+          app.boat.setAbyssUnlocked?.(true);
+          abyssNow = true;
         }
       },
       onDone: () => {
@@ -194,9 +204,12 @@ export function createModes(app) {
         app.ui.setResume(true);
         app.syncHud();
         app.saveNow();
-        if (unlockedNow) {
+        if (boatNow) {
           app.audio.play('unlock');
           app.ui.toast('🚤 ¡La barca del farero es tuya! Está amarrada al muelle: súbete con E', 'warn');
+        } else if (abyssNow) {
+          app.audio.play('unlock');
+          app.ui.toast('🕳 ¡El Abismo se ha abierto! Más allá del arco esperan equipo Nv 7–8 y cebos abisales (Tab en la barca)', 'warn');
         } else {
           app.ui.toast(`Has dormido hasta el amanecer · Día ${app.game.day}`, 'warn');
         }

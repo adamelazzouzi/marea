@@ -1,4 +1,4 @@
-import { QUALITY, CATCHABLE_SPECIES, SHORE_SPECIES, SEA_SPECIES } from './config.js';
+import { QUALITY, CATCHABLE_SPECIES, SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES } from './config.js';
 import { $, fmt, pad2 } from './ui/format.js';
 import { createCollection } from './ui/collection.js';
 import { createAudioPanel } from './ui/audioPanel.js';
@@ -57,8 +57,6 @@ export function createUI({
     });
   }
 
-  // El cuaderno ya abre y cierra su botón (collection.js): aquí solo se
-  // apartan los demás paneles. Un segundo "toggle" lo anulaba.
   $('collection-btn').addEventListener('click', () => {
     guide.close();
     audio.closeAudio();
@@ -83,9 +81,8 @@ export function createUI({
   let saveTimer = 0;
 
   // ---------- Avisos flotantes ----------
-  // toast(): respuesta inmediata a lo que haces. notice(): logros, que esperan turno.
   const queue = [];
-  let current = null;     // el logro que está en pantalla
+  let current = null;
   let busy = false;
   let toastTimer = 0;
 
@@ -198,9 +195,19 @@ export function createUI({
       clockEl.innerHTML = `${icon} <b>${pad2(hh)}:${pad2(mm)}</b> <span class="day">Día ${day}</span>`;
     },
 
-    setZoneProgress(shore, sea, game) {
+    setZoneProgress(shore, sea, abyss, game, spot = 'chair') {
       if (game.allDone) {
-        goalEl.innerHTML = '🏁 <b>Todo completado.</b> El Abismo y el Rey llegan en la próxima actualización.';
+        goalEl.innerHTML = '🏁 <b>59/59 completado.</b> El Rey de la Marea despertará en la próxima actualización.';
+        goalEl.classList.add('done');
+        return;
+      }
+      if (spot === 'abyss' || game.abyssUnlocked) {
+        goalEl.innerHTML = `🕳 El Abismo: <b>${abyss}/${ABYSS_SPECIES}</b> · Mar ${sea}/${SEA_SPECIES}`;
+        goalEl.classList.toggle('done', abyss >= ABYSS_SPECIES);
+        return;
+      }
+      if (game.seaDone) {
+        goalEl.innerHTML = `🌙 Mar Abierto completo (${sea}/${SEA_SPECIES}) · duerme de noche para abrir El Abismo`;
         goalEl.classList.add('done');
         return;
       }
@@ -225,7 +232,6 @@ export function createUI({
     },
 
     toast(msg, kind = '') {
-      // Si tapa un logro, este vuelve a salir después
       if (current) { queue.unshift(current); current = null; }
       showToast(msg, kind);
     },
@@ -235,7 +241,6 @@ export function createUI({
       nextNotice();
     },
 
-    // Al cambiar de partida, los logros pendientes ya no valen
     clearNotices() {
       queue.length = 0;
       current = null;

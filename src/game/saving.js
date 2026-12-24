@@ -61,10 +61,10 @@ export function createSaving(app) {
     app.ui.setMode('fish');
   }
 
-  function enterBoatSeat() {
-    app.spot = 'boat';
+  function enterBoatSeat(target = 'boat') {
+    app.spot = target;
     app.mode = 'fish';
-    app.boat.anchor();
+    app.boat.anchor(target);
     const p = app.boat.seatPose();
     app.player.setPose(WORLD.pierReturn.x, WORLD.pierReturn.y, WORLD.pierReturn.z, WORLD.pierReturn.yaw, -0.02);
     app.stage.camera.position.set(p.x, p.y, p.z);
@@ -84,7 +84,12 @@ export function createSaving(app) {
     app.stage.camera.rotation.set(p.pitch, p.yaw, 0);
     app.fishing.exit();
     app.ui.setMode('sail');
-    app.ui.setHint('W/S remar · A/D girar · E pescar en la zona de pesca o bajar al muelle', 'normal');
+    app.ui.setHint(
+      d.abyssUnlocked
+        ? 'W/S remar · A/D girar · Tab destino · L lámpara · E pescar o bajar'
+        : 'W/S remar · A/D girar · L lámpara · E pescar en la zona de pesca o bajar al muelle',
+      'normal'
+    );
   }
 
   function applyData(d) {
@@ -95,7 +100,8 @@ export function createSaving(app) {
     g.day = d.day; g.playtime = d.playtime; g.earned = d.earned;
     g.best = d.best; g.completed = d.completed; g.rey = d.rey;
     g.boatUnlocked = d.boatUnlocked; g.shoreDone = d.shoreDone;
-    g.seaDone = d.seaDone; g.allDone = d.allDone;
+    g.seaDone = d.seaDone; g.abyssUnlocked = d.abyssUnlocked;
+    g.abyssDone = d.abyssDone; g.allDone = d.allDone;
     g.lastCatchId = null;
     g.collection.clear();
     for (const [id, count, bestCm] of d.collection) g.collection.set(id, { count, bestCm });
@@ -115,8 +121,10 @@ export function createSaving(app) {
     app.ui.setSpeedValue(app.speedKey);
     app.applyQuality(d.quality);
     app.boat.setUnlocked(g.boatUnlocked);
+    app.boat.setAbyssUnlocked?.(g.abyssUnlocked);
     app.boat.moor();
-    if (d.seated && d.spot === 'boat' && g.boatUnlocked) enterBoatSeat();
+    if (d.seated && d.spot === 'abyss' && g.abyssUnlocked) enterBoatSeat('abyss');
+    else if (d.seated && d.spot === 'boat' && g.boatUnlocked) enterBoatSeat('boat');
     else if (d.seated) enterChair();
     else if (d.sailing && g.boatUnlocked) enterSail(d);
     else {
@@ -125,7 +133,7 @@ export function createSaving(app) {
       app.fishing.exit();
       app.player.setPose(d.player.x, d.player.y, d.player.z, d.player.yaw, d.player.pitch);
       app.ui.setMode('walk');
-      app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú', 'walk');
+      app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú', 'walk');
     }
     app.syncHud();
     app.loading = false;
@@ -140,7 +148,8 @@ export function createSaving(app) {
     g.lastCatchId = null;
     g.day = 1; g.playtime = 0; g.earned = 0; g.best = null;
     g.completed = false; g.rey = null;
-    g.boatUnlocked = false; g.shoreDone = false; g.seaDone = false; g.allDone = false;
+    g.boatUnlocked = false; g.shoreDone = false; g.seaDone = false;
+    g.abyssUnlocked = false; g.abyssDone = false; g.allDone = false;
     app.affordSeen.rod = 1;
     app.affordSeen.reel = 1;
     app.affordSeen.line = 1;
@@ -151,6 +160,7 @@ export function createSaving(app) {
     app.spot = 'chair';
     app.fishing.exit();
     app.boat.setUnlocked(false);
+    app.boat.setAbyssUnlocked?.(false);
     app.boat.moor();
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
     app.ui.clearNotices();
@@ -162,7 +172,7 @@ export function createSaving(app) {
     app.speedKey = TIME.defaultSpeed;
     app.ui.setSpeedValue(app.speedKey);
     app.ui.setMode('walk');
-    app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú', 'walk');
+    app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú', 'walk');
     app.loading = false;
     app.started = true;
     app.menu.close();

@@ -1,18 +1,22 @@
 import {
-  RODS, REELS, LINES, SPECIES, SHORE_SPECIES, SEA_SPECIES, AVAILABLE_SPECIES,
-  NEW_SPECIES_BONUS, MAR_TIER, speciesZone, isAvailable,
+  RODS, REELS, LINES, SPECIES, SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, AVAILABLE_SPECIES,
+  NEW_SPECIES_BONUS, MAR_TIER, ABYSS_TIER, speciesZone, isAvailable,
 } from '../config.js';
 
 // ---------- Monedas, capturas y HUD ----------
 export function createProgress(app) {
   const zoneCount = (zone) => SPECIES.filter(
-    (s) => speciesZone(s) === zone && app.game.collection.has(s.id)
+    (s) => !s.legend && speciesZone(s) === zone && app.game.collection.has(s.id)
   ).length;
   const registered = () => SPECIES.filter((s) => isAvailable(s) && app.game.collection.has(s.id)).length;
 
   function walkObjective() {
     const g = app.game;
-    if (g.allDone) return '🏁 <b>Todo lo disponible, completado.</b> El Abismo y el Rey llegan en la próxima actualización.';
+    if (g.allDone) return '🏁 <b>59/59 completado.</b> El Rey de la Marea despertará en la próxima actualización.';
+    if (g.abyssUnlocked) {
+      return `🕳 Sube a la barca con <b>E</b> y sigue más allá del arco hasta <b>El Abismo</b> (${zoneCount('abismo')}/${ABYSS_SPECIES}).`;
+    }
+    if (g.seaDone) return '🌙 Has vaciado el Mar Abierto. <b>Duerme en la choza de noche</b>: el farero conoce la fosa negra.';
     if (g.boatUnlocked) {
       return `🚤 Barca en el muelle: <b>E</b> para subir, sigue el canal y pesca el <b>Mar Abierto</b> (${zoneCount('medio')}/${SEA_SPECIES}).`;
     }
@@ -24,6 +28,9 @@ export function createProgress(app) {
   }
 
   function sailObjective() {
+    if (app.game.abyssUnlocked) {
+      return '🚤 <b>Tab</b> cambia el destino de la brújula · llega a la zona y pulsa <b>E</b> para pescar.';
+    }
     return '🚤 Sigue las <b>linternas</b>. Llega a la zona de pesca, en la ensenada del arco, y pulsa <b>E</b>.';
   }
 
@@ -31,9 +38,13 @@ export function createProgress(app) {
     app.ui.setCoins(app.game.coins);
     app.ui.setStats(app.game.catches, registered());
     app.ui.setGear(app.getGear());
-    if (app.mode === 'fish') app.ui.setZoneProgress(zoneCount('orilla'), zoneCount('medio'), app.game);
-    else if (app.mode === 'sail') app.ui.setObjective(sailObjective());
-    else app.ui.setObjective(walkObjective());
+    if (app.mode === 'fish') {
+      app.ui.setZoneProgress(zoneCount('orilla'), zoneCount('medio'), zoneCount('abismo'), app.game, app.spot);
+    } else if (app.mode === 'sail') {
+      app.ui.setObjective(sailObjective());
+    } else {
+      app.ui.setObjective(walkObjective());
+    }
     app.shop.refresh();
     if (app.ui.collectionOpen) app.ui.renderCollection(app.game, app.daynight.hour, app.spot);
   }
@@ -58,6 +69,7 @@ export function createProgress(app) {
     for (const [key, list, art] of [['rod', RODS, 'la'], ['reel', REELS, 'el'], ['line', LINES, 'el']]) {
       const next = list[app.game[key]];
       if (!next || app.game.coins < next.price || app.affordSeen[key] >= next.level) continue;
+      if (next.level >= ABYSS_TIER && !app.game.abyssUnlocked) continue;
       if (next.level >= MAR_TIER && !app.game.boatUnlocked) continue;
       app.affordSeen[key] = next.level;
       app.ui.notice(`Ya te llega para ${art} ${next.name} · abre la tienda (T)`);
@@ -104,12 +116,17 @@ export function createProgress(app) {
     if (!app.game.seaDone && zoneCount('medio') >= SEA_SPECIES) {
       app.game.seaDone = true;
       app.audio.play('unlock');
-      app.ui.notice('🌊 ¡Mar Abierto completado! El farero se queda mirando el horizonte');
+      app.ui.notice('🌊 ¡Mar Abierto completado! Vuelve a la choza y duerme de noche: se abrirá El Abismo');
+    }
+    if (!app.game.abyssDone && zoneCount('abismo') >= ABYSS_SPECIES) {
+      app.game.abyssDone = true;
+      app.audio.play('unlock');
+      app.ui.notice('🕳 ¡El Abismo completado! El fondo negro ya guarda muy pocos secretos');
     }
     if (!app.game.allDone && registered() >= AVAILABLE_SPECIES) {
       app.game.allDone = true;
       app.audio.play('victory');
-      app.ui.notice('🏁 Ya tienes todo lo disponible. El Abismo y el Rey llegan en la próxima actualización');
+      app.ui.notice('🏁 ¡59/59 especies! El Rey de la Marea despertará en la próxima actualización');
     }
     app.checkAfford();
     app.syncHud();

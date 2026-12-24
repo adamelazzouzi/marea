@@ -1,22 +1,15 @@
 import {
   RARITY, RARITY_ORDER, SPECIES, ZONES, BAITS, RODS, LINES, REELS, WINDOWS, RIGS,
-  SHORE_SPECIES, SEA_SPECIES, AVAILABLE_SPECIES,
+  SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, AVAILABLE_SPECIES,
   speciesZone, isAvailable, zoneById, inWindow, rigById,
 } from '../config.js';
 import { canBite } from '../fish.js';
 import { $, hhmm, fmt } from './format.js';
 
 // ---------- Cuaderno de campo ----------
-// Cubierta con sello, pestañas, índice con buscador y filtros (zona, estado,
-// hora, aparejo), y láminas de espécimen con silueta que se abren con nota de
-// campo y condiciones en vivo.
 const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
-
-// Número de lámina en el orden del catálogo (1..48)
 const LAM = new Map(SPECIES.map((s, i) => [s.id, i + 1]));
 
-// Silueta del pez en SVG a partir de sus proporciones reales. Registrada: a
-// color; sin registrar: sombra oscura con «?». Deja el hueco para el modelo 3D.
 function fishSVG(sp, got) {
   const maxL = 2.15;
   const Lpx = 34 + (Math.min(sp.len, maxL) / maxL) * 58;
@@ -109,9 +102,9 @@ export function createCollection({ onCollection }) {
   let hour = 18;
   let spot = 'chair';
 
-  const zoneCount = (id) => SPECIES.filter((s) => speciesZone(s) === id && game?.collection.has(s.id)).length;
-  const total = () => zoneCount('orilla') + zoneCount('medio');
-  const currentZoneId = () => (spot === 'boat' ? 'medio' : 'orilla');
+  const zoneCount = (id) => SPECIES.filter((s) => !s.legend && speciesZone(s) === id && game?.collection.has(s.id)).length;
+  const total = () => zoneCount('orilla') + zoneCount('medio') + zoneCount('abismo');
+  const currentZoneId = () => (spot === 'abyss' ? 'abismo' : spot === 'boat' ? 'medio' : 'orilla');
 
   function chip(c, active, attr) {
     return `<button type="button" class="jr-chip${active ? ' on' : ''}" data-${attr}="${c.id}"
@@ -119,7 +112,7 @@ export function createCollection({ onCollection }) {
   }
   function buildChips() {
     fZone.innerHTML = [{ id: 'all', label: 'Todas', color: '#3ee6a8' },
-      ...ZONES.map((z) => ({ id: z.id, label: `${z.icon} ${z.short}${z.soon ? ' ·' : ''}`, color: z.color }))]
+      ...ZONES.map((z) => ({ id: z.id, label: `${z.icon} ${z.short}`, color: z.color }))]
       .map((c) => chip(c, c.id === zone, 'zone')).join('');
     fStatus.innerHTML = STATUS.map((c) => chip(c, c.id === status, 'status')).join('');
     fWindow.innerHTML = WINDOW_CHIPS.map((c) => chip(c, c.id === win, 'window')).join('');
@@ -183,19 +176,24 @@ export function createCollection({ onCollection }) {
     sealEl.title = `${pct} % del cuaderno`;
     const w = game?.collection.has('rey');
     subEl.innerHTML = game?.allDone
-      ? '🏁 Cuaderno cerrado · el Abismo abre en la próxima actualización'
-      : `${pct} % registrado · ${game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca del farero bloqueada'}${w ? ' · 👑' : ''}`;
+      ? '🏁 59/59 registrado · el Rey de la Marea despertará pronto'
+      : `${pct} % registrado · ${game?.abyssUnlocked ? '🕳 Abismo abierto' : game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca bloqueada'}${w ? ' · 👑' : ''}`;
     zonesEl.innerHTML = [
       { z: ZONES[0], n: zoneCount('orilla'), max: SHORE_SPECIES },
       { z: ZONES[1], n: zoneCount('medio'), max: SEA_SPECIES },
+      { z: ZONES[2], n: zoneCount('abismo'), max: ABYSS_SPECIES },
     ].map(({ z, n, max }) => `
       <div class="jr-zbar" style="--c:${z.color}">
         <div class="jr-zbar-top"><span>${z.icon} ${z.name}</span><b>${n}/${max}</b></div>
         <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%"></div></div>
       </div>`).join('');
     footEl.textContent = game?.allDone
-      ? '«Ya conoces cada pez de esta cala y de su mar. Lo que queda está más abajo, y todavía no tengo barca para llevarte.»'
-      : game?.boatUnlocked ? '«La barca ya es tuya. Cada pez tiene su hora, su cebo y su aparejo: ahora conoce el mar.»' : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
+      ? '«Has llegado hasta el último silencio del agua. Lo único que queda ahí abajo es el Rey.»'
+      : game?.abyssUnlocked
+        ? '«En la fosa negra mandan el calamar abisal, el jig y tu lámpara. Refuerza tu equipo al nivel 7 y 8.»'
+        : game?.boatUnlocked
+          ? '«La barca ya es tuya. Vacía el mar abierto y duerme de noche para que el farero te marque la fosa.»'
+          : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
   }
 
   function paintNow() {
@@ -293,7 +291,7 @@ export function createCollection({ onCollection }) {
           <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zoneById(zid).name})</em>
           <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
           <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
-        </span>` : '<span class="jr-live"><em>🕓 Esta especie llegará con el Abismo</em></span>'}
+        </span>` : '<span class="jr-live"><em>🕓 El Rey de la Marea llegará en la próxima actualización</em></span>'}
       </span>` : ''}
     </button>`;
   }
@@ -301,13 +299,16 @@ export function createCollection({ onCollection }) {
   function zonesPage() {
     return ZONES.map((z) => {
       const id = z.id;
-      const max = id === 'orilla' ? SHORE_SPECIES : id === 'medio' ? SEA_SPECIES : SPECIES.filter((s) => speciesZone(s) === 'abismo').length;
-      const n = id === 'abismo' ? 0 : zoneCount(id);
-      const names = SPECIES.filter((s) => (s.legend ? 'abismo' : speciesZone(s)) === id).map((s) => s.name);
-      const access = z.soon ? '🕓 Próximamente'
-        : id === 'orilla' ? '✓ Desde la silla del muelle'
-          : game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y duerme de noche';
-      return `<div class="jr-card${z.soon ? ' soon' : ''}" style="--c:${z.color}">
+      const max = id === 'orilla' ? SHORE_SPECIES : id === 'medio' ? SEA_SPECIES : ABYSS_SPECIES;
+      const n = zoneCount(id);
+      const names = SPECIES.filter((s) => !s.legend && speciesZone(s) === id).map((s) => s.name);
+      const access = id === 'orilla'
+        ? '✓ Desde la silla del muelle'
+        : id === 'medio'
+          ? (game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y duerme de noche')
+          : (game?.abyssUnlocked ? '✓ Con tu barca, más allá del arco (Tab destino)' : '🔒 Vacía Mar Abierto y duerme de noche');
+      const locked = (id === 'medio' && !game?.boatUnlocked) || (id === 'abismo' && !game?.abyssUnlocked);
+      return `<div class="jr-card${locked ? ' soon' : ''}" style="--c:${z.color}">
         <div class="jr-card-head">
           <span class="jr-card-icon">${z.icon}</span>
           <div><h3>${z.name}</h3><span>${z.tag} · techo ${z.reach} m</span></div>
@@ -327,16 +328,16 @@ export function createCollection({ onCollection }) {
   function gearPage() {
     const rows = (arr, cur, label, stat) => arr.map((it) => `
       <div class="jr-kv${it.level === cur ? ' on' : ''}">
-        <i>${label} Nv${it.level}${it.level === cur ? ' · actual' : ''}</i>
+        <i>${label} Nv${it.level}${it.level === cur ? ' · actual' : it.level >= 7 ? ' · abismo' : it.level >= 4 ? ' · mar' : ''}</i>
         <b>${it.name} · ${stat(it)}${it.price ? ` · ${fmt.format(it.price)} 🪙` : ' · inicial'}</b>
       </div>`).join('');
     const baits = BAITS.map((b) => `
       <div class="jr-kv${game?.bait === b.id ? ' on' : ''}">
-        <i>${b.icon} ${b.name}${game?.bait === b.id ? ' · en uso' : ''}</i>
+        <i>${b.icon} ${b.name}${game?.bait === b.id ? ' · en uso' : ''}${b.reqZone === 'abismo' ? ' · abismo' : ''}</i>
         <b>${b.cost === 0 ? 'gratis' : `${b.cost} 🪙 por lance`}${b.reqRod > 1 ? ` · caña Nv${b.reqRod}` : ''}</b>
       </div>`).join('');
     return `<div class="jr-card" style="--c:#ffb347">
-        <div class="jr-card-head"><span class="jr-card-icon">🎣</span><div><h3>Cañas</h3><span>Alcance dentro de tu zona</span></div></div>
+        <div class="jr-card-head"><span class="jr-card-icon">🎣</span><div><h3>Cañas</h3><span>Niveles 7–8 exclusivos del Abismo</span></div></div>
         <div class="jr-card-body">${rows(RODS, game?.rod ?? 1, 'Caña', (r) => `≈ ${r.maxDist} m`)}</div>
       </div>
       <div class="jr-card" style="--c:#3ee6a8">
@@ -347,8 +348,8 @@ export function createCollection({ onCollection }) {
         <div class="jr-card-head"><span class="jr-card-icon">🧵</span><div><h3>Sedales</h3><span>Fuerza que aguantan</span></div></div>
         <div class="jr-card-body">${rows(LINES, game?.line ?? 1, 'Sedal', (l) => `fuerza ${l.capacity.toFixed(2).replace('.', ',')}`)}</div>
       </div>
-      <div class="jr-card" style="--c:#3ee6a8">
-        <div class="jr-card-head"><span class="jr-card-icon">🪱</span><div><h3>Cebos</h3><span>Se pagan al lanzar · cada uno vale para ciertos aparejos</span></div></div>
+      <div class="jr-card" style="--c:#e05fd0">
+        <div class="jr-card-head"><span class="jr-card-icon">🦑</span><div><h3>Cebos</h3><span>Se pagan al lanzar · 2 exclusivos del Abismo</span></div></div>
         <div class="jr-card-body">${baits}</div>
       </div>`;
   }
@@ -356,22 +357,25 @@ export function createCollection({ onCollection }) {
   function roadPage() {
     const shore = zoneCount('orilla');
     const sea = zoneCount('medio');
+    const abyss = zoneCount('abismo');
     const steps = [
       { ok: shore >= SHORE_SPECIES, txt: `Vaciar La Orilla · ${shore}/${SHORE_SPECIES}` },
-      { ok: !!game?.boatUnlocked, txt: 'Dormir en la choza de noche para que el farero te preste la barca' },
+      { ok: !!game?.boatUnlocked, txt: 'Dormir en la choza de noche para conseguir la barca' },
       { ok: sea >= SEA_SPECIES, txt: `Vaciar Mar Abierto · ${sea}/${SEA_SPECIES}` },
-      { ok: false, soon: true, txt: 'El Abismo y el Rey de la Marea · próxima actualización' },
+      { ok: !!game?.abyssUnlocked, txt: 'Dormir de noche para que el farero abra El Abismo' },
+      { ok: abyss >= ABYSS_SPECIES, txt: `Vaciar El Abismo · ${abyss}/${ABYSS_SPECIES}` },
+      { ok: false, soon: true, txt: 'El Rey de la Marea · próxima actualización' },
     ];
     const banner = game?.allDone
       ? `<div class="jr-banner">🏁 <b>Enhorabuena.</b> Has registrado las ${AVAILABLE_SPECIES} especies disponibles.
-         El Abismo abre en la próxima actualización.</div>`
+         El Rey de la Marea despertará en la próxima actualización.</div>`
       : '';
     return banner + `<div class="jr-card" style="--c:#ffd54a">
       <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza al fondo del mar</span></div></div>
       <div class="jr-card-body">
         <ul class="jr-road">${steps.map((s) =>
           `<li class="jr-step${s.ok ? ' ok' : s.soon ? ' soon' : ''}"><span>${s.ok ? '✓' : s.soon ? '🕓' : '✗'}</span>${s.txt}</li>`).join('')}</ul>
-        <p class="jr-note">«Primero la cala, luego el mar. Al fondo negro no se baja con una barca de remos.»</p>
+        <p class="jr-note">«Primero la cala, luego el mar, y por fin la fosa negra. Ahí abajo no basta con valor: hace falta equipo.»</p>
       </div>
     </div>`;
   }

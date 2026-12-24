@@ -33,7 +33,7 @@ export function startLoop(app) {
     app.boat.update(dt, t, frozen ? 'idle' : app.mode, app.daynight.night, app.stage.parts.lampLevel.value);
 
     // La vista cenital del señuelo mueve la cámara: no la pisamos
-    if (!app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && app.spot === 'boat'))) {
+    if (!app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss')))) {
       if (!app.fishing.cameraOverride) {
         const p = app.boat.seatPose();
         app.stage.camera.position.set(p.x, p.y, p.z);
@@ -59,12 +59,13 @@ export function startLoop(app) {
           app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca del farero · bloqueada');
         } else app.ui.setPrompt(null);
       } else if (app.mode === 'sail') {
-        if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
+        if (app.boat.nearAbyss?.()) app.ui.setPrompt('Pescar aquí · El Abismo');
+        else if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
         else if (app.boat.nearMooring()) app.ui.setPrompt('Bajar al muelle');
         else app.ui.setPrompt(null);
       } else if (app.mode === 'fish') {
         app.ui.setPrompt(app.fishing.state === 'idle'
-          ? (app.spot === 'boat' ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
+          ? ((app.spot === 'boat' || app.spot === 'abyss') ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
           : null);
       }
     } else if (!app.cinema.busy) {
@@ -77,14 +78,24 @@ export function startLoop(app) {
 
     // ---------- HUD de navegación ----------
     if (app.mode === 'sail' && app.started && !app.overlaysOpen()) {
-      app.ui.setSail({
-        speed: app.boat.speed,
-        circle: app.boat.distToCircle(),
-        pier: app.boat.distToPier(),
+      const nav = app.boat.navInfo?.() ?? {
+        target: 'sea',
+        label: '🌊 Mar Abierto',
+        dist: app.boat.distToCircle(),
         bearing: app.boat.bearingToCircle(),
-        hint: app.boat.nearCircle() ? 'E · Pescar aquí'
-          : app.boat.nearMooring() ? 'E · Bajar al muelle'
-            : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
+      };
+      app.ui.setSail({
+        target: nav.target,
+        label: nav.label,
+        canSwitch: !!app.game.abyssUnlocked,
+        speed: app.boat.speed,
+        circle: nav.dist,
+        pier: app.boat.distToPier(),
+        bearing: nav.bearing,
+        hint: app.boat.nearAbyss?.() ? 'E · Pescar · El Abismo'
+          : app.boat.nearCircle() ? 'E · Pescar · Mar Abierto'
+            : app.boat.nearMooring() ? 'E · Bajar al muelle'
+              : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
       });
     } else {
       app.ui.setSail(null);
