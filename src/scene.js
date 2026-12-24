@@ -6,6 +6,9 @@ import { createLights } from './scene/lights.js';
 import { createClouds, createBoat } from './scene/ambient.js';
 import { applyDetail, wind } from './scene/detail.js';
 
+// Objetivo fijo de 60 FPS, sea cual sea la frecuencia de la pantalla
+const FRAME_MS = 1000 / 60;
+
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: true, stencil: false, powerPreference: 'high-performance',
@@ -52,7 +55,6 @@ export function createStage(canvas) {
   let accMs = 0;
   let frames = 0;
   let lastNow = performance.now();
-  let baseMs = 1000 / 60;
 
   function resize() {
     const pr = Math.min(window.devicePixelRatio || 1, current.pixelRatio) * scale;
@@ -89,13 +91,12 @@ export function createStage(canvas) {
     const avgMs = accMs / frames;
     accMs = 0;
     frames = 0;
-    baseMs = Math.max(6.9, Math.min(baseMs, avgMs));
     if (cool > 0) return;
-    if (avgMs > baseMs * 1.18 && scale > RENDER.minScale + 1e-3) {
+    if (avgMs > FRAME_MS * 1.18 && scale > RENDER.minScale + 1e-3) {
       scale = Math.max(RENDER.minScale, scale - RENDER.stepDown);
       cool = RENDER.coolDown;
       resize();
-    } else if (avgMs < baseMs * 1.06 && scale < 1 - 1e-3) {
+    } else if (avgMs < FRAME_MS * 1.06 && scale < 1 - 1e-3) {
       scale = Math.min(1, scale + RENDER.stepUp);
       cool = RENDER.coolUp;
       resize();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  SPECIES, RARITY_BIAS, FAVOUR_MULT, COLLECTION_PITY, WINDOWS, inWindow,
+  SPECIES, BAITS, RARITY_BIAS, FAVOUR_MULT, COLLECTION_PITY, WINDOWS, inWindow,
   speciesZone, isAvailable,
 } from './config.js';
 import { paint } from './geometry.js';
@@ -98,6 +98,8 @@ export function canBite(sp, zoneId, baitId, hour, rigId = null) {
   if (rigId && sp.rig && sp.rig !== rigId) return false;
   if (sp.window && !inWindow(hour, WINDOWS[sp.window])) return false;
   if (sp.baits && !sp.baits.includes(baitId)) return false;
+  // El cebo tiene que poder montarse en el aparejo de esa especie
+  if (sp.rig && !BAITS.find((b) => b.id === baitId)?.rigs.includes(sp.rig)) return false;
   return true;
 }
 

@@ -10,7 +10,6 @@ export function startLoop(app) {
   let frames = 0;
   let gullTimer = 6 + Math.random() * 8;
   let ambTimer = 0;
-  let checkTimer = 0;
   let saveTimer = 0;
   const vistaTarget = new THREE.Vector3();
 
@@ -102,11 +101,6 @@ export function startLoop(app) {
     if (ambTimer >= 0.5) {
       ambTimer = 0;
       app.audio.setNight(app.daynight.night);
-    }
-    checkTimer += dt;
-    if (checkTimer >= 1) {
-      checkTimer = 0;
-      if (app.ui.collectionOpen) app.ui.renderCollection(app.game, app.daynight.hour, app.spot);
     }
     gullTimer -= dt;
     if (gullTimer <= 0) {

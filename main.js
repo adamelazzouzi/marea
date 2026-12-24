@@ -17,7 +17,7 @@ import { createMenu } from './src/menu.js';
 import { Sound } from './src/audio.js';
 import { Music } from './src/music.js';
 import { showSplash } from './src/splash.js';
-import { readLocal } from './src/save.js';
+import { readLocal, damagedSave } from './src/save.js';
 import { createState } from './src/game/state.js';
 import { createProgress } from './src/game/progress.js';
 import { createModes } from './src/game/modes.js';
@@ -172,5 +172,11 @@ showSplash(app.music.whenReady('menu')).then(() => {
   } : null);
   app.music.set('menu');
   app.music.update(0);
+  const damaged = damagedSave();
+  if (damaged) {
+    app.ui.toast(damaged === 'apartada'
+      ? '⚠ No se pudo leer tu partida. Se ha guardado una copia aparte'
+      : '⚠ No se pudo leer tu partida. No se va a sobrescribir', 'bad');
+  }
 });
 startLoop(app);

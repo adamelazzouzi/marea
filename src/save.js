@@ -4,6 +4,7 @@ import {
 
 // ---------- Guardado ----------
 const KEY = 'marea-save-v1';
+const BACKUP_KEY = 'marea-save-v1-danada';
 export const SAVE_EVERY = 5;
 const MAX_FILE = 256 * 1024;
 const MAX_ENTRIES = TOTAL_SPECIES;
@@ -12,6 +13,10 @@ const BAIT_IDS = new Set(BAITS.map((b) => b.id));
 const SPEED_KEYS = Object.keys(TIME.speeds);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const r3 = (v) => Math.round(v * 1000) / 1000;
+
+// null: todo bien · 'apartada': hay copia · 'intacta': no se pudo copiar y no se pisa
+let damaged = null;
+export const damagedSave = () => damaged;
 
 export function serialize(game, { hour, speed, quality, seated, spot, sailing, boat, player }) {
   return {
@@ -148,12 +153,24 @@ export function validate(raw) {
 }
 
 export function readLocal() {
+  let text = null;
+  try { text = localStorage.getItem(KEY); } catch { return null; }
+  if (!text) return null;
   try {
-    const s = localStorage.getItem(KEY);
-    return s ? validate(JSON.parse(s)) : null;
-  } catch { return null; }
+    return validate(JSON.parse(text));
+  } catch {
+    // La partida existe pero no se entiende: se aparta antes de que nada la pise
+    try {
+      localStorage.setItem(BACKUP_KEY, text);
+      damaged = 'apartada';
+    } catch {
+      damaged = 'intacta';
+    }
+    return null;
+  }
 }
 export function writeLocal(data) {
+  if (damaged === 'intacta') return false;
   try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
   catch { return false; }
 }
