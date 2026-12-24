@@ -6,14 +6,9 @@ export const QUALITY = {
 };
 export const DEFAULT_QUALITY = 'medium';
 
-// CORRECCIÓN: umbrales absolutos en ms. Antes usaban frame-time promedio
-// sin normalizar a Hz: a 60 Hz (16,67 ms/frame) bajaba aunque la GPU cumpliera,
-// y a 75 Hz (13,33 ms/frame) nunca recuperaba porque el umbral de subida
-// era más bajo que el propio periodo del monitor.
+// Resolución adaptable: ventana de muestreo, pasos y esperas
 export const RENDER = {
   windowMs: 500,      // ventana de muestreo fija (independiente de Hz)
-  downMs: 15.5,       // >15,5 ms promedio → bajar resolución
-  upMs: 12.4,         // <12,4 ms promedio → subir resolución
   minScale: 0.6,
   stepDown: 0.12,
   stepUp: 0.06,
@@ -42,10 +37,6 @@ export const TIME = {
   defaultSpeed: 'normal',
   beamPeriod: 8,
 };
-export const DEEP_NIGHT = { from: 21, to: 4.5 };
-export function isDeepNight(hour) {
-  return hour >= DEEP_NIGHT.from || hour < DEEP_NIGHT.to;
-}
 
 // ---------- Mundo ----------
 export const WORLD = {
@@ -147,13 +138,14 @@ export const RIGS = [
 export const rigById = (id) => RIGS.find((r) => r.id === id) ?? RIGS[1];
 
 // ---------- Equipo ----------
+// maxDist: alcance real de cada caña. Este es el único sitio donde se define.
 export const RODS = [
-  { level: 1, name: 'Caña de bambú',      maxSpeed: 11.5, maxDist: 17, price: 0 },
-  { level: 2, name: 'Caña de fibra',      maxSpeed: 17.0, maxDist: 32, price: 100 },
-  { level: 3, name: 'Caña de carbono',    maxSpeed: 21.0, maxDist: 46, price: 340 },
-  { level: 4, name: 'Caña de grafito',    maxSpeed: 24.5, maxDist: 61, price: 700 },
-  { level: 5, name: 'Caña compuesta',     maxSpeed: 25.5, maxDist: 68, price: 1400 },
-  { level: 6, name: 'Caña del farero',    maxSpeed: 26.5, maxDist: 75, price: 2600 },
+  { level: 1, name: 'Caña de bambú',      maxDist: 15, price: 0 },
+  { level: 2, name: 'Caña de fibra',      maxDist: 24, price: 100 },
+  { level: 3, name: 'Caña de carbono',    maxDist: 27, price: 340 },
+  { level: 4, name: 'Caña de grafito',    maxDist: 29, price: 700 },
+  { level: 5, name: 'Caña compuesta',     maxDist: 32, price: 1400 },
+  { level: 6, name: 'Caña del farero',    maxDist: 34, price: 2600 },
 ];
 export const REELS = [
   { level: 1, name: 'Carrete de madera',  freno: 1.00, recobrado: 1.00, price: 0 },
@@ -179,16 +171,16 @@ export const BAITS = [
     favours: ['anchoa', 'sargo', 'sardina', 'caballa', 'mujol', 'chopa'],
     desc: 'Gratis y siempre disponible. Lo básico de la orilla.' },
   { id: 'lombriz',    name: 'Lombriz',          icon: '🪱', cost: 3,  reqRod: 1, biteMul: 0.82, rareMul: 1.4, rigs: ['bolla', 'fondo'],
-    favours: ['lubina', 'platija', 'aguja', 'escorpion', 'faneca', 'boga', 'herrera', 'doncella'],
+    favours: ['lubina', 'platija', 'escorpion', 'faneca', 'boga', 'herrera', 'doncella'],
     desc: 'El clásico de la cala. Con ella se cierra casi toda la orilla.' },
   { id: 'mejillon',   name: 'Mejillón',         icon: '🐚', cost: 4,  reqRod: 1, biteMul: 0.90, rareMul: 1.2, rigs: ['fondo'],
-    favours: ['salmonete', 'faneca', 'dorada', 'herrera'],
+    favours: ['salmonete', 'faneca', 'herrera'],
     desc: 'Carne de roca para los que hozcan en el lecho.' },
   { id: 'cangrejo',   name: 'Cangrejo',         icon: '🦀', cost: 7,  reqRod: 2, biteMul: 0.85, rareMul: 1.5, rigs: ['fondo'],
     favours: ['platija', 'corvina', 'escorpion', 'raya'],
     desc: 'Caparazón duro: los planos y las rayas no se resisten.' },
   { id: 'gamba',      name: 'Gamba',            icon: '🦐', cost: 10, reqRod: 2, biteMul: 0.75, rareMul: 1.9, rigs: ['bolla', 'fondo'],
-    favours: ['congrio', 'jurel', 'dorada', 'bonito', 'pampano', 'breca', 'besugo', 'chicharro', 'pargo', 'sama', 'gallineta'],
+    favours: ['congrio', 'jurel', 'dorada', 'pampano', 'breca', 'besugo', 'chicharro', 'pargo', 'sama', 'gallineta'],
     desc: 'La llave de los medianos del mar abierto.' },
   { id: 'sardina',    name: 'Trozo de sardina', icon: '🐟', cost: 8,  reqRod: 2, biteMul: 0.80, rareMul: 1.7, rigs: ['fondo'],
     favours: ['congrio', 'corvina', 'pezarana', 'raya', 'bacalao', 'alfonsino', 'morena', 'gatuzo'],
@@ -319,7 +311,7 @@ export const SPECIES = [
   { id: 'herrera', name: 'Herrera', rarity: 'comun', window: null, baits: ['lombriz', 'mejillon'], rig: 'fondo', reqRod: 1, reqReel: 1, reqLine: 2,
     color: 0xb0a088, belly: 0xe8e0d0, fin: 0x8a7a5a, len: 0.95, height: 0.34, width: 0.24, minCm: 15, maxCm: 30, value: 10, density: 12, power: 0.60, zones: { orilla: 30 },
     note: 'Plateada con una mancha amarilla en la cola. Muerde fino, hay que clavar suave.' },
-  { id: 'pejerrey', name: 'Pejerrey', rarity: 'comun', window: 'alba', baits: ['cucharilla'], rig: 'senuelo', reqRod: 1, reqReel: 1, reqLine: 1,
+  { id: 'pejerrey', name: 'Pejerrey', rarity: 'comun', window: 'alba', baits: ['cucharilla'], rig: 'senuelo', reqRod: 2, reqReel: 1, reqLine: 1,
     color: 0x9ab0c0, belly: 0xe4eef4, fin: 0x6a8a9a, len: 1.00, height: 0.30, width: 0.22, minCm: 20, maxCm: 38, value: 12, density: 10, power: 0.60, zones: { orilla: 28 },
     note: 'Lomo verde azulado que brilla al amanecer. Persigue lo que se mueva.' },
   { id: 'ballesta', name: 'Pez Ballesta', rarity: 'poco', window: 'tarde', baits: ['cucharilla'], rig: 'senuelo', reqRod: 2, reqReel: 2, reqLine: 1,
@@ -350,10 +342,10 @@ export const SPECIES = [
   { id: 'pezvuelo', name: 'Pez Volador', rarity: 'poco', window: 'alba', baits: ['popper', 'cucharilla'], rig: 'senuelo', reqRod: 2, reqReel: 2, reqLine: 2,
     color: 0x7ab0d8, belly: 0xe8f4fa, fin: 0x3a7aa0, len: 0.85, height: 0.28, width: 0.44, minCm: 18, maxCm: 32, value: 22, density: 9, power: 0.60, zones: { medio: 24 },
     note: 'Abre las pectorales como alas y planea treinta metros.' },
-  { id: 'dorada', name: 'Dorada', rarity: 'poco', window: 'dia', baits: ['gamba', 'mejillon'], rig: 'bolla', reqRod: 2, reqReel: 2, reqLine: 2,
+  { id: 'dorada', name: 'Dorada', rarity: 'poco', window: 'dia', baits: ['gamba'], rig: 'bolla', reqRod: 2, reqReel: 2, reqLine: 2,
     color: 0xd8b84a, belly: 0xf4e8c0, fin: 0xa8842a, len: 1.00, height: 0.50, width: 0.28, minCm: 30, maxCm: 58, value: 24, density: 13, power: 0.85, zones: { medio: 22 },
     note: 'La banda de oro entre los ojos se le marca con los años.' },
-  { id: 'bonito', name: 'Bonito', rarity: 'poco', window: 'alba', baits: ['popper', 'vinilo'], rig: 'senuelo', reqRod: 2, reqReel: 3, reqLine: 2,
+  { id: 'bonito', name: 'Bonito', rarity: 'poco', window: 'alba', baits: ['popper', 'vinilo'], rig: 'senuelo', reqRod: 3, reqReel: 3, reqLine: 2,
     color: 0x4a6a8a, belly: 0xd0dce8, fin: 0x2a3a5a, len: 1.15, height: 0.44, width: 0.30, minCm: 45, maxCm: 80, value: 28, density: 13, power: 0.95, zones: { medio: 22 },
     note: 'Torpedo de músculo caliente. Corre más que la barca.' },
   { id: 'congrio', name: 'Congrio', rarity: 'poco', window: 'noche', baits: ['sardina', 'gamba'], rig: 'fondo', reqRod: 2, reqReel: 2, reqLine: 3,

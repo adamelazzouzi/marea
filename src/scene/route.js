@@ -293,7 +293,7 @@ export function createRoute(scene) {
       icon.position.set(spot.x, 4.4 + Math.sin(t * 1.6) * 0.25, spot.z);
       icon.rotation.y = t * 0.9;
       for (const l of lanterns) l.position.y = waveHeight(l.position.x, l.position.z, t) + 0.04;
-      lureRing ??= scene.children.find((o) => o.geometry?.parameters?.innerRadius === 0.96) ?? null;
+      lureRing ??= scene.getObjectByName('lure-area') ?? null;
       lureLight.visible = !!lureRing?.visible;
       if (lureLight.visible) {
         lureLight.position.set(lureRing.position.x, 0, lureRing.position.z);

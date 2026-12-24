@@ -44,14 +44,14 @@ Cada especie pide aparejo, cebo y, a veces, una hora. Si nada puede picar, el ju
 
 ## Equipo
 
-| Nv | Alcance de caña | Sedal (aguante) |
-|---|---|---|
-| 1 | 15 m | 0.85 |
-| 2 | 24 m | 1.20 |
-| 3 | 27 m | 1.60 |
-| 4 | 29 m | 2.10 |
-| 5 | 32 m | 2.55 |
-| 6 | 34 m | 3.10 |
+| Nv | Alcance de caña | Carrete (freno / recobrado) | Sedal (aguante) |
+|---|---|---|---|
+| 1 | 15 m | 1,00 / 1,00 | 0,85 |
+| 2 | 24 m | 1,25 / 1,20 | 1,20 |
+| 3 | 27 m | 1,55 / 1,45 | 1,60 |
+| 4 | 29 m | 1,90 / 1,75 | 2,10 |
+| 5 | 32 m | 2,25 / 2,05 | 2,55 |
+| 6 | 34 m | 2,65 / 2,40 | 3,10 |
 
 El tope es de 18 m en la Orilla y 34 m en Mar Abierto. Los niveles 4 a 6 se venden con la barca.
 
@@ -83,7 +83,7 @@ Sombras del sol y la luna, mar con espuma y color según la profundidad, grano e
 
 ## Guardado y audio
 
-Autoguardado en `marea-save-v1`, con exportación e importación en `.json`. Sonido, música y efectos se ajustan en el menú. La música está en `audio/`.
+Autoguardado en `marea-save-v1`, con exportación e importación en `.json`. Si la partida no se puede leer, se aparta una copia en `marea-save-v1-danada`. Sonido, música y efectos se ajustan en el menú. La música está en `audio/`, en formato `.ogg`.
 
 ## Estructura
 

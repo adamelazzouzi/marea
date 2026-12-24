@@ -48,6 +48,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     new THREE.RingGeometry(0.96, 1, 72).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x3ee6a8, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide })
   );
+  areaRing.name = 'lure-area';   // scene/route.js lo busca para poner la luz
   areaRing.renderOrder = 2;
   areaRing.visible = false;
   scene.add(areaRing);

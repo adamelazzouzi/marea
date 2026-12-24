@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { CAST, RODS, waveHeight } from '../config.js';
+import { CAST, waveHeight } from '../config.js';
 import { DOTS } from './tackle.js';
 
 // ---------- Apuntar y cargar ----------
 // El alcance real es el menor entre el techo de la zona y el de la caña.
 // Se busca la velocidad de lanzamiento que aterriza justo en ese límite.
-const REACH = [15, 24, 27, 29, 32, 34];   // metros por nivel de caña
-RODS.forEach((r, i) => { r.maxDist = REACH[i]; });   // tienda y cuaderno leen de aquí
 const MAX_SPEED = 30;
 
 export function createAim({ S, camera, ui, tackle, getZone }) {

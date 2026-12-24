@@ -1,7 +1,7 @@
 // Las rutas se resuelven respecto a este archivo: proyectos/marea/audio/
 const URLS = {
-  menu: new URL('../audio/musica-menu.mp3', import.meta.url).href,
-  game: new URL('../audio/musica-juego.mp3', import.meta.url).href,
+  menu: new URL('../audio/musica-menu.ogg', import.meta.url).href,
+  game: new URL('../audio/musica-juego.ogg', import.meta.url).href,
 };
 
 // Margen para que la música al 100 % no tape a los efectos al 100 %
