@@ -7,7 +7,7 @@ const fmt = new Intl.NumberFormat('es-ES');
 const zoneIcon = (level) => level >= MAR_TIER ? '🌊' : '🏖';
 const pips = (level) =>
   Array.from({ length: 6 }, (_, i) =>
-    `<i class="${i < level ? 'on' : ''} ${i < MAR_TIER - 1 + 1 && i < 3 ? 'pip-orilla' : 'pip-mar'}"></i>`).join('');
+    `<i class="${i < level ? 'on' : ''} ${i < MAR_TIER - 1 ? 'pip-orilla' : 'pip-mar'}"></i>`).join('');
 
 export function createShop({ game, audio, toast, onChange }) {
   const el = document.getElementById('shop');
@@ -19,18 +19,23 @@ export function createShop({ game, audio, toast, onChange }) {
   function upgradeCard(icon, title, stat, arr, level, act) {
     const cur = arr[level - 1];
     const next = arr[level];
-    const marTier = next && next.level >= MAR_TIER;
+    const marTier = !!next && next.level >= MAR_TIER;
     const locked = marTier && !game.boatUnlocked;
-    const zoneTag = `<span class="up-zone ${marTier ? 'mar' : 'orilla'}">${zoneIcon(next?.level ?? cur.level)} ${marTier ? 'Mar' : 'Orilla'}</span>`;
+    const zoneState = !next ? 'max' : (marTier ? 'mar' : 'orilla');
+    const zoneLabel = !next ? '★ Máximo' : `${zoneIcon(next.level)} ${marTier ? 'Mar' : 'Orilla'}`;
     return `
-      <div class="up-card${locked ? ' locked' : ''}">
+      <div class="up-card${locked ? ' locked' : ''}${!next ? ' maxed' : ''}" data-zone="${zoneState}">
         <div class="up-top">
           <span class="up-icon">${icon}</span>
           <div class="up-txt">
-            <div class="up-name">${title} ${zoneTag}</div>
+            <div class="up-name">
+              <span>${title}</span>
+              <span class="up-lvl">Nv ${level}/6</span>
+              <span class="up-zone ${zoneState}">${zoneLabel}</span>
+            </div>
             <div class="up-stat">${stat(cur)}</div>
           </div>
-          <span class="pips">${pips(level)}</span>
+          <span class="pips" aria-label="Nivel ${level} de 6">${pips(level)}</span>
         </div>
         ${next
           ? `<div class="up-next">Siguiente: <b>${next.name}</b> · ${stat(next)}</div>
@@ -43,6 +48,7 @@ export function createShop({ game, audio, toast, onChange }) {
 
   function render() {
     coinsEl.textContent = `🪙 ${fmt.format(game.coins)}`;
+    const unlockedBaits = BAITS.filter((b) => game.rod >= b.reqRod).length;
     const baitRows = BAITS.map((b) => {
       const locked = game.rod < b.reqRod;
       const active = game.bait === b.id;
@@ -52,14 +58,16 @@ export function createShop({ game, audio, toast, onChange }) {
                 data-bait="${b.id}" ${locked ? 'disabled' : ''}>
           <span class="b-icon">${b.icon}</span>
           <span class="b-txt">
-            <span class="b-name">${b.name}${b.legend ? ' <em>· leyenda</em>' : ''}</span>
+            <span class="b-name">${b.name}${b.legend ? ' <em>· leyenda</em>' : ''}${active ? ' <strong class="b-use">En uso</strong>' : ''}</span>
             <span class="b-desc">${locked ? `🔒 Requiere Caña Nv${b.reqRod}` : b.desc}</span>
           </span>
-          <span class="b-rigs">${rigIcons}</span>
+          <span class="b-rigs" aria-hidden="true">${rigIcons}</span>
           <span class="b-cost">${b.cost === 0 ? 'gratis' : `${b.cost} 🪙`}</span>
         </button>`;
     }).join('');
+
     const shore = SPECIES.filter((s) => speciesZone(s) === 'orilla' && game.collection.has(s.id)).length;
+    const openZones = ZONES.filter((z) => !z.soon && (z.id === 'orilla' || game.boatUnlocked)).length;
     const zoneRows = ZONES.map((z) => {
       let status, locked;
       if (z.soon) { status = '🕓 próximamente'; locked = true; }
@@ -74,20 +82,21 @@ export function createShop({ game, audio, toast, onChange }) {
           <span class="z-lock">${status}</span>
         </div>`;
     }).join('');
+
     body.innerHTML = `
       <section class="shop-sec">
-        <h3>Equipo <small>niveles 1–3 orilla · 4–6 mar</small></h3>
+        <h3><span>Equipo</span><small>1–3 Orilla · 4–6 Mar</small></h3>
         ${upgradeCard('🎣', 'Caña', (r) => `Alcance ≈ ${r.maxDist} m${r.maxDist > 18 ? ' · en la Orilla, 18' : ''}${r.level === 2 || r.level === 3 ? ' · desbloquea cebos' : ''}`, RODS, game.rod, 'rod')}
         ${upgradeCard('🌀', 'Carrete', (r) => `🛡 Freno ×${r.freno.toFixed(2).replace('.', ',')} · ⚙️ Recobrado ×${r.recobrado.toFixed(2).replace('.', ',')}`, REELS, game.reel, 'reel')}
         ${upgradeCard('🧵', 'Sedal', (l) => `Aguanta fuerza ${l.capacity.toFixed(2).replace('.', ',')}`, LINES, game.line, 'line')}
       </section>
       <section class="shop-sec">
-        <h3>Cebo <small>se paga al lanzar · cada uno vale para ciertos aparejos</small></h3>
-        ${baitRows}
+        <h3><span>Cebos</span><small>${unlockedBaits}/${BAITS.length} disponibles · se pagan al lanzar</small></h3>
+        <div class="bait-list">${baitRows}</div>
       </section>
       <section class="shop-sec">
-        <h3>Zonas</h3>
-        ${zoneRows}
+        <h3><span>Zonas</span><small>${openZones}/${ZONES.length} abiertas</small></h3>
+        <div class="zone-list">${zoneRows}</div>
       </section>
       <p class="shop-foot">«El freno del carrete no deja al pez romper el sedal, chico. Y el equipo del mar no se lo doy a quien no se lo ha ganado.»</p>
     `;
@@ -105,6 +114,7 @@ export function createShop({ game, audio, toast, onChange }) {
     render();
     onChange();
   }
+
   function pickBait(id) {
     const b = BAITS.find((x) => x.id === id);
     if (!b || game.rod < b.reqRod) { audio.play('deny'); return; }
@@ -113,6 +123,7 @@ export function createShop({ game, audio, toast, onChange }) {
     render();
     onChange();
   }
+
   body.addEventListener('click', (e) => {
     const buyBtn = e.target.closest('[data-act]');
     if (buyBtn) {

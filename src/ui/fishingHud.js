@@ -35,7 +35,10 @@ export function createFishingHud({ onContinue }) {
       flashEl.classList.toggle('on', on);
       flashEl.classList.toggle('legend', on && legend);
     },
-    setFight(on) { fightEl.classList.toggle('on', on); },
+    setFight(on) {
+      fightEl.classList.toggle('on', on);
+      if (!on) delete fightEl.dataset.phase;
+    },
     setLegendFight(on, stage = 1) {
       fightEl.classList.toggle('legend', on);
       fightLegendEl.classList.toggle('on', on);
@@ -50,21 +53,27 @@ export function createFishingHud({ onContinue }) {
           ? 'linear-gradient(90deg,#ffb347,#ff8a5c)'
           : 'linear-gradient(90deg,#ff6b5e,#ff2d55)';
       fightEl.classList.toggle('danger', tension >= 0.85);
+      fightEl.dataset.phase = phase === 'pull' ? 'pull' : 'rest';
       fightStateEl.textContent = phase === 'pull' ? '¡TIRA!' : 'CANSADO';
       fightStateEl.className = `fight-state ${phase === 'pull' ? 'pull' : 'rest'}`;
       fightWarnEl.classList.toggle('on', overload > 0.02);
     },
     showCard(data, isNew, bonus) {
-      const r = RARITY[data.sp.rarity];
+      const r = RARITY[data.sp.rarity] ?? RARITY.comun;
       const rarityEl = $('card-rarity');
       rarityEl.textContent = r.label;
       rarityEl.style.color = r.color;
+
+      cardEl.dataset.rarity = data.sp.rarity;
+      cardEl.style.setProperty('--rarity', r.color);
+
       $('card-new').classList.toggle('on', isNew);
       $('card-bonus').classList.toggle('on', bonus > 1);
       $('card-bonus').textContent = `×${bonus} especie nueva`;
       $('card-name').textContent = data.sp.legend ? `👑 ${data.sp.name}` : data.sp.name;
       $('card-name').style.color = data.sp.legend ? '#ffd54a' : '#eaf4f6';
       cardEl.classList.toggle('legend', !!data.sp.legend);
+
       $('card-cm').textContent = `${data.cm} cm`;
       $('card-kg').textContent = `${data.kg.toFixed(2).replace('.', ',')} kg`;
       $('card-value').textContent = `🪙 +${fmt.format(data.value * bonus)}`;
@@ -73,6 +82,10 @@ export function createFishingHud({ onContinue }) {
         : 'Clic o Espacio para seguir pescando';
       cardEl.classList.add('on');
     },
-    hideCard() { cardEl.classList.remove('on', 'legend'); },
+    hideCard() {
+      cardEl.classList.remove('on', 'legend');
+      delete cardEl.dataset.rarity;
+      cardEl.style.removeProperty('--rarity');
+    },
   };
 }
