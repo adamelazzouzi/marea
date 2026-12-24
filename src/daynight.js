@@ -130,7 +130,8 @@ export class DayNight {
     parts.hemi.intensity = blendNum('hemiI', dayF, duskF);
     blendColor(parts.hemi.color, 'hemiSky', dayF, duskF);
     blendColor(parts.hemi.groundColor, 'hemiGround', dayF, duskF);
-    parts.sun.position.copy(lightDir).multiplyScalar(90);
+    // La luz se coloca respecto al centro del área de sombras
+    parts.sun.position.copy(lightDir).multiplyScalar(90).add(parts.sun.target.position);
     parts.sun.intensity = blendNum('dirI', dayF, duskF);
     parts.sun.color.copy(e < 0 ? PAL.night.dir : sky.uSunColor.value);
     blendColor(parts.cloudMat.color, 'cloud', dayF, duskF);

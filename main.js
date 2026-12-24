@@ -49,7 +49,8 @@ app.particles = createParticles(app.stage.scene);
 app.wildlife = createWildlife({
   scene: app.stage.scene, camera: app.stage.camera, renderer: app.stage.renderer,
   particles: app.particles, audio: app.audio,
-  isWater: (x, z) => app.island.groundAt(x, z) < 0.12,
+  // Agua de verdad: ni tierra ni rocas
+  isWater: (x, z) => app.island.groundAt(x, z) < 0.12 && !app.life.isRock(x, z),
 });
 app.daynight = new DayNight({
   stage: app.stage,

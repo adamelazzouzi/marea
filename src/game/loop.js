@@ -94,7 +94,7 @@ export function startLoop(app) {
     app.island.setBeacon(app.mode === 'walk' && app.started);
     app.stage.update(dt, t);
     app.water.update(t);
-    app.life.update(dt, t, app.fishing.lure, app.game.boatUnlocked);
+    app.life.update(dt, t, app.fishing.lure);
     app.wildlife.update(dt, t, app.daynight.night);
     app.particles.update(dt);
     app.island.update(t, app.daynight.night, app.stage.parts.lampLevel.value);

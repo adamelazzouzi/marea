@@ -36,7 +36,9 @@ export function createStage(canvas) {
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 180 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.05;
-  scene.add(sun);
+  // El área de sombras se centra entre el muelle y el fondo de la isla
+  sun.target.position.set(0, 0, 18);
+  scene.add(sun, sun.target);
 
   const skyUniforms = createSky(scene);
   createWorld(scene);

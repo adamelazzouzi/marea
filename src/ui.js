@@ -210,13 +210,6 @@ export function createUI({
       goalEl.classList.toggle('done', shore >= SHORE_SPECIES && sea >= SEA_SPECIES);
     },
 
-    setCompleted(on) {
-      goalEl.innerHTML = on
-        ? '🏁 <b>Todo completado.</b> Pesca libre hasta la próxima actualización.'
-        : '🎯 Objetivo: vacía <b>La Orilla</b> y consigue la barca del farero.';
-      goalEl.classList.toggle('done', on);
-    },
-
     setSaved() {
       saveTag.classList.add('on');
       clearTimeout(saveTimer);

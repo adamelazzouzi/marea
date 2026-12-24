@@ -8,10 +8,13 @@ export function createGuide() {
   const body = document.getElementById('guide-body');
   let open = false;
 
-  // Textos del señuelo ajustados a lo que hay hoy en el juego
+  // Textos ajustados a lo que hay hoy en el juego
   const EXTRA = {
+    fondo: {
+      como: 'Lanza y deja que el plomo baje el cebo hasta el lecho. En el agua verás una veleta con la punta naranja: es tu único aviso.',
+    },
     senuelo: {
-      como: ' Con clic derecho o Q lo recoges sin esperar.',
+      mas: ' Con clic derecho o Q lo recoges sin esperar.',
       peces: 'Depredadores y cazadores: aguja, espetón, barracuda, pez vela, bonito, lampuga…',
     },
   };
@@ -23,7 +26,7 @@ export function createGuide() {
           <span class="gd-rig-icon">${r.icon}</span>
           <div><h3>${r.name}</h3><span class="gd-key">Tecla ${r.key}</span></div>
         </div>
-        <div class="gd-row"><i>Cómo se pesca</i><p>${r.guide.como}${EXTRA[r.id]?.como ?? ''}</p></div>
+        <div class="gd-row"><i>Cómo se pesca</i><p>${EXTRA[r.id]?.como ?? r.guide.como}${EXTRA[r.id]?.mas ?? ''}</p></div>
         <div class="gd-row"><i>La señal</i><p>${r.guide.senal}</p></div>
         <div class="gd-row"><i>Consejo del farero</i><p>${r.guide.consejo}</p></div>
         <div class="gd-row"><i>Qué pica así</i><p>${EXTRA[r.id]?.peces ?? r.guide.peces}</p></div>

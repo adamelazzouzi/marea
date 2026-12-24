@@ -114,9 +114,12 @@ function surfaceMaterial(uTime, uNight, mode) {
 export function createRoute(scene) {
   const rocks = [], trees = [], foam = [];
   const uTime = { value: 0 }, uNight = { value: 0 };
+  // Huella de las rocas a ras de agua: ahí no saltan peces. La primera es la del faro.
+  const solid = [{ x: -24, z: -30, r: 7 }];
 
   function place(x, z, r, h) {
     if (!free(x, z, r * 1.25)) return;
+    solid.push({ x, z, r: r * 1.45 });
     rocks.push(rock(x, h * 0.2, z, r, h * 0.75, r * rnd(0.8, 1.1)));
     rocks.push(rock(x + rnd(-r, r) * 0.6, 0, z + rnd(-r, r) * 0.6, r * 0.6, h * 0.25, r * 0.6));
     const ring = new THREE.RingGeometry(r * 0.75, r * 1.35, 28, 3);
@@ -160,6 +163,8 @@ export function createRoute(scene) {
     const a = (i / 18) * Math.PI;
     const [x, z] = at(60 + rnd(-0.8, 0.8), Math.cos(a) * 14);
     const r = 2.6 + (1 - Math.sin(a)) * 2.2;
+    // Solo las rocas bajas del arco estorban: bajo las altas se pasa
+    if (Math.sin(a) * 15 - 0.5 - r * 0.95 < 2.5) solid.push({ x, z, r: r * 1.3 });
     rocks.push(rock(x, Math.sin(a) * 15 - 0.5, z, r, r * 0.95, r * 0.9));
     if (i > 4 && i < 14 && i % 2) pine(trees, x, Math.sin(a) * 15 + r * 0.6, z, rnd(0.8, 1.2));
   }
@@ -285,6 +290,9 @@ export function createRoute(scene) {
   let lureRing = null;
 
   return {
+    isRock(x, z) {
+      return solid.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
+    },
     update(t) {
       uTime.value = t;
       const c = scene.fog.color;

@@ -4,7 +4,7 @@ import { makeFishMesh } from './fish.js';
 
 // ---------- Vida extra de la cala ----------
 // Peces que saltan en la distancia y plancton bioluminiscente nocturno.
-// Los saltos solo ocurren donde hay AGUA (isWater lo decide la isla).
+// Los saltos solo ocurren donde hay AGUA (isWater descarta tierra y rocas).
 // Solo especies de la Orilla: es lo que vive en la cala.
 const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'sardina', 'mujol'];
 const PLANKTON_COUNT = 150;
@@ -111,7 +111,8 @@ export function createWildlife({ scene, camera, renderer, particles, audio, isWa
     const span = 2.2 + Math.random() * 2.2;
     const tx = fx + Math.sin(travel) * span;
     const tz = fz + Math.cos(travel) * span;
-    if (isWater && (!isWater(fx, fz) || !isWater(tx, tz))) return;
+    // Se comprueban la salida, el centro del salto y la entrada
+    if (isWater && (!isWater(fx, fz) || !isWater((fx + tx) / 2, (fz + tz) / 2) || !isWater(tx, tz))) return;
     mesh.scale.setScalar(0.42 + Math.random() * 0.30);
     mesh.visible = true;
     jumps.push({

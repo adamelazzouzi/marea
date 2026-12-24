@@ -35,7 +35,6 @@ export function createState() {
     firstSitDone: false,
     firstSailDone: false,
     affordSeen: { rod: 1, reel: 1, line: 1 },
-    dexAnnounced: false,
   };
   app.getGear = () => ({
     rod: RODS[game.rod - 1],

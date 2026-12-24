@@ -8,6 +8,8 @@ import { groundAt } from '../island/terrain.js';
 // el señuelo y dispara el interés; cuando una sombra embiste, la cámara vuelve.
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Convierte una mezcla pensada por fotograma (a 60 FPS) en una por tiempo
+const blend = (k, dt) => 1 - Math.pow(1 - k, dt * 60);
 
 // Hay agua si el fondo queda por debajo del seno de la ola (muelle y orilla, no).
 // El margen evita que asome nada por debajo del borde de las tablas.
@@ -182,9 +184,9 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     ui.bite(true, false);
   }
 
-  function updateLureVisual(t) {
+  function updateLureVisual(dt, t) {
     lure.position.set(lurePos.x, waveHeight(lurePos.x, lurePos.z, t) + 0.04, lurePos.z);
-    lure.rotation.y += 0.08 + lureSpeed * 0.02;
+    lure.rotation.y += (0.08 + lureSpeed * 0.02) * dt * 60;
   }
 
   // Mueve la cucharilla sin salir del agua: si topa, resbala por el borde
@@ -204,7 +206,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       _m.lookAt(camera.position, lookTarget, camera.up);
       _q.setFromRotationMatrix(_m);
       camera.quaternion.slerpQuaternions(quatStart, _q, k);
-      updateLureVisual(t);
+      updateLureVisual(dt, t);
       if (tPhase >= INTRO) { phase = 'play'; tPhase = 0; }
       return true;
     }
@@ -254,7 +256,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
           if (f.interest > 0.5) {
             _to.subVectors(lurePos, f.pos); _to.y = 0;
             const dd = _to.length();
-            if (dd > 0.5) f.vel.lerp(_to.normalize().multiplyScalar(1.8), 0.06);
+            if (dd > 0.5) f.vel.lerp(_to.normalize().multiplyScalar(1.8), blend(0.06, dt));
           }
           if (f.interest >= 1.0) { f.dart = true; f.dartT = 0; }
         }
@@ -268,7 +270,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
         const dc = Math.hypot(f.pos.x - center.x, f.pos.z - center.z);
         if (dc > areaRadius * 0.95) {
           _back.set(center.x - f.pos.x, 0, center.z - f.pos.z).normalize();
-          f.vel.lerp(_back.multiplyScalar(1.6), 0.12);
+          f.vel.lerp(_back.multiplyScalar(1.6), blend(0.12, dt));
         }
         f.mesh.position.set(f.pos.x, waveHeight(f.pos.x, f.pos.z, t) + 0.03, f.pos.z);
         // El eje largo de la sombra (X) apunta hacia donde nada
@@ -277,13 +279,13 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       }
       ui.setPower(maxInterest);
       if (struckNow) doStrike();
-      updateLureVisual(t);
+      updateLureVisual(dt, t);
       if (playT > MAX_PLAY && phase === 'play') cancel();
       return true;
     }
 
     if (phase === 'strike') {
-      updateLureVisual(t);
+      updateLureVisual(dt, t);
       if (tPhase >= STRIKE_HOLD) { phase = 'outro'; tPhase = 0; ui.bite(false); ui.setPower(null); }
       return true;
     }
@@ -292,7 +294,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       const k = smooth(clamp(tPhase / OUTRO, 0, 1));
       camera.position.lerpVectors(camTop, camStart, k);
       camera.quaternion.slerpQuaternions(quatTop, quatStart, k);
-      updateLureVisual(t);
+      updateLureVisual(dt, t);
       if (tPhase >= OUTRO) {
         S.bPos.copy(lurePos);
         const cb = onArrive;

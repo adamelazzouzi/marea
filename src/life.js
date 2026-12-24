@@ -64,6 +64,7 @@ export function createLife(scene) {
   shadows.forEach((s) => newTarget(s.userData));
 
   return {
+    isRock: route.isRock,
     update(dt, t, lure) {
       route.update(t);
       for (const g of gulls) {

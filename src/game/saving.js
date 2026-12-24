@@ -102,7 +102,6 @@ export function createSaving(app) {
     app.affordSeen.rod = g.rod;
     app.affordSeen.reel = g.reel;
     app.affordSeen.line = g.line;
-    app.dexAnnounced = g.allDone;
     app.firstSitDone = g.catches > 0;
     app.firstSailDone = g.boatUnlocked;
     app.pendingEnding = false;
@@ -145,7 +144,6 @@ export function createSaving(app) {
     app.affordSeen.rod = 1;
     app.affordSeen.reel = 1;
     app.affordSeen.line = 1;
-    app.dexAnnounced = false;
     app.firstSitDone = false;
     app.firstSailDone = false;
     app.pendingEnding = false;
