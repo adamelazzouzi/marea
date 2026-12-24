@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 // ---------- Cielo ----------
+// Incluye dispersión atmosférica al alba/ocaso, nubes altas (cirros) que se
+// deslizan suavemente detrás de las nubes 3D, estrellas con parpadeo y una
+// tenue Vía Láctea de noche. Todo optimizado para saltar bloques según la hora.
 const SKY_VERT = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -8,6 +11,7 @@ const SKY_VERT = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
+
 const SKY_FRAG = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uMoonDir;
@@ -19,12 +23,38 @@ const SKY_FRAG = /* glsl */ `
   uniform float uStars;
   uniform float uNight;
   uniform float uSunDisc;
+  uniform float uTime;
   varying vec3 vDir;
 
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
   float hash13(vec3 p3) {
     p3 = fract(p3 * 0.1031);
     p3 += dot(p3, p3.zyx + 31.32);
     return fract((p3.x + p3.y) * p3.z);
+  }
+  float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float fbm2(vec2 p) {
+    float s = 0.0, a = 0.55;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+      s += a * noise2(p);
+      p = rot * p * 2.04 + vec2(13.7, 7.3);
+      a *= 0.45;
+    }
+    return s;
   }
   float vnoise(vec3 p) {
     vec3 i = floor(p);
@@ -51,53 +81,99 @@ const SKY_FRAG = /* glsl */ `
   void main() {
     vec3 dir = normalize(vDir);
     float h = dir.y;
-    vec3 col = mix(uFogColor, uHorizon, smoothstep(0.0, 0.06, h));
-    col = mix(col, uMid, smoothstep(0.05, 0.22, h));
-    col = mix(col, uZenith, smoothstep(0.18, 0.60, h));
-    col = mix(col, uFogColor, 1.0 - smoothstep(-0.06, 0.0, h));
+    vec3 col = mix(uFogColor, uHorizon, smoothstep(0.0, 0.065, h));
+    col = mix(col, uMid, smoothstep(0.045, 0.24, h));
+    col = mix(col, uZenith, smoothstep(0.18, 0.65, h));
+    col = mix(col, uFogColor, 1.0 - smoothstep(-0.07, 0.0, h));
 
-    // OPTIMIZACIÓN: el disco solar (pow 900) solo se calcula cerca del sol.
-    // Fuera de d > 0.99 su aportación es < 0.0004: matemáticamente despreciable.
+    // Dispersión direccional Mie cerca del horizonte (alba y atardecer cálidos)
+    if (h > -0.02) {
+      float sunDot = max(dot(dir, uSunDir), 0.0);
+      float band = exp(-max(h, 0.0) * 6.5);
+      float lowSun = smoothstep(-0.18, 0.05, uSunDir.y) * (1.0 - smoothstep(0.28, 0.65, uSunDir.y));
+      col += uSunColor * pow(sunDot, 3.2) * band * (0.14 + 0.34 * lowSun);
+      // Cinturón frío anti-solar en el lado opuesto del cielo
+      float anti = max(dot(dir, -uSunDir), 0.0);
+      col = mix(col, col * vec3(0.84, 0.86, 1.05), pow(anti, 2.5) * band * 0.28 * lowSun);
+    }
+
+    // Estrellas (dos capas + leve parpadeo) y tenue Vía Láctea solo de noche
+    if (uStars > 0.01 && h > 0.02) {
+      float horizonFade = smoothstep(0.02, 0.36, h);
+      // Banda tenue de la Vía Láctea en diagonal
+      float mwCoord = dir.x * 0.65 + dir.z * 0.48 - dir.y * 0.58;
+      float mwBand = exp(-mwCoord * mwCoord * 14.0);
+      float mwDust = fbm2(dir.xz * 3.8 + vec2(dir.y * 2.1, -dir.x * 1.4));
+      col += vec3(0.14, 0.19, 0.32) * mwBand * smoothstep(0.32, 0.82, mwDust) * 0.42 * horizonFade * uStars;
+
+      // Capa fina de estrellas densas
+      vec3 p1 = dir * 180.0;
+      vec3 id1 = floor(p1);
+      vec3 f1 = fract(p1);
+      float e1 = step(0.9945, hash13(id1));
+      vec3 sp1 = vec3(hash13(id1 + 3.0), hash13(id1 + 11.0), hash13(id1 + 19.0)) * 0.55 + 0.22;
+      float tw1 = 0.72 + 0.28 * sin(uTime * (1.8 + hash13(id1 + 41.0) * 3.2) + hash13(id1 + 53.0) * 6.28);
+      float s1 = e1 * (1.0 - smoothstep(0.0, 0.14, length(f1 - sp1))) * tw1;
+
+      // Capa brillante de estrellas principales con leve temperatura de color
+      vec3 p2 = dir * 92.0;
+      vec3 id2 = floor(p2);
+      vec3 f2 = fract(p2);
+      float e2 = step(0.9978, hash13(id2 + 71.0));
+      vec3 sp2 = vec3(hash13(id2 + 7.0), hash13(id2 + 13.0), hash13(id2 + 29.0)) * 0.5 + 0.25;
+      float temp = hash13(id2 + 97.0);
+      vec3 starCol = mix(vec3(1.0, 0.88, 0.74), vec3(0.76, 0.88, 1.0), temp);
+      float tw2 = 0.80 + 0.20 * sin(uTime * (1.2 + temp * 2.4) + temp * 12.0);
+      float s2 = e2 * (1.0 - smoothstep(0.0, 0.16, length(f2 - sp2))) * tw2 * 1.45;
+
+      col += (vec3(0.86, 0.92, 1.0) * s1 + starCol * s2) * horizonFade * uStars;
+    }
+
+    // Nubes altas (cirros) detrás de las nubes 3D de ambient.js
+    if (h > 0.03) {
+      vec2 cuv = dir.xz / (h + 0.24) * 1.45;
+      cuv += vec2(uTime * 0.0085, uTime * 0.0032);
+      float cBase = fbm2(cuv);
+      float cWisp = fbm2(cuv * 2.15 - vec2(uTime * 0.005, -2.4));
+      float cloud = smoothstep(0.46, 0.84, cBase * 0.72 + cWisp * 0.34);
+      cloud *= smoothstep(0.03, 0.24, h) * (1.0 - smoothstep(0.82, 1.0, h) * 0.35);
+
+      float sunLit = pow(max(dot(dir, uSunDir), 0.0), 4.0);
+      vec3 cDay = mix(uHorizon * 0.65 + 0.32, uSunColor * 1.05, 0.22 + sunLit * 0.55);
+      vec3 cNight = mix(vec3(0.07, 0.11, 0.19), vec3(0.24, 0.32, 0.48), pow(max(dot(dir, normalize(uMoonDir)), 0.0), 5.0));
+      vec3 cColor = mix(cDay, cNight, uNight);
+      col = mix(col, cColor, cloud * mix(0.42, 0.28, uNight));
+    }
+
+    // Disco solar con corona suave (solo cuando el sol asoma)
     if (uSunDisc > 0.01) {
       float d = max(dot(dir, uSunDir), 0.0);
-      col += uSunColor * pow(d, 10.0) * 0.28 * uSunDisc;
-      if (d > 0.99) col += uSunColor * pow(d, 900.0) * 3.0 * uSunDisc;
+      col += uSunColor * pow(d, 10.0) * 0.30 * uSunDisc;
+      if (d > 0.99) col += uSunColor * pow(d, 850.0) * 3.1 * uSunDisc;
     }
 
-    // OPTIMIZACIÓN: las estrellas (4 hashes por píxel) solo de noche y sobre el
-    // horizonte. De día este bloque entero se salta.
-    if (uStars > 0.01 && h > 0.05) {
-      vec3 p = dir * 140.0;
-      vec3 id = floor(p);
-      vec3 f = fract(p);
-      float e = step(0.996, hash13(id));
-      vec3 sp = vec3(hash13(id + 7.0), hash13(id + 13.0), hash13(id + 29.0)) * 0.6 + 0.2;
-      float star = e * (1.0 - smoothstep(0.0, 0.12, length(f - sp)));
-      col += vec3(0.9, 0.95, 1.0) * star * smoothstep(0.05, 0.45, h) * uStars;
-    }
-
+    // Luna con cráteres, corona plateada y ligera luz cenicienta en el lado oscuro
     if (uNight > 0.01) {
       vec3 mdir = normalize(uMoonDir);
       float md = dot(dir, mdir);
-      // OPTIMIZACIÓN: halo y disco lunar solo cerca de la luna. En md = 0.7 el
-      // halo ancho ya aporta ~0.00002: invisible. El fbm caro queda confinado.
-      if (md > 0.7) {
-        float halo = exp(-(1.0 - md) * 300.0) * 0.30 + exp(-(1.0 - md) * 26.0) * 0.055;
-        col += vec3(0.62, 0.72, 0.95) * halo * uNight;
-        float disc = smoothstep(0.99885, 0.99945, md);
+      if (md > 0.68) {
+        float halo = exp(-(1.0 - md) * 320.0) * 0.34 + exp(-(1.0 - md) * 24.0) * 0.068;
+        col += vec3(0.64, 0.76, 0.98) * halo * uNight;
+        float disc = smoothstep(0.99882, 0.99945, md);
         if (disc > 0.0) {
           vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), mdir));
           vec3 my = cross(mdir, mx);
-          vec2 mp = vec2(dot(dir, mx), dot(dir, my)) / 0.039989;
+          vec2 mp = vec2(dot(dir, mx), dot(dir, my)) / 0.0405;
           float z = sqrt(max(0.0, 1.0 - dot(mp, mp)));
           vec3 n = vec3(mp, z);
           float maria = smoothstep(0.40, 0.62, fbm3(vec3(mp * 2.3, 4.0)));
           float craters = smoothstep(0.55, 0.78, fbm3(vec3(mp * 6.5, 11.0)));
-          float albedo = mix(1.0, 0.52, maria) * mix(1.0, 0.86, craters);
+          float albedo = mix(1.0, 0.50, maria) * mix(1.0, 0.85, craters);
           vec3 ldir = normalize(vec3(-0.62, 0.28, 0.74));
           float lit = smoothstep(-0.12, 0.32, dot(n, ldir));
-          float limb = pow(max(z, 0.0), 0.30);
-          vec3 moonCol = vec3(1.0, 0.97, 0.90) * albedo * (0.05 + 0.95 * lit) * limb * 1.35;
+          float limb = pow(max(z, 0.0), 0.28);
+          vec3 earthshine = vec3(0.09, 0.13, 0.22);
+          vec3 moonCol = (vec3(1.0, 0.97, 0.90) * albedo * lit * 1.4 + earthshine) * limb;
           col = mix(col, moonCol, disc * uNight);
         }
       }
@@ -109,7 +185,6 @@ const SKY_FRAG = /* glsl */ `
 `;
 
 export function createSky(scene) {
-  // ---------- Cielo ----------
   const skyUniforms = {
     uSunDir: { value: new THREE.Vector3(-0.9, 0.0, -0.45).normalize() },
     uMoonDir: { value: new THREE.Vector3(0.7, 0.25, -0.62).normalize() },
@@ -122,22 +197,21 @@ export function createSky(scene) {
     uNight: { value: 0.08 },
     uSunDisc: { value: 1 },
   };
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(320, 32, 16),
-    new THREE.ShaderMaterial({
-      uniforms: skyUniforms,
-      vertexShader: SKY_VERT,
-      fragmentShader: SKY_FRAG,
-      side: THREE.BackSide,
-      depthWrite: false,
-      // OPTIMIZACIÓN: el cielo se dibuja DESPUÉS del mundo opaco y con test de
-      // profundidad: los píxeles que tapa la isla o el mar se descartan antes de
-      // ejecutar este shader. Antes se pintaba la pantalla entera por debajo.
-      depthTest: true,
-    })
-  );
+  const uTime = { value: 0 };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...skyUniforms, uTime },
+    vertexShader: SKY_VERT,
+    fragmentShader: SKY_FRAG,
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthTest: true,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 32, 16), mat);
   sky.frustumCulled = false;
   sky.renderOrder = 1;
+  sky.onBeforeRender = () => {
+    uTime.value = performance.now() * 0.001;
+  };
   scene.add(sky);
   return skyUniforms;
 }

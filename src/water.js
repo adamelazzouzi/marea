@@ -4,6 +4,8 @@ import { groundAt, surfaceAt } from './island/terrain.js';
 
 // ---------- Mar ----------
 // Las olas salen de WAVES, igual que en la CPU. Las ondas finas son solo de luz.
+// Incluye dispersión turquesa en crestas, camino de sol/luna, espuma orgánica
+// costera y transición de profundidad hacia mar abierto (ligero para R5 430).
 const n = (x) => x.toFixed(4);
 const wave = (dx, dz, f, s, a) => `
   ph = dot(p, vec2(${n(dx)}, ${n(dz)})) * ${n(f)} + uTime * ${n(s)};
@@ -11,8 +13,10 @@ const wave = (dx, dz, f, s, a) => `
   g += vec2(${n(dx)}, ${n(dz)}) * (${n(f * a)} * cos(ph));`;
 const BIG = WAVES.map((w) => wave(w.dir[0], w.dir[1], w.freq, w.speed, w.amp)).join('');
 const FINE = [
-  wave(0.8, 0.6, 2.7, 2.3, 0.018), wave(-0.9, 0.44, 4.3, 3.1, 0.011),
-  wave(0.2, -0.98, 6.9, 3.9, 0.006), wave(-0.45, -0.89, 9.7, 4.6, 0.004),
+  wave(0.80, 0.60, 2.7, 2.3, 0.019),
+  wave(-0.90, 0.44, 4.3, 3.1, 0.012),
+  wave(0.20, -0.98, 6.9, 3.9, 0.007),
+  wave(-0.45, -0.89, 9.7, 4.6, 0.0045),
 ].join('');
 
 const VERT = `
@@ -42,31 +46,59 @@ const FRAG = `
     g = vec2(0.0);
     ${FINE}
     float dist = length(p - cameraPosition.xz);
-    vec2 slope = gBig + g * (1.0 - smoothstep(10.0, 60.0, dist));
+    float fineFade = 1.0 - smoothstep(10.0, 68.0, dist);
+    vec2 slope = gBig + g * fineFade;
     vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
     vec3 V = normalize(cameraPosition - vWorld);
 
+    // Profundidad desde la altura del fondo horneada alrededor de la isla
     vec2 uv = (p - vec2(-42.0, -10.0)) / 84.0;
-    float bed = -2.0;
-    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) bed = texture2D(uGround, uv).r * 4.0 - 2.0;
+    float bed = -2.2;
+    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+      bed = texture2D(uGround, uv).r * 4.0 - 2.0;
+    }
     float depth = swell - bed;
 
-    vec3 body = mix(uShallow * 1.5, uDeep, smoothstep(0.1, 1.8, depth));
-    body += uShallow * max(swell, 0.0) * 0.9;
-    float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+    // Transición gradual hacia aguas más hondas y oscuras en mar abierto
+    float openSea = smoothstep(18.0, 68.0, dist) * 0.65 + smoothstep(-8.0, -56.0, p.y) * 0.35;
+    vec3 deepCol = mix(uDeep, uDeep * vec3(0.72, 0.80, 0.94), clamp(openSea, 0.0, 1.0));
+    float shallowMask = 1.0 - smoothstep(0.12, 2.2, depth);
+    vec3 body = mix(deepCol, uShallow * 1.48, shallowMask);
+
+    // Dispersión subsuperficial turquesa en crestas iluminadas a contraluz
+    float sss = pow(clamp(dot(V, -uSunDir + vec3(0.0, 0.25, 0.0)), 0.0, 1.0), 3.0);
+    float crest = smoothstep(-0.02, 0.26, swell);
+    body += uShallow * crest * (0.42 + sss * 0.75 * clamp(uGlint * 0.6, 0.25, 1.0));
+
+    // Reflejo del cielo con Fresnel Schlick y calidez hacia el sol/luna en el horizonte
+    float fres = 0.035 + 0.965 * pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 4.2);
     vec3 R = reflect(-V, N);
-    vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.6));
-    vec3 col = mix(body, sky, clamp(fres, 0.0, 0.9));
+    vec3 skyRef = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.56));
+    float sunWrap = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.02), R.z)), uSunDir), 0.0), 5.0);
+    skyRef += uSunColor * sunWrap * 0.16 * (1.0 - smoothstep(0.0, 0.45, R.y));
+    vec3 col = mix(body, skyRef, clamp(fres, 0.0, 0.92));
 
-    float sp = max(dot(N, normalize(uSunDir + V)), 0.0);
-    col += uSunColor * (pow(sp, 260.0) * uGlint * 1.4 + pow(sp, 40.0) * uGlint * 0.08);
+    // Camino de sol / luna con doble especular (destello nítido + halo danzante)
+    vec3 H = normalize(uSunDir + V);
+    float sp = max(dot(N, H), 0.0);
+    float spark = 0.78 + 0.22 * sin(p.x * 7.3 + uTime * 3.1) * cos(p.y * 6.7 - uTime * 2.6);
+    float specTight = pow(sp, 380.0) * 1.9 * spark;
+    float specRoad = pow(sp, 42.0) * 0.13;
+    col += uSunColor * (specTight + specRoad) * uGlint;
 
-    float edge = 1.0 - smoothstep(0.02, 0.45, depth);
-    float bands = smoothstep(0.1, 0.9, sin(depth * 26.0 - uTime * 2.0 + sin(p.x * 1.7) + cos(p.y * 2.1)));
-    float foam = clamp(edge * bands + (1.0 - smoothstep(0.0, 0.1, depth)), 0.0, 1.0);
-    col = mix(col, uSkyHorizon * 0.5 + 0.4, foam * 0.75);
+    // Espuma orgánica costera (dos capas desfasadas) + leves crestas en mar abierto
+    float edge = 1.0 - smoothstep(0.0, 0.68, depth);
+    float n1 = sin(p.x * 2.1 + uTime * 1.2 + sin(p.y * 1.7 - uTime * 0.7) * 1.4);
+    float n2 = cos(p.y * 3.4 - uTime * 1.5 + sin(p.x * 2.6 + uTime * 0.9) * 1.1);
+    float lace = smoothstep(0.18, 0.88, sin(depth * 20.0 - uTime * 2.1 + n1 * 1.35 + n2 * 0.85));
+    float shoreLip = (1.0 - smoothstep(-0.02, 0.14, depth)) * (0.72 + 0.28 * n2);
+    float whitecap = smoothstep(0.22, 0.36, swell) * smoothstep(0.2, 0.82, n1 * 0.55 + n2 * 0.55) * 0.36;
+    float foam = clamp(edge * lace * 0.95 + shoreLip + whitecap * smoothstep(10.0, 26.0, dist), 0.0, 1.0);
+    vec3 foamCol = mix(vec3(0.76, 0.86, 0.90), uSkyHorizon * 0.45 + 0.52, 0.55);
+    col = mix(col, foamCol, foam * 0.78);
 
-    col = mix(col, uFogColor, smoothstep(70.0, 160.0, dist));
+    // Niebla atmosférica coherente con el horizonte del cielo
+    col = mix(col, uFogColor, smoothstep(68.0, 175.0, dist));
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
