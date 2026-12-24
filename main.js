@@ -3,6 +3,7 @@ import { createStage } from './src/scene.js';
 import { createWater } from './src/water.js';
 import { createIsland } from './src/island.js';
 import { createBoatController } from './src/boat.js';
+import { createLampSystem } from './src/lamp.js';
 import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
 import { DayNight } from './src/daynight.js';
@@ -163,8 +164,11 @@ app.fishing = createFishing({
   getHour: () => app.daynight.hour,
   getCaught: () => app.game.collection,
   getZone: () => app.currentZone(),
+  isLampOn: () => app.lampOn,
+  getNight: () => app.daynight.night,
   isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy,
 });
+app.lamp = createLampSystem(app);
 bindGlobalInput(app);
 
 // ---------- Arranque ----------

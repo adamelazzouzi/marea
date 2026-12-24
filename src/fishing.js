@@ -12,7 +12,7 @@ import { bindInput } from './fishing/input.js';
 // ---------- Pesca ----------
 // idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
 export function createFishing({
-  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone,
+  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight,
 }) {
   const { camera, scene } = stage;
   const S = {
@@ -42,7 +42,7 @@ export function createFishing({
   const { rod, tip, bobber, quill, lure, line, ring, dots, updateLine } = tackle;
   const env = {
     S, scene, camera, ui, audio, particles, tackle,
-    getHour, getCaught, getZone, onCatch, onDismiss, toIdle,
+    getHour, getCaught, getZone, isLampOn, getNight, onCatch, onDismiss, toIdle,
   };
   const { predict, distFromCamera, updateCharge, castSpeed } = createAim(env);
   const { land, startBite, startBiteFromLure, missed, scareFondo, updateWait } = createBite({ ...env, distFromCamera });
@@ -50,10 +50,10 @@ export function createFishing({
   const { hook, updateFight } = createFight({ ...env, distFromCamera, beginCatch });
   const lureView = createLureView({ scene, camera, ui, audio, particles, tackle, S });
   const HINTS = {
-    idle: 'Mantén clic o Espacio para cargar · 1/2/3 aparejo · T tienda · C cuaderno · E dejar de pescar',
+    idle: 'Mantén clic o Espacio para cargar · 1/2/3 aparejo · L lámpara · T tienda · C cuaderno · E salir',
     charge: 'Suelta para lanzar · el tope de la zona manda',
     fly: 'Allá va…',
-    wait: 'Espera la picada… clic para recobrar el sedal',
+    wait: 'Espera la picada… clic para recobrar el sedal · L lámpara',
     lureView: 'Mueve con el ratón · clic sacude · clic derecho o Q recoge',
     bite: '¡PICA! ¡Clic o Espacio YA!',
     fight: 'Mantén para recobrar · suelta antes de la marca roja',
@@ -72,7 +72,7 @@ export function createFishing({
     audio.play('ui');
     const g = getGear();
     if (rig.id === 'senuelo' && g.rod.level < 2) {
-      ui.toast('Señuelo necesita Caña Nv2 (fibra) y un señuelo en la tienda (T)', 'warn');
+      ui.toast('El señuelo pide caña nivel 2 o superior: mejórala en la tienda (T)', 'warn');
     } else if (!g.bait.rigs?.includes(rig.id)) {
       ui.toast(`${g.bait.name} no sirve para ${rig.name}: cambia el cebo en la tienda (T)`, 'warn');
     } else {
@@ -113,7 +113,7 @@ export function createFishing({
     const g = getGear();
     if (S.rig === 'senuelo' && g.rod.level < 2) {
       audio.play('deny');
-      ui.toast('Señuelo necesita Caña Nv2 (fibra) y un señuelo en la tienda (T)', 'bad');
+      ui.toast('Necesitas caña nivel 2 para usar el señuelo: mejórala en la tienda (T)', 'bad');
       return;
     }
     if (!g.bait.rigs?.includes(S.rig)) {
@@ -229,9 +229,7 @@ export function createFishing({
       }
     } else if (S.state === 'wait') {
       updateWait(dt, t);
-      // Si en este mismo fotograma ha picado, ya la mueve el bloque de picada
       if (S.rig === 'fondo' && S.state === 'wait') {
-        // La veleta flota sobre el cebo hundido; en los toques falsos se bambolea
         const surf = waveHeight(bPos.x, bPos.z, t);
         const fake = S.fondoFakeT > 0;
         const bob = fake ? -0.08 + Math.sin(t * 34) * 0.05 : 0;
@@ -244,7 +242,6 @@ export function createFishing({
       bPos.y = (S.rig === 'fondo' ? surf - 0.3 : surf - 0.24) + Math.sin(t * 30) * 0.03;
       bobber.position.copy(bPos);
       if (S.rig === 'fondo') {
-        // Picada de verdad: la veleta se hunde entera
         const sink = Math.min(1, (FIGHT.fondo.biteWindow - S.biteT) / 0.18);
         quill.position.set(bPos.x, surf + 0.02 - 0.5 * sink, bPos.z);
         quill.rotation.z = 0;
@@ -271,7 +268,6 @@ export function createFishing({
       updateCatch(dt, t);
     }
     const inWater = S.state === 'fly' || S.state === 'wait' || S.state === 'bite' || S.state === 'fight' || S.state === 'reel';
-    // Figura según mecánica: bolla, veleta o nada (el señuelo vive en la vista cenital)
     bobber.visible = inWater && S.rig === 'bolla';
     quill.visible = (S.state === 'wait' || S.state === 'bite') && S.rig === 'fondo';
     line.visible = inWater;
@@ -293,7 +289,6 @@ export function createFishing({
     }
     if (S.state !== 'charge') {
       dots.visible = false;
-      // En la vista del señuelo esta barra marca el interés del pez
       if (S.state !== 'lureView') ui.setPower(null);
     }
     if (S.state !== 'charge' && S.state !== 'wait' && S.state !== 'bite') ui.setZone(null);
@@ -307,14 +302,12 @@ export function createFishing({
     update,
     setRig,
     get state() { return S.state; },
-    // Mientras la vista cenital mueve la cámara, el bucle no debe pisarla
     get cameraOverride() { return S.state === 'lureView'; },
     enter(pose) {
       S.active = true;
       this.reset();
       rod.visible = true;
       S.rodLift = 1;
-      // Se conserva el último aparejo usado
       ui.setRig(S.rig);
       S.baseYaw = pose?.yaw ?? 0;
       S.basePitch = pose?.pitch ?? -0.05;

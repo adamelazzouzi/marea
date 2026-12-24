@@ -4,7 +4,7 @@ import { rollCatch } from '../fish.js';
 // ---------- Caída, espera y picada ----------
 // Bolla: corcho que se hunde. Fondo: toques falsos + veleta que se hunde.
 // El señuelo pasa por aquí solo al picar: el pez se sortea ANTES de mostrar la picada.
-export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, distFromCamera, toIdle }) {
+export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, isLampOn, getNight, distFromCamera, toIdle }) {
   const { bPos } = S;
   const { bobber } = tackle;
   const fx = bPos.clone();
@@ -15,10 +15,16 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     return fx.set(bPos.x, surfY + 0.08, bPos.z);
   }
 
+  // De noche, encender la lámpara atrae peces (más fuerte con el candil de la barca)
+  function nightLampMul(zone) {
+    if (!isLampOn?.() || (getNight?.() ?? 0) < 0.35) return 1;
+    return zone.id === 'medio' ? 0.78 : 0.88;
+  }
+
   function scheduleWait() {
     S.waitT = 0;
-    const mul = S.activeGear.bait.biteMul ?? 1;
     const zone = S.landedZone ?? getZone();
+    const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
     const far = Math.min(1, S.castDist / zone.reach);
     const zoneWait = zone.id === 'medio' ? 1.4 : 0;
     S.biteAt = (2.5 + Math.random() * 4 + zoneWait + far * CAST.deepWaitBonus) * mul;
@@ -33,7 +39,8 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
   function scheduleFondoWait() {
     S.waitT = 0;
     S.fondoFakeT = 0;
-    const mul = S.activeGear.bait.biteMul ?? 1;
+    const zone = S.landedZone ?? getZone();
+    const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
     S.biteAt = (3.5 + Math.random() * 4) * mul;
     S.nibbles = [];
     const n = 2 + Math.floor(Math.random() * 2);

@@ -84,7 +84,7 @@ export function startLoop(app) {
         bearing: app.boat.bearingToCircle(),
         hint: app.boat.nearCircle() ? 'E · Pescar aquí'
           : app.boat.nearMooring() ? 'E · Bajar al muelle'
-            : app.boat.bumped ? '⚠ No te salgas del canal' : '',
+            : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
       });
     } else {
       app.ui.setSail(null);
@@ -98,6 +98,7 @@ export function startLoop(app) {
     app.wildlife.update(dt, t, app.daynight.night);
     app.particles.update(dt);
     app.island.update(t, app.daynight.night, app.stage.parts.lampLevel.value);
+    app.lamp?.update(dt, t, app.daynight.night);
     app.audio.update(dt, t);
     app.music.update(dt);
     app.ui.setTime(app.daynight.hour, app.game.day, app.daynight.night);

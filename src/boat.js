@@ -4,8 +4,7 @@ import { WORLD, SAIL, LANE, waveHeight } from './config.js';
 // ---------- La barca del farero ----------
 // Tres estados: amarrada, navegando y fondeada. La barca es la DUEÑA de su
 // transform; cuando vas dentro, la cámara se cuelga de su pose cada frame.
-// CORRECCIÓN: el casco vive dentro de un CANAL (distancia a la polilínea LANE).
-// No es un empujón: es una restricción, así que salirse del mapa es imposible.
+// El casco vive dentro de un CANAL (distancia a la polilínea LANE).
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Las rocas del faro son malla decorativa sin terreno: colisión explícita.
@@ -37,6 +36,8 @@ export function createBoatController({ boat, island, audio }) {
   let resumed = false;
   let settle = 0;
   let oarT = 0;
+  let oarPhase = 0;
+  let oarAmp = 0;
   let bumpT = 0;
   let tiltPitch = 0, tiltRoll = 0, hullY = 0;
 
@@ -52,6 +53,7 @@ export function createBoatController({ boat, island, audio }) {
   window.addEventListener('blur', () => keys.clear());
 
   const lamp = boat.userData.lamp ?? null;
+  const oars = boat.userData.oars ?? null;
   boat.rotation.order = 'YXZ';
 
   function floatable(x, z) {
@@ -154,10 +156,12 @@ export function createBoatController({ boat, island, audio }) {
       // Red de seguridad: si el juego dice "navegando", la barca obedece.
       if (mode === 'sail' && state !== 'sailing') state = 'sailing';
       const active = mode === 'sail' && state === 'sailing';
+      let rowing = 0;
       if (bumpT > 0) bumpT -= dt;
       if (active) {
         const throttle = (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0);
         const steer = (down('KeyD', 'ArrowRight') ? 1 : 0) - (down('KeyA', 'ArrowLeft') ? 1 : 0);
+        rowing = throttle;
         if (throttle > 0) speed += SAIL.accel * dt;
         else if (throttle < 0) speed += SAIL.reverse * throttle * dt;
         speed -= speed * SAIL.drag * dt;
@@ -179,6 +183,20 @@ export function createBoatController({ boat, island, audio }) {
           if (oarT >= SAIL.oarEvery) { oarT = 0; audio.play('step', 'wood'); }
         } else oarT = SAIL.oarEvery * 0.6;
       }
+
+      // Animación suave de los remos al impulsar la barca
+      if (oars) {
+        const wantAmp = rowing !== 0 ? 1 : 0;
+        oarAmp += (wantAmp - oarAmp) * (1 - Math.exp(-6 * dt));
+        if (rowing !== 0) oarPhase += dt * (rowing > 0 ? 4.4 : -3.6);
+        const sweep = Math.sin(oarPhase) * 0.32 * oarAmp;
+        const lift = Math.cos(oarPhase) * 0.13 * oarAmp;
+        oars.left.rotation.y = -0.24 + sweep;
+        oars.left.rotation.z = 0.06 - lift;
+        oars.right.rotation.y = 0.24 - sweep;
+        oars.right.rotation.z = -0.06 + lift;
+      }
+
       if (!frozen) {
         const before = hullY;
         applyTransform(t);
@@ -188,7 +206,7 @@ export function createBoatController({ boat, island, audio }) {
         hullY += settle;
         boat.position.y = hullY;
       }
-      if (lamp) lamp.material.emissiveIntensity = unlocked ? lampLevel * 0.85 : 0;
+      if (lamp) lamp.material.emissiveIntensity = unlocked ? lampLevel * 0.9 : 0;
     },
   };
 }

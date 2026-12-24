@@ -1,8 +1,8 @@
 import { RIGS, BAITS } from '../config.js';
 
 // ---------- Guía de pesca ----------
-// El "manual del farero": un libro que explica cada mecánica, el equipo y los
-// cebos. Se abre con G o con el botón del HUD.
+// El "manual del farero": un libro que explica cada mecánica, la lámpara,
+// el equipo y los cebos. Se abre con G o con el botón del HUD.
 export function createGuide() {
   const el = document.getElementById('guide');
   const body = document.getElementById('guide-body');
@@ -31,6 +31,22 @@ export function createGuide() {
         <div class="gd-row"><i>Consejo del farero</i><p>${r.guide.consejo}</p></div>
         <div class="gd-row"><i>Qué pica así</i><p>${EXTRA[r.id]?.peces ?? r.guide.peces}</p></div>
       </div>`).join('');
+
+    const lampHtml = `
+      <div class="gd-gear">
+        <div class="gd-gear-item">
+          <h4>🏮 En la isla</h4>
+          <p>Enciende el <b>farol de mano</b> para explorar el bosque, la hoguera, el mirador y la choza de noche.</p>
+        </div>
+        <div class="gd-gear-item">
+          <h4>🔦 En la barca</h4>
+          <p>Activa el <b>foco de proa</b>: proyecta un haz largo sobre las olas para distinguir las rocas y el canal.</p>
+        </div>
+        <div class="gd-gear-item">
+          <h4>🪔 Pescando</h4>
+          <p>En el muelle ilumina tu boya (<b>+12% picada de noche</b>). En la barca enciende el <b>candil turquesa</b> (<b>+22% picada de noche</b>).</p>
+        </div>
+      </div>`;
 
     const gearHtml = `
       <div class="gd-gear">
@@ -61,6 +77,10 @@ export function createGuide() {
       <section class="gd-sec">
         <h2>Los tres aparejos</h2>
         ${rigsHtml}
+      </section>
+      <section class="gd-sec">
+        <h2>La lámpara · tecla L</h2>
+        ${lampHtml}
       </section>
       <section class="gd-sec">
         <h2>El equipo</h2>

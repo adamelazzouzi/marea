@@ -78,6 +78,11 @@ export function bindGlobalInput(app) {
     // El resto de teclas sí respetan overlaysOpen().
     if (app.overlaysOpen() || app.cinema.busy) return;
 
+    if (e.code === 'KeyL') {
+      app.lamp?.toggle();
+      return;
+    }
+
     if (e.code === 'KeyE') {
       if (app.mode === 'fish') {
         if (app.spot === 'boat') app.standBoat(); else app.standUp();

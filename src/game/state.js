@@ -7,7 +7,7 @@ export function createState() {
     coins: 0,
     catches: 0,
     rod: 1,
-    reel: 1,            // NUEVO: el carrete
+    reel: 1,
     line: 1,
     bait: 'pan',
     collection: new Map(),
@@ -29,6 +29,7 @@ export function createState() {
     spot: 'chair',
     started: false,
     loading: false,
+    lampOn: false,
     quality: DEFAULT_QUALITY,
     speedKey: TIME.defaultSpeed,
     pendingEnding: false,
