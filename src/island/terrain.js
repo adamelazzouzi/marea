@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // ---------- Terreno: la forma de la isla ----------
 // Colores de madera que comparten la choza y el muelle
 export const WOOD = 0x8a6a4a, WOOD_D = 0x6a4a30, POST = 0x5f4a34;
-export const HUT = { cx: 3.2, cz: 22.8, hx: 2.3, hz: 1.9, floor: 1.2, wallH: 2.2, wallT: 0.15, doorW: 1.5 };
+export const HUT = { cx: 3.2, cz: 23.0, hx: 3.2, hz: 2.4, floor: 1.2, wallH: 2.7, wallT: 0.15, doorW: 1.5, porch: 1.6 };
 export const PIER = { half: 1.3, z0: 4.3, z1: 13.6, deck: 0.61 };
 
 // Sendero de la puerta de la choza al muelle: puntos fijos con su altura
@@ -43,7 +43,7 @@ export function heightAt(x, z) {
   // dos lomas fijas al norte: la isla no es un plato
   h += land * (2.1 * gauss(x, z, -13, 47, 8.5) + 1.5 * gauss(x, z, 15, 44, 7));
   // explanada de la choza
-  h = lerp(h, HUT.floor - 0.06, ss(6.5, 3.4, Math.hypot(x - HUT.cx, z - HUT.cz)));
+  h = lerp(h, HUT.floor - 0.06, ss(7.8, 4.8, Math.hypot(x - HUT.cx, z - HUT.cz)));
   // el sendero rebaja y alisa el camino al muelle
   const p = pathInfo(x, z);
   h = lerp(h, p.h, ss(1.7, 0.55, p.d));
@@ -56,17 +56,21 @@ function onPier(x, z) {
 function inHut(x, z) {
   return Math.abs(x - HUT.cx) < HUT.hx - HUT.wallT && Math.abs(z - HUT.cz) < HUT.hz - HUT.wallT - 0.02;
 }
+function onPorch(x, z) {
+  const front = HUT.cz - HUT.hz;
+  return Math.abs(x - HUT.cx) <= HUT.hx && z >= front - HUT.porch && z <= front + 0.2;
+}
 
-// Suelo que pisa el jugador: terreno + plataformas (muelle y choza)
+// Suelo que pisa el jugador: terreno + plataformas (muelle, porche y choza)
 export function groundAt(x, z) {
   let g = heightAt(x, z);
   if (onPier(x, z)) g = Math.max(g, PIER.deck);
-  if (inHut(x, z)) g = Math.max(g, HUT.floor);
+  if (inHut(x, z) || onPorch(x, z)) g = Math.max(g, HUT.floor);
   return g;
 }
 
 export function surfaceAt(x, z) {
-  if (onPier(x, z) || inHut(x, z)) return 'wood';
+  if (onPier(x, z) || inHut(x, z) || onPorch(x, z)) return 'wood';
   if (pathInfo(x, z).d < 0.9) return 'dirt';
   return heightAt(x, z) < 0.55 ? 'sand' : 'grass';
 }
