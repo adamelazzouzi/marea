@@ -71,6 +71,10 @@ export function startLoop(app) {
       app.ui.setPrompt(null);
     }
 
+    // "Haz clic para volver": se decide aquí, así vale para cualquier forma de cerrar un panel
+    app.ui.setResume(app.started && app.mode === 'walk' && !app.player.locked
+      && !app.overlaysOpen() && !app.cinema.busy);
+
     // ---------- HUD de navegación ----------
     if (app.mode === 'sail' && app.started && !app.overlaysOpen()) {
       app.ui.setSail({

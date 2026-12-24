@@ -74,7 +74,13 @@ app.ui = createUI({
     app.audio.setSfxVolume(v);
     if (sample) app.audio.play('ui');
   },
-  onCollection: () => app.ui.renderCollection(app.game, app.daynight.hour, app.spot),
+  onCollection: () => {
+    // El cuaderno nunca se abre encima de la tienda
+    app.shop.close();
+    // Remando ya estás en el mar, aunque aún no te hayas sentado a pescar
+    const spot = app.mode === 'sail' ? 'boat' : app.spot;
+    app.ui.renderCollection(app.game, app.daynight.hour, spot);
+  },
   onContinue: () => app.fishing?.dismissCatch(),
   onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(); app.ui.closeAudio(); app.shop?.toggle(); } },
   onMenu: () => { if (app.started) app.toggleMenu(); },
@@ -87,6 +93,13 @@ app.shop = createShop({
   toast: (msg, kind) => app.ui.toast(msg, kind),
   onChange: () => { app.syncHud(); app.saveNow(); },
 });
+// El botón de la guía tampoco la abre encima de la tienda
+document.getElementById('guide-btn').addEventListener('click', () => app.shop.close());
+// 1, 2 y 3 no cambian el aparejo con un panel abierto (ni al escribir en el buscador).
+// Se escucha en fase de captura para llegar antes que la pesca.
+window.addEventListener('keydown', (e) => {
+  if (/^(Digit|Numpad)[123]$/.test(e.code) && app.overlaysOpen()) e.stopImmediatePropagation();
+}, true);
 app.ending = createEnding({
   onContinue: () => {
     app.music.set('game');
@@ -102,14 +115,15 @@ app.menu = createMenu({
     app.started = true;
     app.menu.close();
     app.music.set('game');
-    if (app.mode === 'fish' && app.spot === 'boat') {
-      const p = app.boat.seatPose();
-      app.stage.camera.position.set(p.x, p.y, p.z);
+    // En la vista del señuelo la cámara está arriba: no se toca
+    const lureCam = app.mode === 'fish' && app.fishing.cameraOverride;
+    if (app.mode === 'sail' || (app.mode === 'fish' && app.spot === 'boat')) {
+      if (!lureCam) {
+        const p = app.boat.seatPose();
+        app.stage.camera.position.set(p.x, p.y, p.z);
+      }
     } else if (app.mode === 'fish') {
-      app.stage.camera.position.set(WORLD.seat.x, WORLD.seat.y, WORLD.seat.z);
-    } else if (app.mode === 'sail') {
-      const p = app.boat.seatPose();
-      app.stage.camera.position.set(p.x, p.y, p.z);
+      if (!lureCam) app.stage.camera.position.set(WORLD.seat.x, WORLD.seat.y, WORLD.seat.z);
     } else if (app.mode === 'walk') {
       app.player.syncCamera();
       app.player.lock(() => app.ui.setResume(true));
