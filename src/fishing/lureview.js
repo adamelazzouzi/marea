@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { waveHeight } from '../config.js';
+import { groundAt } from '../island/terrain.js';
 
 // ---------- Vista de señuelo ----------
 // Minijuego cenital: la cámara sube sobre la zona, el puntero mueve la cucharilla
@@ -7,6 +8,14 @@ import { waveHeight } from '../config.js';
 // el señuelo y dispara el interés; cuando una sombra embiste, la cámara vuelve.
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// Hay agua si el fondo queda por debajo del seno de la ola (muelle y orilla, no).
+// El margen evita que asome nada por debajo del borde de las tablas.
+const EDGE = 0.25;
+const wet = (x, z) =>
+  groundAt(x, z) < -0.2 &&
+  groundAt(x + EDGE, z) < -0.2 && groundAt(x - EDGE, z) < -0.2 &&
+  groundAt(x, z + EDGE) < -0.2 && groundAt(x, z - EDGE) < -0.2;
 
 export function createLureView({ scene, camera, ui, audio, particles, tackle, S }) {
   const lure = tackle.lure;
@@ -44,6 +53,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   const hit = new THREE.Vector3();
   const _to = new THREE.Vector3();
   const _back = new THREE.Vector3();
+  const _prev = new THREE.Vector3();
 
   // Área de juego: un anillo en el color de la zona
   const areaRing = new THREE.Mesh(
@@ -73,9 +83,13 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
   function scatter() {
     for (const f of fish) {
-      const a = Math.random() * Math.PI * 2;
-      const r = (0.25 + Math.random() * 0.7) * areaRadius;
-      f.pos.set(center.x + Math.cos(a) * r, 0, center.z + Math.sin(a) * r);
+      f.pos.copy(center);
+      for (let tries = 0; tries < 12; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = (0.25 + Math.random() * 0.7) * areaRadius;
+        const x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r;
+        if (wet(x, z)) { f.pos.set(x, 0, z); break; }
+      }
       const wa = Math.random() * Math.PI * 2;
       f.vel.set(Math.cos(wa), 0, Math.sin(wa)).multiplyScalar(0.6 + Math.random() * 1.4);
       f.interest = 0; f.dart = false; f.dartT = 0; f.wanderT = Math.random() * 2;
@@ -173,6 +187,13 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     lure.rotation.y += 0.08 + lureSpeed * 0.02;
   }
 
+  // Mueve la cucharilla sin salir del agua: si topa, resbala por el borde
+  function moveLure(dx, dz) {
+    if (wet(lurePos.x + dx, lurePos.z + dz)) { lurePos.x += dx; lurePos.z += dz; }
+    else if (wet(lurePos.x + dx, lurePos.z)) lurePos.x += dx;
+    else if (wet(lurePos.x, lurePos.z + dz)) lurePos.z += dz;
+  }
+
   function update(dt, t) {
     if (phase === 'idle') return false;
     tPhase += dt;
@@ -197,7 +218,8 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       const dist = _to.length();
       if (dist > 0.001) {
         const step = Math.min(dist, 7.5 * dt);
-        lurePos.addScaledVector(_to.normalize(), step);
+        _to.normalize();
+        moveLure(_to.x * step, _to.z * step);
       }
       lureVel.subVectors(lurePos, lastPos).divideScalar(Math.max(dt, 1e-4));
       lureSpeed = lureVel.length();
@@ -207,6 +229,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       let maxInterest = 0;
       let struckNow = false;
       for (const f of fish) {
+        _prev.copy(f.pos);
         if (f.dart) {
           f.dartT += dt;
           _to.subVectors(lurePos, f.pos); _to.y = 0;
@@ -236,6 +259,12 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
           if (f.interest >= 1.0) { f.dart = true; f.dartT = 0; }
         }
         f.pos.addScaledVector(f.vel, dt);
+        // Las sombras tampoco se meten bajo el muelle ni en la tierra
+        if (!wet(f.pos.x, f.pos.z)) {
+          f.pos.copy(_prev);
+          f.vel.multiplyScalar(-1);
+          f.wanderT = 1;
+        }
         const dc = Math.hypot(f.pos.x - center.x, f.pos.z - center.z);
         if (dc > areaRadius * 0.95) {
           _back.set(center.x - f.pos.x, 0, center.z - f.pos.z).normalize();

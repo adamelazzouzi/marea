@@ -60,7 +60,7 @@ export function createProgress(app) {
       if (!next || app.game.coins < next.price || app.affordSeen[key] >= next.level) continue;
       if (next.level >= MAR_TIER && !app.game.boatUnlocked) continue;
       app.affordSeen[key] = next.level;
-      app.ui.toast(`Ya te llega para ${art} ${next.name} · abre la tienda (T)`, 'warn');
+      app.ui.notice(`Ya te llega para ${art} ${next.name} · abre la tienda (T)`);
       return;
     }
   }
@@ -91,33 +91,29 @@ export function createProgress(app) {
     app.saveNow();
     if (data.sp.legend) return;
 
+    // ---------- Avisos: todos hacen cola ----------
+    if (!had) app.ui.notice(`📖 Nueva especie: ${data.sp.name} · ${registered()}/${AVAILABLE_SPECIES}`);
+    if (isRecord) app.ui.notice(`🏆 Nuevo récord: ${data.sp.name} de ${data.cm} cm`);
+
     // ---------- Hitos ----------
     if (!app.game.shoreDone && zoneCount('orilla') >= SHORE_SPECIES) {
       app.game.shoreDone = true;
       app.audio.play('unlock');
-      app.ui.toast('📖 ¡Orilla completada! Vuelve a la choza y duerme de noche: el farero quiere hablar contigo', 'warn');
-      app.syncHud();
-      app.saveNow();
-      return;
+      app.ui.notice('📖 ¡Orilla completada! Vuelve a la choza y duerme de noche: el farero quiere hablar contigo');
     }
     if (!app.game.seaDone && zoneCount('medio') >= SEA_SPECIES) {
       app.game.seaDone = true;
       app.audio.play('unlock');
-      app.ui.toast('🌊 ¡Mar Abierto completado! El farero se queda mirando el horizonte', 'warn');
-      app.syncHud();
-      app.saveNow();
+      app.ui.notice('🌊 ¡Mar Abierto completado! El farero se queda mirando el horizonte');
     }
     if (!app.game.allDone && registered() >= AVAILABLE_SPECIES) {
       app.game.allDone = true;
       app.audio.play('victory');
-      app.ui.toast('🏁 ¡Mar Abierto completado! Ya tienes todo lo disponible. El Abismo y el Rey llegan en la próxima actualización', 'warn');
-      app.syncHud();
-      app.saveNow();
-      return;
+      app.ui.notice('🏁 Ya tienes todo lo disponible. El Abismo y el Rey llegan en la próxima actualización');
     }
-    if (isRecord) app.ui.toast(`🏆 Nuevo récord: ${data.sp.name} de ${data.cm} cm`, 'warn');
-    else if (!had) app.ui.toast(`📖 Nueva especie: ${data.sp.name} · ${registered()}/${AVAILABLE_SPECIES}`, 'warn');
-    else app.checkAfford();
+    app.checkAfford();
+    app.syncHud();
+    app.saveNow();
   }
 
   return { syncHud, spend, onCast, checkAfford, onCatch, walkObjective, sailObjective, zoneCount, registered };

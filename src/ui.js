@@ -6,6 +6,8 @@ import { createFishingHud } from './ui/fishingHud.js';
 import { createSailingHud } from './ui/sailingHud.js';
 import { createGuide } from './ui/guide.js';
 
+const TOAST_MS = 3400;
+
 // ---------- Interfaz ----------
 export function createUI({
   onQuality, onSound, onCollection, onContinue, onShop, onSpeed, onMenu,
@@ -78,8 +80,32 @@ export function createUI({
   // ---------- Estado interno para evitar escrituras redundantes ----------
   let lastHint = '';
   let lastH = -1, lastM = -1, lastIcon = '', lastDay = -1;
-  let toastTimer = 0;
   let saveTimer = 0;
+
+  // ---------- Avisos flotantes ----------
+  // toast(): respuesta inmediata a lo que haces. notice(): logros, que esperan turno.
+  const queue = [];
+  let current = null;     // el logro que está en pantalla
+  let busy = false;
+  let toastTimer = 0;
+
+  function showToast(msg, kind) {
+    toastEl.textContent = msg;
+    toastEl.className = `show ${kind}`;
+    busy = true;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(endToast, TOAST_MS);
+  }
+  function endToast() {
+    toastEl.classList.remove('show');
+    current = null;
+    toastTimer = setTimeout(() => { busy = false; nextNotice(); }, 300);
+  }
+  function nextNotice() {
+    if (busy || !queue.length) return;
+    current = queue.shift();
+    showToast(current.msg, current.kind);
+  }
 
   // ---------- Acciones de modo y visibilidad ----------
   function setMode(mode) {
@@ -206,10 +232,20 @@ export function createUI({
     },
 
     toast(msg, kind = '') {
-      toastEl.textContent = msg;
-      toastEl.className = `show ${kind}`;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3400);
+      // Si tapa un logro, este vuelve a salir después
+      if (current) { queue.unshift(current); current = null; }
+      showToast(msg, kind);
+    },
+
+    notice(msg, kind = 'warn') {
+      queue.push({ msg, kind });
+      nextNotice();
+    },
+
+    // Al cambiar de partida, los logros pendientes ya no valen
+    clearNotices() {
+      queue.length = 0;
+      current = null;
     },
   };
 }

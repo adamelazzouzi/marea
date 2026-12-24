@@ -119,6 +119,11 @@ export function createFishing({
       ui.toast('Ahora mismo nada pica así: cambia de cebo o aparejo, o espera otra hora', 'warn');
       return;
     }
+    if (g.bait.cost > g.coins) {
+      audio.play('deny');
+      ui.toast(`No tienes monedas para ${g.bait.name}: elige otro cebo en la tienda (T)`, 'bad');
+      return;
+    }
     S.state = 'charge';
     S.power = 0;
     S.chargeDir = 1;
@@ -217,17 +222,26 @@ export function createFishing({
       }
     } else if (S.state === 'wait') {
       updateWait(dt, t);
-      if (S.rig === 'fondo') {
-        // La veleta flota sobre el cebo hundido y tiembla con los toques falsos
+      // Si en este mismo fotograma ha picado, ya la mueve el bloque de picada
+      if (S.rig === 'fondo' && S.state === 'wait') {
+        // La veleta flota sobre el cebo hundido; en los toques falsos se bambolea
         const surf = waveHeight(bPos.x, bPos.z, t);
-        quill.position.set(bPos.x, surf + 0.02 - (S.fondoFakeT > 0 ? 0.05 : 0), bPos.z);
+        const fake = S.fondoFakeT > 0;
+        const bob = fake ? -0.08 + Math.sin(t * 34) * 0.05 : 0;
+        quill.position.set(bPos.x, surf + 0.02 + bob, bPos.z);
+        quill.rotation.z = fake ? Math.sin(t * 26) * 0.38 : 0;
       }
     } else if (S.state === 'bite') {
       S.biteT -= dt;
       const surf = waveHeight(bPos.x, bPos.z, t);
       bPos.y = (S.rig === 'fondo' ? surf - 0.3 : surf - 0.24) + Math.sin(t * 30) * 0.03;
       bobber.position.copy(bPos);
-      if (S.rig === 'fondo') quill.position.set(bPos.x, surf - 0.12, bPos.z);
+      if (S.rig === 'fondo') {
+        // Picada de verdad: la veleta se hunde entera
+        const sink = Math.min(1, (FIGHT.fondo.biteWindow - S.biteT) / 0.18);
+        quill.position.set(bPos.x, surf + 0.02 - 0.5 * sink, bPos.z);
+        quill.rotation.z = 0;
+      }
       if (S.biteT <= 0) {
         if (S.rig === 'senuelo') {
           audio.play('escape');

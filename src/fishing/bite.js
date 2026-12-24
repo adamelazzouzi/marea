@@ -7,6 +7,13 @@ import { rollCatch } from '../fish.js';
 export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, distFromCamera, toIdle }) {
   const { bPos } = S;
   const { bobber } = tackle;
+  const fx = bPos.clone();
+  let surfY = 0;
+
+  // bPos queda bajo el agua al picar: los anillos y las gotas salen arriba
+  function surfacePoint() {
+    return fx.set(bPos.x, surfY + 0.08, bPos.z);
+  }
 
   function scheduleWait() {
     S.waitT = 0;
@@ -37,8 +44,8 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
   }
 
   function land(t) {
-    const surf = waveHeight(bPos.x, bPos.z, t);
-    bPos.y = surf + 0.02;
+    surfY = waveHeight(bPos.x, bPos.z, t);
+    bPos.y = surfY + 0.02;
     particles.splash(bPos, 14, 0xcfeef2, 1);
     particles.ring(bPos, 1);
     audio.play('splash');
@@ -64,12 +71,12 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     }
     if (S.fondoFakeT > 0) S.fondoFakeT -= dt;
     S.dipT = Math.max(0, S.dipT - dt);
-    const surf = waveHeight(bPos.x, bPos.z, t);
+    surfY = waveHeight(bPos.x, bPos.z, t);
     if (isFondo) {
-      bPos.y = surf - 0.5 + (S.dipT > 0 ? -0.05 : 0);
+      bPos.y = surfY - 0.5 + (S.dipT > 0 ? -0.05 : 0);
     } else {
       const dip = S.dipT > 0 ? -0.07 * (S.dipT / 0.25) : 0;
-      bPos.y = surf + 0.02 + dip;
+      bPos.y = surfY + 0.02 + dip;
     }
     bobber.position.copy(bPos);
     if (S.waitT >= S.biteAt) startBite();
@@ -95,8 +102,8 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     S.biteT = S.rig === 'fondo' ? FIGHT.fondo.biteWindow : CAST.biteWindow;
     ui.bite(true, false);
     audio.play('bite');
-    particles.ring(bPos, 1.4);
-    particles.splash(bPos, 8, 0xcfeef2, 0.8);
+    particles.ring(surfacePoint(), 1.4);
+    particles.splash(surfacePoint(), 8, 0xcfeef2, 0.8);
     if (S.rig === 'fondo') ui.toast('¡La veleta se hunde! Clava ahora', 'warn');
   }
 
@@ -111,7 +118,7 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
   function scareFondo() {
     audio.play('escape');
     ui.toast('Era un toque falso: el pez se asustó', 'warn');
-    particles.ring(bPos, 0.5);
+    particles.ring(surfacePoint(), 0.5);
     S.fondoFakeT = 0;
     scheduleFondoWait();
   }

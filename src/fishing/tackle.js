@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { paint } from '../geometry.js';
 
 // ---------- Aparejo: caña, figuras de cada mecánica, sedal, anillo y trayectoria ----------
-// Cada mecánica tiene su objeto visible: la bolla roja (bolla), la veleta oscura
-// (fondo) y la cucharilla metálica (señuelo).
+// Cada mecánica tiene su objeto visible: la bolla roja (bolla), la veleta de punta
+// naranja (fondo) y la cucharilla metálica (señuelo).
 const LINE_SEG = 14;
 export const ROD_BASE_PITCH = -0.55;
 export const DOTS = 12;
@@ -51,10 +51,19 @@ export function createTackle(scene, camera) {
   scene.add(bobber);
 
   // ---------- Veleta (mecánica fondo) ----------
-  // Un palillo oscuro que flota bajo: es lo único que se ve del cebo hundido.
+  // Es lo único que se ve del cebo hundido: alta, con franja blanca y punta viva.
+  const stem = new THREE.CylinderGeometry(0.028, 0.038, 0.4, 8);
+  const band = new THREE.CylinderGeometry(0.045, 0.045, 0.07, 8);
+  band.translate(0, 0.17, 0);
+  const cap = new THREE.CylinderGeometry(0.05, 0.045, 0.13, 8);
+  cap.translate(0, 0.27, 0);
+  const knob = new THREE.SphereGeometry(0.06, 10, 8);
+  knob.translate(0, 0.36, 0);
   const quill = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.022, 0.24, 6),
-    new THREE.MeshLambertMaterial({ color: 0x2a3a30 })
+    mergeGeometries([
+      paint(stem, 0x2a3a30), paint(band, 0xf4f4f0), paint(cap, 0xff5a1f), paint(knob, 0xff5a1f),
+    ], false),
+    new THREE.MeshLambertMaterial({ vertexColors: true })
   );
   quill.visible = false;
   scene.add(quill);

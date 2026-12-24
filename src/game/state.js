@@ -42,6 +42,8 @@ export function createState() {
     reel: REELS[game.reel - 1],
     line: LINES[game.line - 1],
     bait: BAITS.find((b) => b.id === game.bait) ?? BAITS[0],
+    // La pesca lo mira antes de cargar el lance
+    coins: game.coins,
   });
   app.currentZone = () => zoneById(app.spot === 'boat' ? 'medio' : 'orilla');
   return app;

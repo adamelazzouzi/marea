@@ -96,6 +96,7 @@ export function createSaving(app) {
     g.best = d.best; g.completed = d.completed; g.rey = d.rey;
     g.boatUnlocked = d.boatUnlocked; g.shoreDone = d.shoreDone;
     g.seaDone = d.seaDone; g.allDone = d.allDone;
+    g.lastCatchId = null;
     g.collection.clear();
     for (const [id, count, bestCm] of d.collection) g.collection.set(id, { count, bestCm });
     app.affordSeen.rod = g.rod;
@@ -105,6 +106,7 @@ export function createSaving(app) {
     app.firstSitDone = g.catches > 0;
     app.firstSailDone = g.boatUnlocked;
     app.pendingEnding = false;
+    app.ui.clearNotices();
     app.ui.closeCollection();
     app.ui.closeAudio();
     app.shop.close();
@@ -136,6 +138,7 @@ export function createSaving(app) {
     g.coins = 0; g.catches = 0;
     g.rod = 1; g.reel = 1; g.line = 1; g.bait = 'pan';
     g.collection.clear();
+    g.lastCatchId = null;
     g.day = 1; g.playtime = 0; g.earned = 0; g.best = null;
     g.completed = false; g.rey = null;
     g.boatUnlocked = false; g.shoreDone = false; g.seaDone = false; g.allDone = false;
@@ -152,6 +155,7 @@ export function createSaving(app) {
     app.boat.setUnlocked(false);
     app.boat.moor();
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
+    app.ui.clearNotices();
     app.ui.closeCollection();
     app.ui.closeAudio();
     app.shop.close();
