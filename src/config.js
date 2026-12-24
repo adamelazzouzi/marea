@@ -89,10 +89,10 @@ export const ZONES = [
     mood: 'Arena, roca y sombra de pinos. Aquí mandan el pan y la lombriz, y las piezas son pequeñas pero constantes.' },
   { id: 'medio', name: 'Mar Abierto', short: 'Mar', icon: '🌊',
     color: '#5fd0ff', accent: '#3ee6a8', spot: 'boat', reach: 34,
-    tag: 'Corriente y fondo', desc: 'Solo con la barca, en el círculo · techo 34 m',
-    mood: 'Agua azul profunda sobre cien metros de fondo. Sin gamba ni señuelo, casi nada se acerca al anzuelo.' },
+    tag: 'Corriente y fondo', desc: 'Solo con la barca, en la zona de pesca · techo 34 m',
+    mood: 'Agua azul profunda sobre cien metros de fondo. Aquí mandan la gamba, la sardina y los señuelos.' },
   { id: 'abismo', name: 'El Abismo', short: 'Abismo', icon: '🕳',
-    color: '#e05fd0', accent: '#a878ff', spot: null, reach: 60, soon: true,
+    color: '#e05fd0', accent: '#a878ff', spot: null, reach: 34, soon: true,
     tag: 'Próximamente', desc: 'Se abrirá en la próxima actualización',
     mood: 'El fondo negro, donde el agua ya no devuelve la luz. Ahí espera el Rey de la Marea.' },
 ];
@@ -119,10 +119,10 @@ export const RIGS = [
       peces: 'Los que viven en el lecho: platija, herrera, congrio, raya, calamar, morena…'
     } },
   { id: 'bolla', name: 'Bolla', icon: '🔴', key: '2',
-    desc: 'Corcho flotando. Cuando se hunda o salga disparado, clava.',
+    desc: 'Corcho flotando. Cuando se hunda, clava.',
     guide: {
       como: 'Lanza y vigila el corcho rojo y blanco flotando sobre la ola. Es el aparejo de toda la vida.',
-      senal: 'El corcho da toquecitos falsos y se hunde o sale disparado cuando el pez se lo lleva.',
+      senal: 'El corcho da toquecitos falsos y se hunde del todo cuando el pez se lo lleva.',
       consejo: 'Clava en cuanto el corcho se hunda con decisión. Si dudas, el pez lo suelta.',
       peces: 'Media agua y superficie: anchoa, sargo, lubina, dorada, jurel, pargo…'
     } },
@@ -192,7 +192,7 @@ export const BAITS = [
     favours: ['barracuda', 'serviola', 'bonito', 'atun', 'espoton', 'denton'],
     desc: 'Imita un pez herido. Irresistible para los depredadores.' },
   { id: 'popper',     name: 'Popper',           icon: '🐦', cost: 16, reqRod: 3, biteMul: 0.60, rareMul: 2.4, rigs: ['senuelo'],
-    favours: ['pezvuelo', 'pezvela', 'lampuga', 'marlin'],
+    favours: ['pezvuelo', 'pezvela', 'lampuga'],
     desc: 'Golpea la superficie y escupe agua. Solo lo atacan los que cazan arriba.' },
   { id: 'luminoso',   name: 'Señuelo luminoso', icon: '💡', cost: 20, reqRod: 3, biteMul: 0.60, rareMul: 2.6, rigs: ['senuelo', 'fondo'],
     favours: ['calamar', 'emperador', 'rape', 'pezluna', 'sable', 'granadero', 'pezdragon', 'quimera', 'gatuzo'],
@@ -262,7 +262,7 @@ export const SPECIES = [
     note: 'Plateada y nerviosa. Va en banco y muerde cualquier cosa que caiga al agua.' },
   { id: 'sargo', name: 'Sargo', rarity: 'comun', window: null, baits: ['pan', 'lombriz'], rig: 'bolla', reqRod: 1, reqReel: 1, reqLine: 1,
     color: 0xb8c4c8, belly: 0xeef2f2, fin: 0x7a8a90, len: 1.00, height: 0.45, width: 0.26, minCm: 15, maxCm: 32, value: 8, density: 12, power: 0.60, zones: { orilla: 40 },
-    note: 'Rasca las piedras buscando mejillón. Sus dientes planos suenan al morder.' },
+    note: 'Rasca las piedras con sus dientes planos. Un trozo de pan le puede más que la prudencia.' },
   { id: 'lubina', name: 'Lubina', rarity: 'comun', window: null, baits: ['pan', 'lombriz', 'gamba'], rig: 'bolla', reqRod: 1, reqReel: 1, reqLine: 1,
     color: 0x7a9a6a, belly: 0xd8e4d0, fin: 0x4a6a4a, len: 1.10, height: 0.40, width: 0.28, minCm: 25, maxCm: 55, value: 14, density: 11, power: 0.70, zones: { orilla: 24 },
     note: 'Caza al acecho entre la espuma de la rompiente.' },
@@ -325,7 +325,7 @@ export const SPECIES = [
     note: 'Dientes como cuchillas. Corta el sedal si no llevas un buen bajo.' },
   { id: 'espoton', name: 'Espetón', rarity: 'raro', window: 'tarde', baits: ['cucharilla', 'vinilo'], rig: 'senuelo', reqRod: 2, reqReel: 3, reqLine: 2,
     color: 0x7a8a9a, belly: 0xd8e0e8, fin: 0x4a5a6a, len: 1.60, height: 0.26, width: 0.20, minCm: 50, maxCm: 95, value: 40, density: 8, power: 1.15, zones: { orilla: 14 },
-    note: 'La cría de la barracuda, cazadora en aguas someras.' },
+    note: 'Primo menor de la barracuda, cazador en aguas someras.' },
   { id: 'denton', name: 'Dentón', rarity: 'raro', window: 'noche', baits: ['vinilo'], rig: 'senuelo', reqRod: 3, reqReel: 3, reqLine: 2,
     color: 0x8a7a9a, belly: 0xdccce0, fin: 0x5a4a6a, len: 1.10, height: 0.50, width: 0.30, minCm: 35, maxCm: 70, value: 44, density: 10, power: 1.10, zones: { orilla: 12 },
     note: 'Pariente del pargo, sale a cazar de noche con la dentellada más dura de la orilla.' },
@@ -353,10 +353,10 @@ export const SPECIES = [
     note: 'Serpiente con dientes que vive en un agujero.' },
   { id: 'calamar', name: 'Calamar', rarity: 'poco', window: 'noche', baits: ['luminoso', 'sardina'], rig: 'fondo', reqRod: 3, reqReel: 2, reqLine: 3,
     color: 0xd88a9a, belly: 0xf8dce4, fin: 0xa04a6a, len: 1.30, height: 0.30, width: 0.30, minCm: 25, maxCm: 50, value: 30, density: 10, power: 0.80, zones: { medio: 20 },
-    note: 'Solo acude al brillo. Cambia de color mientras lo subes.' },
+    note: 'Le atrae el brillo, aunque tampoco perdona la sardina. Cambia de color mientras lo subes.' },
   { id: 'bacalao', name: 'Bacalao', rarity: 'poco', window: 'madrugada', baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 3, reqReel: 3, reqLine: 3,
     color: 0x7a8a6a, belly: 0xdde4c8, fin: 0x4a5a3a, len: 1.30, height: 0.40, width: 0.28, minCm: 50, maxCm: 100, value: 48, density: 14, power: 1.00, zones: { medio: 18 },
-    note: 'Barba corta y boca enorme. Sube del fondo frío justo antes de que claree.' },
+    note: 'Barba corta y boca enorme. Sube del fondo frío en plena madrugada.' },
   { id: 'sierra', name: 'Pez Sierra', rarity: 'raro', window: 'tarde', baits: ['vinilo', 'cucharilla'], rig: 'senuelo', reqRod: 3, reqReel: 3, reqLine: 3,
     color: 0x8a9aa8, belly: 0xdce6ee, fin: 0x4a5a68, len: 1.70, height: 0.28, width: 0.22, minCm: 60, maxCm: 110, value: 45, density: 9, power: 1.15, zones: { medio: 16 },
     note: 'Un serrucho de hueso por hocico.' },
@@ -366,7 +366,7 @@ export const SPECIES = [
   { id: 'serviola', name: 'Serviola', rarity: 'raro', window: 'madrugada', baits: ['vinilo', 'luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 3,
     color: 0x5a8a7a, belly: 0xd0e8dc, fin: 0x2a5a4a, len: 1.50, height: 0.46, width: 0.30, minCm: 90, maxCm: 150, value: 68, density: 13, power: 1.25, zones: { medio: 12 },
     note: 'Cola amarilla y una franja oscura del ojo a la aleta.' },
-  { id: 'emperador', name: 'Emperador', rarity: 'raro', window: 'noche', baits: ['luminoso', 'sardina'], rig: 'fondo', reqRod: 4, reqReel: 3, reqLine: 4,
+  { id: 'emperador', name: 'Pez Remo', rarity: 'raro', window: 'noche', baits: ['luminoso', 'sardina'], rig: 'fondo', reqRod: 4, reqReel: 3, reqLine: 4,
     color: 0x4a4a6a, belly: 0xc0c0d8, fin: 0xb03a4a, len: 1.85, height: 0.30, width: 0.20, minCm: 120, maxCm: 220, value: 105, density: 10, power: 1.30, zones: { medio: 10 },
     note: 'Cresta roja y cuerpo de cinta plateada.' },
   { id: 'pezvela', name: 'Pez Vela', rarity: 'muyraro', window: 'dia', baits: ['popper', 'luminoso'], rig: 'senuelo', reqRod: 5, reqReel: 5, reqLine: 4,
@@ -405,7 +405,7 @@ export const SPECIES = [
   // ===== EL ABISMO (próximamente) =====
   { id: 'abadejo', name: 'Abadejo', rarity: 'comun', window: null, baits: ['sardina', 'luminoso'], rig: 'fondo', reqRod: 4, reqReel: 3, reqLine: 4,
     color: 0x7a8a7a, belly: 0xd8e0d0, fin: 0x4a5a4a, len: 1.20, height: 0.42, width: 0.28, minCm: 50, maxCm: 90, value: 38, density: 12, power: 0.90, zones: { abismo: 30 },
-    note: 'El pan del fondo. Llegará cuando se abra el Abismo.' },
+    note: 'El pan del fondo: nunca falta donde no llega la luz.' },
   { id: 'granadero', name: 'Granadero', rarity: 'poco', window: null, baits: ['luminoso'], rig: 'fondo', reqRod: 4, reqReel: 4, reqLine: 4,
     color: 0x6a6a8a, belly: 0xc8c8e0, fin: 0x3a3a5a, len: 1.40, height: 0.34, width: 0.24, minCm: 30, maxCm: 60, value: 42, density: 10, power: 0.85, zones: { abismo: 22 },
     note: 'Cola de rata y ojos enormes para poca luz.' },
@@ -439,7 +439,7 @@ export const SPECIES = [
   // ===== LA LEYENDA (próximamente) =====
   { id: 'rey', name: 'Rey de la Marea', rarity: 'legendario', window: 'noche', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
     color: 0xffd54a, belly: 0xfff0c0, fin: 0xff9a3c, len: 1.50, height: 0.55, width: 0.32, minCm: 200, maxCm: 260, value: 500, density: 18, power: 1.9, zones: {}, legend: true,
-    note: 'Cuarenta años sin salir del agua. Volverá con el Abismo en la próxima actualización.' },
+    note: 'Cuarenta años sin salir del agua. El farero dice que sigue ahí abajo.' },
 ];
 export function speciesZone(sp) {
   if ((sp.zones?.orilla ?? 0) > 0) return 'orilla';

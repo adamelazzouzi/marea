@@ -15,7 +15,10 @@ export function bindGlobalInput(app) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || !app.started) return;
     const tag = e.target?.tagName;
-    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    // Escape pasa también desde el buscador o un deslizador: si no, no cerraba nada
+    const typing = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+    if (typing && e.code !== 'Escape') return;
+    if (typing) e.target.blur();
     if (app.ending.isOpen) return;
 
     // El menú nunca pisa una cinemática.
@@ -83,7 +86,7 @@ export function bindGlobalInput(app) {
       if (app.mode === 'sail') {
         if (app.boat.nearCircle()) app.sitBoat();
         else if (app.boat.nearMooring()) app.disembarkBoat();
-        else { app.audio.play('deny'); app.ui.toast('Acércate a los destellos de la ensenada para pescar, o al muelle para bajar', 'warn'); }
+        else { app.audio.play('deny'); app.ui.toast('Acércate a la zona de pesca para pescar, o al muelle para bajar', 'warn'); }
         return;
       }
       if (app.mode !== 'walk') return;
@@ -94,7 +97,7 @@ export function bindGlobalInput(app) {
         if (app.game.boatUnlocked) app.boardBoat();
         else {
           app.audio.play('deny');
-          app.ui.toast('La barca no es tuya… todavía. Vacía la orilla y vuelve a dormir a casa', 'warn');
+          app.ui.toast('La barca no es tuya… todavía. Vacía la orilla, vuelve a casa y duerme de noche', 'warn');
         }
       }
     }

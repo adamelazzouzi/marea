@@ -84,7 +84,7 @@ export function createSaving(app) {
     app.stage.camera.rotation.set(p.pitch, p.yaw, 0);
     app.fishing.exit();
     app.ui.setMode('sail');
-    app.ui.setHint('W/S remar · A/D girar · E pescar en el círculo o bajar al muelle', 'normal');
+    app.ui.setHint('W/S remar · A/D girar · E pescar en la zona de pesca o bajar al muelle', 'normal');
   }
 
   function applyData(d) {
@@ -124,7 +124,7 @@ export function createSaving(app) {
       app.fishing.exit();
       app.player.setPose(d.player.x, d.player.y, d.player.z, d.player.yaw, d.player.pitch);
       app.ui.setMode('walk');
-      app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+      app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú', 'walk');
     }
     app.syncHud();
     app.loading = false;
@@ -160,7 +160,7 @@ export function createSaving(app) {
     app.speedKey = TIME.defaultSpeed;
     app.ui.setSpeedValue(app.speedKey);
     app.ui.setMode('walk');
-    app.ui.setHint('WASD moverte · Shift correr · E interactuar · Esc cursor · M menú', 'walk');
+    app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · Esc cursor · M menú', 'walk');
     app.loading = false;
     app.started = true;
     app.menu.close();

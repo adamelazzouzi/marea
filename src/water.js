@@ -105,14 +105,15 @@ export function createWater(scene) {
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  mesh.position.set(0, 0, -50);
+  // El mar llega de z = -180 a z = 240: por el norte se pierde en la niebla
+  mesh.position.set(0, 0, 30);
   mesh.frustumCulled = false;
   scene.add(mesh);
   let seg = 0;
   function setSegments(s) {
     if (s === seg) return;
     seg = s;
-    const next = new THREE.PlaneGeometry(260, 260, s, s);
+    const next = new THREE.PlaneGeometry(260, 420, s, Math.round((s * 420) / 260));
     next.rotateX(-Math.PI / 2);
     mesh.geometry.dispose();
     mesh.geometry = next;

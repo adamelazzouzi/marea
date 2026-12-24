@@ -160,7 +160,7 @@ export function createCollection({ onCollection }) {
       </div>`).join('');
     footEl.textContent = game?.allDone
       ? '«Ya conoces cada pez de esta cala y de su mar. Lo que queda está más abajo, y todavía no tengo barca para llevarte.»'
-      : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
+      : game?.boatUnlocked ? '«La barca ya es tuya. Cada pez tiene su hora, su cebo y su aparejo: ahora conoce el mar.»' : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
   }
 
   function paintNow() {
@@ -172,7 +172,7 @@ export function createCollection({ onCollection }) {
     const z = zoneById(zid);
     nowEl.innerHTML =
       `<div class="jr-now-head">${hhmm(hour)} · ${bait.icon} ${bait.name}</div>` +
-      `<div class="jr-now-body">En <b style="color:${z.color}">${z.name}</b> pueden picar ` +
+      `<div class="jr-now-body">En <b style="color:${z.color}">${z.name}</b> con este cebo (según el aparejo) pueden picar ` +
       `<b>${list.length}</b> especies${fresh.length ? ` · <b>${fresh.length}</b> sin registrar` : ' · ya las tienes todas'}.</div>`;
   }
 
@@ -235,7 +235,7 @@ export function createCollection({ onCollection }) {
         <span class="jr-tag" style="--c:${z.color}">${z.icon} ${z.short}</span>
         <span class="jr-tag" style="--c:#3ee6a8">${rg.icon} ${rg.name}</span>
         <span class="jr-tag" style="--c:${wb.color}">${wb.label}</span>
-        ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar</span>' : ''}
+        ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar con ' + rg.name + '</span>' : ''}
       </span>
       <span class="jr-baits">${baitIcons(sp)}</span>
       <span class="jr-rec">${rec}</span>
@@ -246,7 +246,7 @@ export function createCollection({ onCollection }) {
         <span class="jr-kv"><i>Cebos</i><b>${baitNames(sp)}</b></span>
         <span class="jr-kv"><i>Tamaño</i><b>${sp.minCm}–${sp.maxCm} cm</b></span>
         <span class="jr-kv"><i>Valor base</i><b>${fmt.format(sp.value)} 🪙</b></span>
-        <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2)}</b></span>
+        <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2).replace('.', ',')}</b></span>
         ${avail ? `<span class="jr-live">
           <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zoneById(zid).name})</em>
           <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
@@ -264,7 +264,7 @@ export function createCollection({ onCollection }) {
       const names = SPECIES.filter((s) => (s.legend ? 'abismo' : speciesZone(s)) === id).map((s) => s.name);
       const access = z.soon ? '🕓 Próximamente'
         : id === 'orilla' ? '✓ Desde la silla del muelle'
-          : game?.boatUnlocked ? '✓ Con tu barca, en el círculo' : '🔒 Vacía la orilla y duerme de noche';
+          : game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y duerme de noche';
       return `<div class="jr-card${z.soon ? ' soon' : ''}" style="--c:${z.color}">
         <div class="jr-card-head">
           <span class="jr-card-icon">${z.icon}</span>
@@ -299,11 +299,11 @@ export function createCollection({ onCollection }) {
       </div>
       <div class="jr-card" style="--c:#3ee6a8">
         <div class="jr-card-head"><span class="jr-card-icon">🌀</span><div><h3>Carretes</h3><span>🛡 Freno · ⚙️ Recobrado</span></div></div>
-        <div class="jr-card-body">${rows(REELS, game?.reel ?? 1, 'Carrete', (r) => `freno ×${r.freno.toFixed(2)} · recobrado ×${r.recobrado.toFixed(2)}`)}</div>
+        <div class="jr-card-body">${rows(REELS, game?.reel ?? 1, 'Carrete', (r) => `freno ×${r.freno.toFixed(2).replace('.', ',')} · recobrado ×${r.recobrado.toFixed(2).replace('.', ',')}`)}</div>
       </div>
       <div class="jr-card" style="--c:#5fd0ff">
         <div class="jr-card-head"><span class="jr-card-icon">🧵</span><div><h3>Sedales</h3><span>Fuerza que aguantan</span></div></div>
-        <div class="jr-card-body">${rows(LINES, game?.line ?? 1, 'Sedal', (l) => `fuerza ${l.capacity.toFixed(2)}`)}</div>
+        <div class="jr-card-body">${rows(LINES, game?.line ?? 1, 'Sedal', (l) => `fuerza ${l.capacity.toFixed(2).replace('.', ',')}`)}</div>
       </div>
       <div class="jr-card" style="--c:#3ee6a8">
         <div class="jr-card-head"><span class="jr-card-icon">🪱</span><div><h3>Cebos</h3><span>Se pagan al lanzar · cada uno vale para ciertos aparejos</span></div></div>

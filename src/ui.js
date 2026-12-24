@@ -180,7 +180,7 @@ export function createUI({
       }
       goalEl.innerHTML = game.boatUnlocked
         ? `🌊 Mar Abierto: <b>${sea}/${SEA_SPECIES}</b> · Orilla ${shore}/${SHORE_SPECIES}`
-        : `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · vacíala para conseguir la barca`;
+        : `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · ${shore >= SHORE_SPECIES ? 'duerme de noche para conseguir la barca' : 'vacíala para conseguir la barca'}`;
       goalEl.classList.toggle('done', shore >= SHORE_SPECIES && sea >= SEA_SPECIES);
     },
 

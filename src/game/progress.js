@@ -24,7 +24,7 @@ export function createProgress(app) {
   }
 
   function sailObjective() {
-    return '🚤 Sigue las <b>linternas</b>. Llega a los destellos de la ensenada y pulsa <b>E</b>.';
+    return '🚤 Sigue las <b>linternas</b>. Llega a la zona de pesca, en la ensenada del arco, y pulsa <b>E</b>.';
   }
 
   function syncHud() {
@@ -110,7 +110,7 @@ export function createProgress(app) {
     if (!app.game.allDone && registered() >= AVAILABLE_SPECIES) {
       app.game.allDone = true;
       app.audio.play('victory');
-      app.ui.toast('🏁 ¡Enhorabuena! Has completado todo lo disponible. El Abismo y el Rey llegan en la próxima actualización', 'warn');
+      app.ui.toast('🏁 ¡Mar Abierto completado! Ya tienes todo lo disponible. El Abismo y el Rey llegan en la próxima actualización', 'warn');
       app.syncHud();
       app.saveNow();
       return;

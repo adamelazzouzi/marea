@@ -44,7 +44,7 @@ export function createEnding({ onContinue, onRestart }) {
       dijo, y no quiso cobrarle nada. La cala se quedó en calma: <b>la leyenda ya tiene final</b>.</p>
       <div class="end-rey">
         <span class="end-rey-name">👑 Rey de la Marea</span>
-        <span class="end-rey-size">${stats.rey.cm} cm · ${stats.rey.kg.toFixed(2)} kg</span>
+        <span class="end-rey-size">${stats.rey.cm} cm · ${stats.rey.kg.toFixed(2).replace('.', ',')} kg</span>
       </div>
       <div class="end-grid">
         ${rows.map(([k, v]) => `<div class="end-cell"><span>${k}</span><b>${v}</b></div>`).join('')}

@@ -75,12 +75,12 @@ const CONTROLS = `
 <tr><td>W A S D</td><td>caminar</td></tr>
 <tr><td>Shift</td><td>correr</td></tr>
 <tr><td>Ratón</td><td>mirar (clic para capturarlo)</td></tr>
-<tr><td>Esc</td><td>soltar el ratón · cursor</td></tr>
+<tr><td>Esc</td><td>soltar el ratón · cerrar paneles</td></tr>
 <tr><td>E</td><td>sentarte en la silla · subir a la barca · dormir</td></tr>
 <tr class="sep"><td colspan="2">En la barca</td></tr>
 <tr><td>W / S</td><td>remar adelante / atrás</td></tr>
 <tr><td>A / D</td><td>girar el timón</td></tr>
-<tr><td>E</td><td>pescar en el círculo · bajar al muelle</td></tr>
+<tr><td>E</td><td>pescar en la zona de pesca · bajar al muelle</td></tr>
 <tr class="sep"><td colspan="2">Pescando</td></tr>
 <tr><td>1 · 2 · 3</td><td>fondo · bolla · señuelo</td></tr>
 <tr><td>Mantener clic</td><td>cargar y lanzar</td></tr>
@@ -159,7 +159,7 @@ export function createMenu(h) {
       `<b id="m-sfx-v">${pct(sound.sfxVolume)}</b></div>` +
       `</div>` +
       CONTROLS +
-      `<div class="menu-hint">${start ? 'Dentro: WASD para moverte · E en la silla del muelle para pescar' : 'M para volver · Esc solo suelta el ratón'}</div>`;
+      `<div class="menu-hint">${start ? 'Dentro: WASD para moverte · E en la silla del muelle para pescar' : 'M para volver · Esc también cierra'}</div>`;
     card.innerHTML = html;
   }
 

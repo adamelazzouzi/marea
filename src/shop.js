@@ -77,9 +77,9 @@ export function createShop({ game, audio, toast, onChange }) {
     body.innerHTML = `
       <section class="shop-sec">
         <h3>Equipo <small>niveles 1–3 orilla · 4–6 mar</small></h3>
-        ${upgradeCard('🎣', 'Caña', (r) => `Alcance ≈ ${r.maxDist} m`, RODS, game.rod, 'rod')}
-        ${upgradeCard('🌀', 'Carrete', (r) => `🛡 Freno ×${r.freno.toFixed(2)} · ⚙️ Recobrado ×${r.recobrado.toFixed(2)}`, REELS, game.reel, 'reel')}
-        ${upgradeCard('🧵', 'Sedal', (l) => `Aguanta fuerza ${l.capacity.toFixed(2)}`, LINES, game.line, 'line')}
+        ${upgradeCard('🎣', 'Caña', (r) => `Alcance ≈ ${r.maxDist} m${r.maxDist > 18 ? ' · en la Orilla, 18' : ''}${r.level === 2 || r.level === 3 ? ' · desbloquea cebos' : ''}`, RODS, game.rod, 'rod')}
+        ${upgradeCard('🌀', 'Carrete', (r) => `🛡 Freno ×${r.freno.toFixed(2).replace('.', ',')} · ⚙️ Recobrado ×${r.recobrado.toFixed(2).replace('.', ',')}`, REELS, game.reel, 'reel')}
+        ${upgradeCard('🧵', 'Sedal', (l) => `Aguanta fuerza ${l.capacity.toFixed(2).replace('.', ',')}`, LINES, game.line, 'line')}
       </section>
       <section class="shop-sec">
         <h3>Cebo <small>se paga al lanzar · cada uno vale para ciertos aparejos</small></h3>
@@ -97,7 +97,7 @@ export function createShop({ game, audio, toast, onChange }) {
     const next = arr[game[key]];
     if (!next) return;
     if (next.level >= MAR_TIER && !game.boatUnlocked) { audio.play('deny'); toast('Ese nivel es del Mar: primero la barca', 'bad'); return; }
-    if (game.coins < next.price) { audio.play('deny'); toast(`No tienes monedas para ese ${label}`, 'bad'); return; }
+    if (game.coins < next.price) { audio.play('deny'); toast(`No tienes monedas para mejorar: ${label}`, 'bad'); return; }
     game.coins -= next.price;
     game[key] = next.level;
     audio.play('buy');
@@ -118,8 +118,8 @@ export function createShop({ game, audio, toast, onChange }) {
     if (buyBtn) {
       const act = buyBtn.dataset.act;
       if (act === 'rod') buy(RODS, 'rod', 'caña', (r) => `≈ ${r.maxDist} m`);
-      else if (act === 'reel') buy(REELS, 'reel', 'carrete', (r) => `freno ×${r.freno.toFixed(2)}`);
-      else buy(LINES, 'line', 'sedal', (l) => `fuerza ${l.capacity.toFixed(2)}`);
+      else if (act === 'reel') buy(REELS, 'reel', 'carrete', (r) => `freno ×${r.freno.toFixed(2).replace('.', ',')}`);
+      else buy(LINES, 'line', 'sedal', (l) => `fuerza ${l.capacity.toFixed(2).replace('.', ',')}`);
       return;
     }
     const bait = e.target.closest('[data-bait]');

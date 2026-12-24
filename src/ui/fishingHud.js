@@ -66,7 +66,7 @@ export function createFishingHud({ onContinue }) {
       $('card-name').style.color = data.sp.legend ? '#ffd54a' : '#eaf4f6';
       cardEl.classList.toggle('legend', !!data.sp.legend);
       $('card-cm').textContent = `${data.cm} cm`;
-      $('card-kg').textContent = `${data.kg.toFixed(2)} kg`;
+      $('card-kg').textContent = `${data.kg.toFixed(2).replace('.', ',')} kg`;
       $('card-value').textContent = `🪙 +${fmt.format(data.value * bonus)}`;
       $('card-continue').textContent = data.sp.legend
         ? 'Clic o Espacio para ver el final'

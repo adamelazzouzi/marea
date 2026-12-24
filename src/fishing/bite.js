@@ -81,7 +81,7 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     const test = rollCatch(zone.id, S.activeGear.bait, getHour(), getCaught(), 0, S.rig);
     if (!test) {
       audio.play('escape');
-      ui.toast('Nada ha picado: revisa el cebo, el aparejo y la hora en la guía', 'warn');
+      ui.toast('Nada ha picado: revisa el cebo, el aparejo y la hora en el cuaderno (C)', 'warn');
       toIdle();
       return false;
     }

@@ -11,12 +11,14 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function createLureView({ scene, camera, ui, audio, particles, tackle, S }) {
   const lure = tackle.lure;
   const INTRO = 0.8, OUTRO = 0.55, STRIKE_HOLD = 0.3, MAX_PLAY = 30;
+  const TWITCH_WAIT = 1.1;   // segundos entre sacudidas: sin espera, tres clics forzaban la picada
 
   let phase = 'idle';      // idle | intro | play | strike | outro
   let tPhase = 0;
   let struck = false;
   let onArrive = null;
   let playT = 0;
+  let twitchCd = 0;
 
   const center = new THREE.Vector3();
   let areaRadius = 12;
@@ -88,6 +90,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     onArrive = cb;
     struck = false;
     playT = 0;
+    twitchCd = 0;
     lureSpeed = 0;
     camStart.copy(camera.position);
     quatStart.copy(camera.quaternion);
@@ -126,12 +129,17 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   }
 
   function twitch() {
-    if (phase !== 'play') return;
+    if (phase !== 'play' || twitchCd > 0) return;
+    twitchCd = TWITCH_WAIT;
     audio.play('reel');
     particles.ring(lurePos, 0.6);
     for (const f of fish) {
       if (f.dart) continue;
-      if (f.pos.distanceTo(lurePos) < areaRadius * 0.55) f.interest = Math.min(1.25, f.interest + 0.34);
+      const d = f.pos.distanceTo(lurePos);
+      if (d >= areaRadius * 0.55) continue;
+      // Solo de cerca la sacudida provoca el ataque; de lejos, despierta curiosidad
+      const cap = d < areaRadius * 0.28 ? 1.25 : 0.85;
+      f.interest = Math.max(f.interest, Math.min(cap, f.interest + 0.3));
     }
   }
 
@@ -182,6 +190,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
     if (phase === 'play') {
       playT += dt;
+      twitchCd = Math.max(0, twitchCd - dt);
       if (pointerToWorld()) lureTarget.set(hit.x, 0, hit.z);
       // El señuelo nada hacia donde apunta el puntero
       _to.subVectors(lureTarget, lurePos); _to.y = 0;

@@ -19,10 +19,10 @@ export function createSailingHud() {
       if (!info) { el.classList.remove('on'); last = ''; return; }
       el.classList.add('on');
       const spd = Math.abs(info.speed);
-      const key = `${spd.toFixed(1)}|${Math.round(info.circle)}|${Math.round(info.pier)}|${Math.round(info.bearing * 24)}|${info.hint}`;
+      const key = `${spd.toFixed(1).replace('.', ',')}|${Math.round(info.circle)}|${Math.round(info.pier)}|${Math.round(info.bearing * 24)}|${info.hint}`;
       if (key === last) return;
       last = key;
-      speedEl.textContent = `${spd.toFixed(1)} m/s`;
+      speedEl.textContent = `${spd.toFixed(1).replace('.', ',')} m/s`;
       fillEl.style.width = `${Math.min(100, (spd / 7.2) * 100)}%`;
       distEl.textContent = `${Math.round(info.circle)} m`;
       pierEl.textContent = `⚓ Muelle a ${Math.round(info.pier)} m`;

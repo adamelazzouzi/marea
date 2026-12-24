@@ -68,7 +68,7 @@ Alba 05:00 a 08:00, día 08:00 a 17:00, atardecer 17:00 a 20:30, noche 20:30 a 0
 
 **Mar Abierto**
 - Bolla: jurel, dorada, pámpano, breca, besugo, chicharro, pargo, samá.
-- Fondo: congrio, calamar, bacalao, emperador, gallineta, alfonsino, morena, gatuzo.
+- Fondo: congrio, calamar, bacalao, pez remo, gallineta, alfonsino, morena, gatuzo.
 - Señuelo: melva, lampuga, pez volador, bonito, pez sierra, barracuda, serviola, pez vela.
 
 ## Gráficos
