@@ -8,38 +8,67 @@ import { paint } from './geometry.js';
 
 // ---------- Modelos de pez ----------
 const cache = new Map();
-const bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x334455 });
+const bodyMat = new THREE.MeshPhongMaterial({
+  vertexColors: true, shininess: 60, specular: 0x556677, side: THREE.DoubleSide,
+});
 const legendMat = new THREE.MeshPhongMaterial({
   vertexColors: true, shininess: 34, specular: 0x665522,
-  emissive: 0xffd54a, emissiveIntensity: 0.6,
+  emissive: 0xffd54a, emissiveIntensity: 0.6, side: THREE.DoubleSide,
 });
 
-function buildSpecies(sp) {
-  const parts = [];
+// Aleta plana a partir de su contorno en el plano XY
+function flat(points, color) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  return paint(new THREE.ShapeGeometry(shape), color);
+}
+
+function buildBody(sp) {
   const L = sp.len, H = sp.height, W = sp.width;
-  const body = new THREE.SphereGeometry(0.5, 12, 9);
-  body.scale(L, H, W);
+  const body = new THREE.SphereGeometry(0.5, 24, 16);
+  const p = body.attributes.position;
   const cBody = new THREE.Color(sp.color);
+  const cBack = cBody.clone().multiplyScalar(0.5);
   const cBelly = new THREE.Color(sp.belly);
-  const count = body.attributes.position.count;
-  const data = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const col = body.attributes.position.getY(i) < -H * 0.08 ? cBelly : cBody;
-    data[i * 3] = col.r; data[i * 3 + 1] = col.g; data[i * 3 + 2] = col.b;
+  const tmp = new THREE.Color();
+  const data = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2;          // -1 cola, +1 morro
+    const v = p.getY(i) * 2;          // -1 vientre, +1 lomo
+    const taper = u < 0 ? 1 + 0.55 * u : 1 - 0.12 * u * u;
+    p.setXYZ(i, p.getX(i) * L, p.getY(i) * H * taper, p.getZ(i) * W * taper);
+    tmp.copy(cBody)
+      .lerp(cBelly, 1 - THREE.MathUtils.smoothstep(v, -0.45, 0.05))
+      .lerp(cBack, THREE.MathUtils.smoothstep(v, 0.2, 0.75));
+    if (v > 0 && Math.sin(u * 16 + v * 3) > 0.55) tmp.multiplyScalar(0.8);
+    data.set([tmp.r, tmp.g, tmp.b], i * 3);
   }
   body.setAttribute('color', new THREE.BufferAttribute(data, 3));
-  parts.push(body);
-  const tail = new THREE.ConeGeometry(H * 0.55, 0.34, 4);
-  tail.rotateZ(Math.PI / 2);
-  tail.translate(-L * 0.5 - 0.14, 0, 0);
-  parts.push(paint(tail, sp.fin));
-  const fin = new THREE.ConeGeometry(0.12, 0.22, 4);
-  fin.translate(0, H * 0.55, 0);
-  parts.push(paint(fin, sp.fin));
+  body.computeVertexNormals();
+  return body;
+}
+
+function buildSpecies(sp) {
+  const L = sp.len, H = sp.height, W = sp.width;
+  const x = -L * 0.45;
+  const parts = [
+    buildBody(sp),
+    // cola ahorquillada
+    flat([[x, H * 0.1], [x - 0.3, H * 0.62], [x - 0.17, 0], [x - 0.3, -H * 0.62], [x, -H * 0.1]], sp.fin),
+    // aleta dorsal y anal
+    flat([[L * 0.15, H * 0.42], [-L * 0.02, H * 0.78], [-L * 0.24, H * 0.3]], sp.fin),
+    flat([[-L * 0.08, -H * 0.38], [-L * 0.24, -H * 0.66], [-L * 0.28, -H * 0.22]], sp.fin),
+  ];
   for (const side of [-1, 1]) {
-    const eye = new THREE.SphereGeometry(0.045, 6, 5);
-    eye.translate(L * 0.32, H * 0.12, side * W * 0.46);
-    parts.push(paint(eye, 0x101418));
+    const pec = flat([[0, 0], [-L * 0.2, -H * 0.3], [-L * 0.14, H * 0.02]], sp.fin);
+    pec.rotateY(side * 0.45);
+    pec.translate(L * 0.14, -H * 0.08, side * W * 0.5);
+    parts.push(pec);
+    const eyeZ = side * W * 0.38;
+    for (const [r, dz, color] of [[0.052, 0, 0xf2f0e0], [0.032, 0.033, 0x101418], [0.01, 0.062, 0xffffff]]) {
+      const eye = new THREE.SphereGeometry(r, 8, 6);
+      eye.translate(L * 0.32, H * 0.1, eyeZ + side * dz);
+      parts.push(paint(eye, color));
+    }
   }
   return { geometry: mergeGeometries(parts, false), material: sp.legend ? legendMat : bodyMat };
 }
@@ -74,9 +103,6 @@ export function anyCatchable(zoneId, baitId, hour, rigId) {
 }
 
 // ---------- Tirada normal ----------
-// CORRECCIÓN: si ningún pez cumple TODOS los filtros (zona + cebo + hora + aparejo),
-// se devuelve null en lugar de relajar filtros silenciosamente. Esto obliga al
-// jugador a elegir cebo y aparejo correctamente según la guía/cuaderno.
 export function rollCatch(zoneId, bait, hour, caught, sizeBoost = 0, rigId = null) {
   const b = bait ?? { id: 'pan', rareMul: 1, favours: [] };
   const pool = SPECIES.filter((s) => canBite(s, zoneId, b.id, hour, rigId));

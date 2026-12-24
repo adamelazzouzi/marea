@@ -3,19 +3,37 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, cyl, paint } from '../geometry.js';
 import { WORLD } from '../config.js';
 
+// Una nube: bolas aplastadas, claras arriba y sombreadas abajo
+function cloudGeometry() {
+  const puffs = [];
+  for (let i = 0; i < 9; i++) {
+    const k = i / 8 - 0.5;
+    const r = 1.2 + (1 - Math.abs(k) * 1.6) * 2 + Math.random() * 0.7;
+    const g = new THREE.IcosahedronGeometry(r, 2);
+    g.scale(1.3, 0.55, 0.9);
+    g.translate(k * 16, r * 0.25 + Math.random() * 0.5, (Math.random() - 0.5) * 3);
+    const p = g.attributes.position;
+    const data = new Float32Array(p.count * 3);
+    for (let j = 0; j < p.count; j++) {
+      data.fill(0.68 + 0.32 * THREE.MathUtils.smoothstep(p.getY(j), -0.5, 2.5), j * 3, j * 3 + 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+    puffs.push(g);
+  }
+  return mergeGeometries(puffs, false);
+}
+
 export function createClouds(scene) {
-  // ---------- Nubes ----------
-  // OPTIMIZACIÓN iGPU: Solo 2 nubes en vez de 4. Las otras dos estaban a z=-140/-150,
-  // casi siempre fuera de la niebla útil. Con 2 basta para dar vida al cielo
-  // y se ahorran 2 draw calls con blend aditivo (caros en iGPU antigua).
   const clouds = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xe89a6a, transparent: true, opacity: 0.8, fog: false });
-  for (const [x, y, z, s] of [[-40, 30, -120, 1], [70, 26, -110, 0.8]]) {
-    const cp = [];
-    box(cp, 7, 0.6, 1.8, 0xffffff, 0, 0, 0);
-    box(cp, 4, 0.5, 1.4, 0xffffff, 3.4, 0.5, 0.3);
-    box(cp, 3, 0.4, 1.2, 0xffffff, -3.2, 0.4, -0.2);
-    const m = new THREE.Mesh(mergeGeometries(cp, false), cloudMat);
+  const cloudMat = new THREE.MeshBasicMaterial({
+    color: 0xe89a6a, vertexColors: true, transparent: true, opacity: 0.8, fog: false,
+  });
+  const places = [
+    [-90, 34, -150, 1.2], [-40, 30, -120, 1], [5, 44, -180, 1.5], [55, 38, -160, 1.1],
+    [70, 26, -110, 0.8], [115, 46, -170, 1.3], [-125, 42, -130, 0.9],
+  ];
+  for (const [x, y, z, s] of places) {
+    const m = new THREE.Mesh(cloudGeometry(), cloudMat);
     m.position.set(x, y, z);
     m.scale.setScalar(s);
     m.userData.speed = 0.4 + Math.random() * 0.5;
@@ -27,9 +45,7 @@ export function createClouds(scene) {
 
 export function createBoat(scene) {
   // ---------- Barca ----------
-  // Eslora a lo largo de Z: la proa mira a -Z, que es hacia donde miras con yaw 0.
-  // CORRECCIÓN: el farol va a POPA (detrás de la cámara). En la proa tapaba media
-  // pantalla; ahora se ve desde el muelle cuando está amarrada y no estorba al remar.
+  // Eslora a lo largo de Z: la proa mira a -Z. El farol va a popa.
   const bp = [];
   const HULL = 0x7a5a3a, PLANK = 0x8a6a4a, TRIM = 0x5f4a34;
   box(bp, 0.95, 0.12, 2.40, HULL, 0, 0.16, 0);
@@ -57,7 +73,6 @@ export function createBoat(scene) {
   // poste y caperuza del farol, en la esquina de popa
   cyl(bp, 0.03, 0.04, 0.46, TRIM, 0.34, 0.78, 1.02, 6);
   box(bp, 0.16, 0.04, 0.16, 0x3a3226, 0.34, 1.03, 1.02);
-  // OPTIMIZACIÓN: Phong mate (shininess 0) en vez de Standard: madera sin brillo.
   const boat = new THREE.Mesh(
     mergeGeometries(bp, false),
     new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })

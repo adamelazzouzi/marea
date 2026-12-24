@@ -4,15 +4,17 @@ import { createSky } from './scene/sky.js';
 import { createWorld } from './scene/world.js';
 import { createLights } from './scene/lights.js';
 import { createClouds, createBoat } from './scene/ambient.js';
+import { applyDetail, wind } from './scene/detail.js';
 
 export function createStage(canvas) {
-  // Con gráfica dedicada se activa el antialiasing por hardware.
-  // stencil:false ahorra un buffer que nadie usa.
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: true, stencil: false, powerPreference: 'high-performance',
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // se refresca cada 3 frames
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xc97a6a, 70, 160);
@@ -28,9 +30,11 @@ export function createStage(canvas) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffb070, 2.4);
   sun.position.set(-32, 14, -90);
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 180 });
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.05;
   scene.add(sun);
 
-  // ---------- Cielo, mundo fijo, luces y ambiente ----------
   const skyUniforms = createSky(scene);
   createWorld(scene);
   const { lampMat, lightLampMat, glowPier, glowLight, beam } = createLights(scene);
@@ -40,12 +44,14 @@ export function createStage(canvas) {
 
   // ---------- Calidad, tamaño y resolución adaptable ----------
   let current = QUALITY[DEFAULT_QUALITY];
+  let shadowSize = 1024;
+  let fakes = null;
+  let frame = 0;
   let scale = 1;
   let cool = 0;
   let accMs = 0;
   let frames = 0;
   let lastNow = performance.now();
-  // Periodo del monitor: el mejor promedio visto (13,3 ms a 75 Hz), con tope de 60 Hz.
   let baseMs = 1000 / 60;
 
   function resize() {
@@ -55,17 +61,27 @@ export function createStage(canvas) {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   }
-
   window.addEventListener('resize', resize);
   resize();
 
-  // Gobernador con histéresis, relativo a la frecuencia real del monitor.
+  // Baja: sin sombras. Media: 1024. Alta: 2048.
+  function applyShadows() {
+    sun.castShadow = shadowSize > 0;
+    if (shadowSize && sun.shadow.mapSize.x !== shadowSize) {
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    renderer.shadowMap.needsUpdate = true;
+    fakes?.forEach((f) => { f.visible = shadowSize === 0; });
+  }
+  applyShadows();
+
   function govern(dt) {
     if (cool > 0) cool -= dt;
     const now = performance.now();
     const gap = now - lastNow;
     lastNow = now;
-    // Pestaña oculta o parón de carga: se descarta la muestra
     if (gap > 250) { accMs = 0; frames = 0; return; }
     accMs += gap;
     frames++;
@@ -97,6 +113,8 @@ export function createStage(canvas) {
     getScale() { return scale; },
     setQuality(name) {
       current = QUALITY[name] ?? QUALITY[DEFAULT_QUALITY];
+      shadowSize = { low: 0, high: 2048 }[name] ?? 1024;
+      applyShadows();
       scale = 1;
       cool = 1.2;
       accMs = 0;
@@ -107,6 +125,10 @@ export function createStage(canvas) {
     },
     update(dt, t) {
       govern(dt);
+      // En el primer frame la isla ya está montada
+      if (!fakes) { fakes = applyDetail(scene, camera); applyShadows(); }
+      wind.value = t;
+      if (frame++ % 3 === 0) renderer.shadowMap.needsUpdate = true;
       for (const c of clouds) {
         c.position.x += c.userData.speed * dt;
         if (c.position.x > 140) c.position.x = -140;
