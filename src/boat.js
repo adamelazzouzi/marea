@@ -8,26 +8,6 @@ import { WORLD, SAIL, LANE, waveHeight } from './config.js';
 // No es un empujón: es una restricción, así que salirse del mapa es imposible.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-function makeHalo(colorHex, size) {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(colorHex) }, uStrength: { value: 0.5 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      uniform vec3 uColor; uniform float uStrength; varying vec2 vUv;
-      void main(){
-        float d = length(vUv - 0.5) * 2.0;
-        float a = (1.0 - smoothstep(0.0, 1.0, d)) * uStrength;
-        gl_FragColor = vec4(uColor, a);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-  m.renderOrder = 6;
-  m.visible = false;
-  return m;
-}
-
 // Las rocas del faro son malla decorativa sin terreno: colisión explícita.
 const ROCKS = [
   { x: -24, z: -30, r: 3.6 },
@@ -47,7 +27,7 @@ function laneDistance(x, z) {
   return best;
 }
 
-export function createBoatController({ scene, boat, island, audio, camera }) {
+export function createBoatController({ boat, island, audio }) {
   const pos = new THREE.Vector2(WORLD.mooring.x, WORLD.mooring.z);
   let heading = WORLD.mooring.heading;
   let speed = 0;
@@ -68,25 +48,6 @@ export function createBoatController({ scene, boat, island, audio, camera }) {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
-
-  // ---------- Marcadores ----------
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(WORLD.seaSpot.r - 0.42, WORLD.seaSpot.r, 72).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      color: 0x5fd0ff, transparent: true, opacity: 0.55,
-      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-    })
-  );
-  ring.position.set(WORLD.seaSpot.x, 0.34, WORLD.seaSpot.z);
-  ring.renderOrder = 2;
-  ring.visible = false;
-  scene.add(ring);
-  const spotHalo = makeHalo(0x5fd0ff, 3.2);
-  spotHalo.position.set(WORLD.seaSpot.x, 2.2, WORLD.seaSpot.z);
-  scene.add(spotHalo);
-  const pierHalo = makeHalo(0xffd54a, 2.4);
-  pierHalo.position.set(WORLD.mooring.x, 1.9, WORLD.mooring.z);
-  scene.add(pierHalo);
 
   const lamp = boat.userData.lamp ?? null;
   boat.rotation.order = 'YXZ';
@@ -140,10 +101,7 @@ export function createBoatController({ scene, boat, island, audio, camera }) {
     get roll() { return tiltRoll; },
     get bumped() { return bumpT > 0; },
     seatPose,
-    setUnlocked(v) {
-      unlocked = !!v;
-      ring.visible = unlocked;
-    },
+    setUnlocked(v) { unlocked = !!v; },
     freeze(v) { frozen = !!v; },
     moor() {
       state = 'moored';
@@ -218,20 +176,6 @@ export function createBoatController({ scene, boat, island, audio, camera }) {
       }
       if (!frozen) applyTransform(t);
       if (lamp) lamp.material.emissiveIntensity = unlocked ? lampLevel * 0.85 : 0;
-      const guiding = mode === 'sail';
-      spotHalo.visible = guiding;
-      pierHalo.visible = guiding;
-      if (guiding) {
-        spotHalo.lookAt(camera.position);
-        pierHalo.lookAt(camera.position);
-        spotHalo.material.uniforms.uStrength.value = 0.34 + 0.16 * Math.sin(t * 1.9);
-        pierHalo.material.uniforms.uStrength.value = 0.26 + 0.12 * Math.sin(t * 1.5 + 1);
-        spotHalo.position.y = 2.2 + Math.sin(t * 1.3) * 0.14;
-      }
-      if (ring.visible) {
-        ring.material.opacity = 0.42 + 0.16 * Math.sin(t * 1.1);
-        ring.rotation.y = t * 0.05;
-      }
     },
   };
 }

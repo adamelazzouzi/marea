@@ -83,7 +83,7 @@ export function bindGlobalInput(app) {
       if (app.mode === 'sail') {
         if (app.boat.nearCircle()) app.sitBoat();
         else if (app.boat.nearMooring()) app.disembarkBoat();
-        else { app.audio.play('deny'); app.ui.toast('Acércate al círculo azul para pescar, o al muelle para bajar', 'warn'); }
+        else { app.audio.play('deny'); app.ui.toast('Acércate a los destellos de la ensenada para pescar, o al muelle para bajar', 'warn'); }
         return;
       }
       if (app.mode !== 'walk') return;

@@ -65,7 +65,7 @@ export function showSplash(waitFor) {
           <ul class="sp-feats">
             <li style="--c: var(--sea)"><i></i><span><b>Empieza en la orilla.</b> La silla del muelle es tu primer sitio de pesca: cada pez tiene su hora y su cebo.</span></li>
             <li style="--c: var(--info)"><i></i><span><b>Gánate la barca.</b> Vacía la orilla, vuelve a casa y duerme de noche. Al despertar, el farero te la presta.</span></li>
-            <li style="--c: var(--gold)"><i></i><span><b>Sal al mar abierto.</b> Rema hasta el círculo de boyas y pesca lo que nunca se acerca a la costa.</span></li>
+            <li style="--c: var(--gold)"><i></i><span><b>Sal al mar abierto.</b> Rema hasta la ensenada del arco y pesca lo que nunca se acerca a la costa.</span></li>
           </ul>
           <div class="sp-bar"><div></div></div>
           <div class="sp-msg">Preparando la cala…</div>

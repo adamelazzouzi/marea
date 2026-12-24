@@ -1,115 +1,10 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { waveHeight, WORLD, ZONES, LANE, SAIL } from './config.js';
-import { paint, cyl } from './geometry.js';
+import { waveHeight } from './config.js';
+import { createRoute } from './scene/route.js';
 
-// ---------- El mobiliario del mar ----------
-// Boyas para la orilla y el círculo, y un CANAL balizado con postes y una puerta
-// para el camino al mar abierto: se nota que es un camino de verdad.
-function paintWhite(geometry) {
-  const count = geometry.attributes.position.count;
-  const data = new Float32Array(count * 3).fill(1);
-  geometry.setAttribute('color', new THREE.BufferAttribute(data, 3));
-  return geometry;
-}
-
+// ---------- Vida del mar: paso al mar abierto, gaviotas y sombras de peces ----------
 export function createLife(scene) {
-  const spots = [];
-  const colors = [];
-  const cShore = new THREE.Color(0xffb347);
-  const cSpot = new THREE.Color(0x5fd0ff);
-
-  // Arco de la orilla (boyas)
-  const shoreReach = ZONES[0].reach;
-  for (const a of [-1.0, -0.66, -0.33, 0, 0.33, 0.66, 1.0]) {
-    spots.push({ x: WORLD.seat.x + Math.sin(a) * shoreReach, z: WORLD.seat.z - Math.cos(a) * shoreReach });
-    colors.push(cShore);
-  }
-  // Anillo del círculo de pesca (boyas)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    spots.push({
-      x: WORLD.seaSpot.x + Math.sin(a) * WORLD.seaSpot.r,
-      z: WORLD.seaSpot.z + Math.cos(a) * WORLD.seaSpot.r,
-    });
-    colors.push(cSpot);
-  }
-
-  const top = new THREE.SphereGeometry(0.15, 10, 8);
-  top.translate(0, 0.1, 0);
-  const base = new THREE.ConeGeometry(0.17, 0.34, 10);
-  base.rotateX(Math.PI);
-  base.translate(0, -0.12, 0);
-  const buoyGeo = mergeGeometries([paintWhite(top), paintWhite(base)], false);
-  const buoys = new THREE.InstancedMesh(
-    buoyGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length
-  );
-  buoys.frustumCulled = false;
-  for (let i = 0; i < spots.length; i++) buoys.setColorAt(i, colors[i]);
-  buoys.instanceColor.needsUpdate = true;
-  scene.add(buoys);
-  const dummy = new THREE.Object3D();
-
-  // ---------- Canal balizado: postes fijos con luz ----------
-  // Rojo a babor, verde a estribor y una puerta de entrada, en una malla estática.
-  const postParts = [];
-  const POST_WOOD = 0x5f4a34, LIGHT_RED = 0xff6b5e, LIGHT_GREEN = 0x3ee6a8;
-  const gateLight = 0xffd54a;
-  const addPost = (x, z, h, lightColor) => {
-    cyl(postParts, 0.07, 0.09, h, POST_WOOD, x, h * 0.5 - 0.2, z, 6);
-    const bulb = new THREE.SphereGeometry(0.13, 8, 6);
-    bulb.translate(x, h - 0.15, z);
-    postParts.push(paint(bulb, lightColor));
-  };
-  for (let s = 0; s < LANE.length - 1; s++) {
-    const a = LANE[s], b = LANE[s + 1];
-    const dx = b.x - a.x, dz = b.z - a.z;
-    const len = Math.hypot(dx, dz);
-    const ux = dx / len, uz = dz / len;
-    const px = uz, pz = -ux;
-    const n = Math.max(2, Math.round(len / 8));
-    for (let i = 0; i <= n; i++) {
-      if (s > 0 && i === 0) continue;
-      const k = i / n;
-      const cx = a.x + dx * k, cz = a.z + dz * k;
-      for (const side of [-1, 1]) {
-        addPost(cx + px * SAIL.laneHalf * side, cz + pz * SAIL.laneHalf * side, 1.5, side < 0 ? LIGHT_RED : LIGHT_GREEN);
-      }
-    }
-  }
-  // Puerta de entrada al canal: dos postes altos junto al amarre
-  {
-    const a = LANE[0], b = LANE[1];
-    const dx = b.x - a.x, dz = b.z - a.z;
-    const len = Math.hypot(dx, dz);
-    const px = dz / len, pz = -dx / len;
-    for (const side of [-1, 1]) {
-      addPost(a.x + px * SAIL.laneHalf * side, a.z + pz * SAIL.laneHalf * side, 2.2, gateLight);
-    }
-  }
-  const channel = new THREE.Mesh(
-    mergeGeometries(postParts, false),
-    new THREE.MeshLambertMaterial({ vertexColors: true })
-  );
-  scene.add(channel);
-
-  // ---------- Anillos de alcance ----------
-  const makeRange = (radius, cx, cz, hex, opacity) => {
-    const m = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.38, radius, 96).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: hex, transparent: true, opacity, depthWrite: false,
-        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-      })
-    );
-    m.position.set(cx, 0.34, cz);
-    m.renderOrder = 2;
-    scene.add(m);
-    return m;
-  };
-  const shoreRing = makeRange(shoreReach, WORLD.seat.x, WORLD.seat.z, 0xffb347, 0.3);
-  const seaRing = makeRange(ZONES[1].reach, WORLD.seaSpot.x, WORLD.seaSpot.z, 0x5fd0ff, 0.24);
-  seaRing.visible = false;
+  const route = createRoute(scene);
 
   // ---------- Gaviotas ----------
   const gulls = [];
@@ -169,18 +64,8 @@ export function createLife(scene) {
   shadows.forEach((s) => newTarget(s.userData));
 
   return {
-    update(dt, t, lure, seaOpen) {
-      for (let i = 0; i < spots.length; i++) {
-        const b = spots[i];
-        dummy.position.set(b.x, waveHeight(b.x, b.z, t) + 0.05, b.z);
-        dummy.rotation.set(Math.sin(t * 0.9 + i) * 0.08, 0, Math.cos(t * 0.7 + i) * 0.08);
-        dummy.updateMatrix();
-        buoys.setMatrixAt(i, dummy.matrix);
-      }
-      buoys.instanceMatrix.needsUpdate = true;
-      shoreRing.material.opacity = 0.24 + 0.08 * Math.sin(t * 0.9);
-      seaRing.visible = !!seaOpen;
-      if (seaRing.visible) seaRing.material.opacity = 0.18 + 0.07 * Math.sin(t * 0.8 + 1.4);
+    update(dt, t, lure) {
+      route.update(t);
       for (const g of gulls) {
         const u = g.userData;
         const a = t * u.speed + u.phase;

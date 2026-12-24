@@ -24,7 +24,7 @@ export function createProgress(app) {
   }
 
   function sailObjective() {
-    return '🚤 Canal de boyas: <b>roja a babor, verde a estribor</b>. Llega al círculo azul y pulsa <b>E</b>.';
+    return '🚤 Sigue las <b>linternas</b>. Llega a los destellos de la ensenada y pulsa <b>E</b>.';
   }
 
   function syncHud() {

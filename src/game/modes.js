@@ -67,12 +67,12 @@ export function createModes(app) {
         app.boat.freeze(false);
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint('W/S remar · A/D girar · sigue el canal de boyas · E pescar o bajar', 'normal');
+        app.ui.setHint('W/S remar · A/D girar · sigue las linternas · E pescar o bajar', 'normal');
         app.syncHud();
         app.saveNow();
         if (!app.firstSailDone) {
           app.firstSailDone = true;
-          app.ui.toast('Canal de boyas: roja a babor, verde a estribor. No puedes salirte de él.', 'warn');
+          app.ui.toast('Las linternas marcan el paso entre las rocas. No puedes salirte de él.', 'warn');
         }
       },
     });

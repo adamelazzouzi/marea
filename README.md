@@ -18,7 +18,7 @@ Abrir `http://localhost:5173/proyectos/marea/` y pulsar `Ctrl + F5` si ves una v
 
 1. Registra las 24 especies de la Orilla.
 2. Duerme de noche (20:30 a 05:00): el farero te deja la barca.
-3. Rema por el canal (roja a babor, verde a estribor) hasta el círculo azul y pulsa `E`.
+3. Rema por el canal entre las rocas hasta los destellos de la ensenada y pulsa `E`.
 4. Registra las 48.
 
 ## Controles
