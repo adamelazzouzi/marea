@@ -8,9 +8,43 @@ import { $, hhmm, fmt } from './format.js';
 
 // ---------- Cuaderno de campo ----------
 // Cubierta con sello, pestañas, índice con buscador y filtros (zona, estado,
-// hora, aparejo), y fichas de espécimen que se abren con nota de campo y
-// condiciones en vivo.
+// hora, aparejo), y láminas de espécimen con silueta que se abren con nota de
+// campo y condiciones en vivo.
 const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+
+// Número de lámina en el orden del catálogo (1..48)
+const LAM = new Map(SPECIES.map((s, i) => [s.id, i + 1]));
+
+// Silueta del pez en SVG a partir de sus proporciones reales. Registrada: a
+// color; sin registrar: sombra oscura con «?». Deja el hueco para el modelo 3D.
+function fishSVG(sp, got) {
+  const maxL = 2.15;
+  const Lpx = 34 + (Math.min(sp.len, maxL) / maxL) * 58;
+  const ratio = sp.height / Math.max(sp.len, 0.4);
+  const Hpx = Math.max(10, Math.min(50, Lpx * ratio * 1.15));
+  const cx = 66, cy = 30;
+  const rx = Lpx / 2, ry = Hpx / 2;
+  const x0 = cx - rx;
+  const tw = Math.max(7, Lpx * 0.16);
+  const th = Math.max(7, ry * 1.0);
+  const dorsal = Math.max(5, ry * 0.55);
+  const cBody = got ? css(sp.color) : '#26343f';
+  const cFin = got ? css(sp.fin) : '#1d2a33';
+  const cBelly = got ? css(sp.belly) : '#26343f';
+  const eye = got
+    ? `<circle cx="${cx + rx * 0.6}" cy="${cy - ry * 0.2}" r="2.3" fill="#0d141a"/><circle cx="${cx + rx * 0.64}" cy="${cy - ry * 0.24}" r="0.8" fill="#f4f8fa"/>`
+    : `<text x="${cx}" y="${cy + 5}" text-anchor="middle" class="jr-q">?</text>`;
+  return `<svg viewBox="0 0 124 62" class="jr-fish" aria-hidden="true">
+    <polygon points="${x0 + 4},${cy} ${x0 - tw},${cy - th} ${x0 - tw * 0.4},${cy} ${x0 - tw},${cy + th}" fill="${cFin}"/>
+    <polygon points="${cx + rx * 0.05},${cy - ry * 0.75} ${cx - rx * 0.22},${cy - ry - dorsal} ${cx - rx * 0.45},${cy - ry * 0.55}" fill="${cFin}"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${cBody}"/>
+    <ellipse cx="${cx}" cy="${cy + ry * 0.35}" rx="${rx * 0.72}" ry="${ry * 0.5}" fill="${cBelly}" opacity="${got ? 0.5 : 0}"/>
+    <polygon points="${cx - rx * 0.05},${cy + ry * 0.5} ${cx - rx * 0.32},${cy + ry + Math.max(4, ry * 0.35)} ${cx - rx * 0.42},${cy + ry * 0.35}" fill="${cFin}" opacity="0.95"/>
+    <polygon points="${cx + rx * 0.2},${cy + ry * 0.15} ${cx - rx * 0.05},${cy + ry * 0.75} ${cx + rx * 0.05},${cy - ry * 0.05}" fill="${cFin}" opacity="0.8"/>
+    ${eye}
+  </svg>`;
+}
+
 const TABS = [
   { id: 'peces', label: 'Especies', icon: '🐟' },
   { id: 'zonas', label: 'Zonas', icon: '🗺' },
@@ -91,6 +125,7 @@ export function createCollection({ onCollection }) {
     fWindow.innerHTML = WINDOW_CHIPS.map((c) => chip(c, c.id === win, 'window')).join('');
     fRig.innerHTML = RIG_CHIPS.map((c) => chip(c, c.id === rig, 'rig')).join('');
   }
+
   fZone.addEventListener('click', (e) => {
     const b = e.target.closest('[data-zone]'); if (!b) return;
     zone = b.dataset.zone; buildChips(); paint();
@@ -211,7 +246,6 @@ export function createCollection({ onCollection }) {
     const rg = rigById(sp.rig);
     const wb = windowBadge(sp);
     const isOpen = expanded === sp.id;
-    const dot = got ? css(sp.color) : avail ? '#4a5a66' : '#33414d';
     const baitId = game?.bait ?? 'pan';
     const zid = currentZoneId();
     const liveZone = speciesZone(sp) === zid && avail;
@@ -219,6 +253,7 @@ export function createCollection({ onCollection }) {
     const liveBait = !sp.baits || sp.baits.includes(baitId);
     const canNow = avail && canBite(sp, zid, baitId, hour);
     const last = game?.lastCatchId === sp.id;
+    const lam = String(LAM.get(sp.id)).padStart(2, '0');
     const rec = !avail
       ? '<span class="jr-soon-tag">🕓 Próximamente</span>'
       : got
@@ -226,19 +261,26 @@ export function createCollection({ onCollection }) {
         : '<span class="jr-rec-no">🔒 Sin capturar</span>';
     return `<button type="button" class="jr-plate${got ? ' got' : ''}${avail ? '' : ' soon'}${isOpen ? ' open' : ''}"
         data-id="${sp.id}" style="--z:${z.color}">
-      <span class="jr-dot" style="color:${dot};background:${dot}"></span>
-      <span class="jr-phead">
-        <span class="jr-name">${sp.name}${last ? '<em class="jr-last">última</em>' : ''}</span>
-        <span class="jr-rar" style="--c:${rar.color}">${rar.label}</span>
+      <span class="jr-vit">
+        ${fishSVG(sp, !!got)}
+        <span class="jr-lam">Lám. ${lam}</span>
+        ${last ? '<em class="jr-last">última</em>' : ''}
       </span>
-      <span class="jr-tags">
-        <span class="jr-tag" style="--c:${z.color}">${z.icon} ${z.short}</span>
-        <span class="jr-tag" style="--c:#3ee6a8">${rg.icon} ${rg.name}</span>
-        <span class="jr-tag" style="--c:${wb.color}">${wb.label}</span>
-        ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar con ' + rg.name + '</span>' : ''}
+      <span class="jr-pinfo">
+        <span class="jr-phead">
+          <span class="jr-name">${sp.name}</span>
+          <span class="jr-rar" style="--c:${rar.color}">${rar.label}</span>
+        </span>
+        <span class="jr-tags">
+          <span class="jr-tag" style="--c:${z.color}">${z.icon} ${z.short}</span>
+          <span class="jr-tag" style="--c:#3ee6a8">${rg.icon} ${rg.name}</span>
+          <span class="jr-tag" style="--c:${wb.color}">${wb.label}</span>
+          ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar</span>' : ''}
+        </span>
+        <span class="jr-baits">${baitIcons(sp)}</span>
+        <span class="jr-rec">${rec}</span>
+        ${isOpen ? '' : '<span class="jr-hint">pulsa para abrir la lámina</span>'}
       </span>
-      <span class="jr-baits">${baitIcons(sp)}</span>
-      <span class="jr-rec">${rec}</span>
       ${isOpen ? `<span class="jr-more">
         <span class="jr-note">«${sp.note}»</span>
         <span class="jr-kv"><i>Aparejo</i><b>${rg.icon} ${rg.name}</b></span>
@@ -252,7 +294,7 @@ export function createCollection({ onCollection }) {
           <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
           <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
         </span>` : '<span class="jr-live"><em>🕓 Esta especie llegará con el Abismo</em></span>'}
-      </span>` : '<span class="jr-hint">pulsa para abrir la ficha</span>'}
+      </span>` : ''}
     </button>`;
   }
 
