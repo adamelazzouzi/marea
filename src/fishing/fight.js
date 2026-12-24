@@ -101,10 +101,10 @@ export function createFight({
     const recobrado = g.reel?.recobrado ?? 1;
     const rig = S.rigParams;
     // El freno del carrete frena la subida y acelera la bajada de tensión
-    const tensionRiseScale = (1 / (1 + (freno - 1) * FIGHT.frenoTension)) * S.gateMult * (rig.tensionMul ?? 1);
+    const tensionRiseScale = (1 / (1 + (freno - 1) * FIGHT.frenoTension)) * (rig.tensionMul ?? 1);
     const relaxScale = 1 + (freno - 1) * FIGHT.frenoRelax;
-    // El recobrado acelera el progreso; ir corto de equipo lo frena
-    const progressScale = (1 + (recobrado - 1) * FIGHT.recobradoProgress) / S.gateMult;
+    // El recobrado acelera el progreso (el déficit de equipo ya pesa en fightStrength)
+    const progressScale = 1 + (recobrado - 1) * FIGHT.recobradoProgress;
     const s = S.fightStrength;
     const tensionScale = 1 + S.fightOverload * FIGHT.overloadPenalty;
     if (S.reeling) {

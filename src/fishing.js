@@ -71,7 +71,9 @@ export function createFishing({
     ui.setRig(rig.id);
     audio.play('ui');
     const g = getGear();
-    if (!g.bait.rigs?.includes(rig.id)) {
+    if (rig.id === 'senuelo' && g.rod.level < 2) {
+      ui.toast('Señuelo necesita Caña Nv2 (fibra) y un señuelo en la tienda (T)', 'warn');
+    } else if (!g.bait.rigs?.includes(rig.id)) {
       ui.toast(`${g.bait.name} no sirve para ${rig.name}: cambia el cebo en la tienda (T)`, 'warn');
     } else {
       ui.toast(`Aparejo: ${rig.icon} ${rig.name} · ${rig.desc}`, 'normal');
@@ -109,6 +111,11 @@ export function createFishing({
   // Se comprueba todo ANTES de cargar: no se paga un cebo que no puede pescar
   function startCharge() {
     const g = getGear();
+    if (S.rig === 'senuelo' && g.rod.level < 2) {
+      audio.play('deny');
+      ui.toast('Señuelo necesita Caña Nv2 (fibra) y un señuelo en la tienda (T)', 'bad');
+      return;
+    }
     if (!g.bait.rigs?.includes(S.rig)) {
       audio.play('deny');
       ui.toast(`${g.bait.name} no vale para ${rigById(S.rig).name}`, 'bad');

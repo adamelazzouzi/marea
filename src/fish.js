@@ -42,7 +42,7 @@ const PROFILE = {
   aguja:     { bill: 0.9 },
   corvina:   { hump: 0.4 },
   escorpion: { tail: 'fan', spines: true, bigPec: true },
-  pezaraña:  { tail: 'fan', spines: true },
+  pezarana:  { tail: 'fan', spines: true },
   raya:      { ray: true },
   mujol:     { blunt: true },
   chopa:     { sideStripes: true },
@@ -75,7 +75,7 @@ const PROFILE = {
   sable:     { eel: true },
   quimera:   { chimera: true },
   pezdragon: { dragon: true },
-  pezlua:    { mola: true },
+  pezluna:   { mola: true },
   marlin:    { tail: 'luna', sail: 1.0, spear: true },
   tiburon:   { shark: true },
   // Leyenda

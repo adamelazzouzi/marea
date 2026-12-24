@@ -117,9 +117,9 @@ export function createHut(scene, { parts, circles, boxes }) {
     circles.push({ x: 0.9, z, r: 0.18 });
   }
   box(parts, 0.15, 0.04, 0.15, 0x3a3226, 0.9, floor + 0.81, 22.6);
-  // estantería, cofre y alfombra
+  // estantería, cofre y alfombra (sin verde puro para que no se meza con el viento)
   for (const h of [1.45, 1.95]) box(parts, 0.26, 0.05, 1.3, WOOD, 0.28, floor + h, 24.0);
-  [0xa05038, 0x3a6a8a, 0xd8b84a, 0x4d7a50, 0x8a4a6a].forEach((hex, i) => {
+  [0xa05038, 0x3a6a8a, 0xd8b84a, 0x4a6b6a, 0x8a4a6a].forEach((hex, i) => {
     box(parts, 0.17, 0.22 + (i % 2) * 0.05, 0.11, hex, 0.28, floor + 1.6, 23.55 + i * 0.16);
   });
   box(parts, 0.7, 0.38, 0.46, 0x7a5a3a, 5.75, floor + 0.19, 21.25);
