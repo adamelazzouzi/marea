@@ -269,7 +269,7 @@ export function createBoatController({ boat, island, audio }) {
         if (bumped) { speed *= 0.3; bumpT = 1.1; }
         if (throttle > 0 && Math.abs(speed) > 0.4) {
           oarT += dt;
-          if (oarT >= SAIL.oarEvery) { oarT = 0; audio.play('step', 'wood'); }
+          if (oarT >= SAIL.oarEvery) { oarT = 0; audio.play('oar'); }
         } else oarT = SAIL.oarEvery * 0.6;
       }
 

@@ -1,7 +1,6 @@
 // Las rutas se resuelven respecto a este archivo: proyectos/marea/audio/
 const TRACKS = {
   menu:  { url: new URL('../audio/musica-menu.ogg', import.meta.url).href,  loop: true,  fadeIn: 1.2, fadeOut: 1.2 },
-  game:  { url: new URL('../audio/musica-juego.ogg', import.meta.url).href, loop: true,  fadeIn: 1.2, fadeOut: 1.2 },
   intro: { url: new URL('../audio/musica-intro.ogg', import.meta.url).href, loop: false, fadeIn: 2.2, fadeOut: 3.0 },
 };
 

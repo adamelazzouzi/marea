@@ -126,7 +126,20 @@ body[data-mode="cine"] #card,
 body[data-mode="cine"] #sail,
 body[data-mode="cine"] #rig-select,
 body[data-mode="cine"] #guide-btn,
-body[data-mode="cine"] #prompt { display: none !important; }
+body[data-mode="cine"] #prompt,
+body.menu-start #hud-left,
+body.menu-start #hud-right,
+body.menu-start #hint,
+body.menu-start #power,
+body.menu-start #fight,
+body.menu-start #zone-chip,
+body.menu-start #card,
+body.menu-start #sail,
+body.menu-start #rig-select,
+body.menu-start #guide-btn,
+body.menu-start #prompt,
+body.menu-start #resume,
+body.menu-start #crosshair { display: none !important; }
 
 /* ---------- Punto de mira ---------- */
 #crosshair {

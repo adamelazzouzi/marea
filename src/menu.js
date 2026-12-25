@@ -236,11 +236,13 @@ export function createMenu(h) {
 
   function open() {
     render();
+    document.body.classList.toggle('menu-start', mode === 'start');
     overlay.classList.add('open');
     h.onOpen?.();
   }
   function close() {
     if (!isOpen()) return;
+    document.body.classList.remove('menu-start');
     overlay.classList.remove('open');
     h.onClose?.();
   }

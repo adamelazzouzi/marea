@@ -101,6 +101,7 @@ export class DayNight {
     this.beamAngle += (Math.PI * 2 / TIME.beamPeriod) * dt;
     if (this.beamAngle > Math.PI * 2) this.beamAngle -= Math.PI * 2;
     this.stage.parts.beam.group.rotation.y = this.beamAngle;
+    if (this.stage.parts.beam.optic) this.stage.parts.beam.optic.rotation.y = this.beamAngle;
     this.bellCooldown -= dt;
     if (this.night > 0.5 && this.bellCooldown <= 0) {
       const a = Math.abs(Math.atan2(Math.sin(this.beamAngle), Math.cos(this.beamAngle)));

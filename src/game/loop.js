@@ -138,6 +138,8 @@ export function startLoop(app) {
       ambTimer = 0;
       app.audio.setNight(app.daynight.night);
       app.audio.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
+      const inCave = app.game.allDone && !app.game.completed && (app.spot === 'cave' || camZ < -225);
+      app.audio.setZone?.(inCave ? 'cueva' : abyssMix > 0.45 ? 'abismo' : camZ < -22 ? 'medio' : 'orilla');
     }
     gullTimer -= dt;
     if (gullTimer <= 0) {

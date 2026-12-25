@@ -40,6 +40,13 @@ app.water = createWater(app.stage.scene);
 app.island = createIsland(app.stage.scene, app.stage.camera);
 app.audio = new Sound();
 app.music = new Music(app.audio);
+// Desbloquea el AudioContext en el primer gesto del usuario (clic, tecla o toque)
+const unlockAudio = () => {
+  if (!app.audio.ctx || app.audio.ctx.state !== 'running') app.audio.unlock();
+};
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+  window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+}
 app.boat = createBoatController({
   scene: app.stage.scene,
   boat: app.stage.boat,
@@ -97,6 +104,7 @@ app.launchOutro = launchOutro;
 
 function launchIntro() {
   if (app.intro.active || app.outro.active) return;
+  app.audio.unlock();
   app.started = true;
   app.menu.close();
   app.ui.setResume(false);
@@ -175,6 +183,7 @@ app.menu = createMenu({
   onOpen: () => { app.music.set(app.started ? 'none' : 'menu'); },
   onClose: () => { if (app.started && !app.intro?.active) app.music.set('game'); },
   onContinue: () => {
+    app.audio.unlock();
     app.started = true;
     app.menu.close();
     app.music.set('game');
