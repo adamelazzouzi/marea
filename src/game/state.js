@@ -1,4 +1,4 @@
-import { RODS, REELS, LINES, BAITS, DEFAULT_QUALITY, TIME, zoneById } from '../config.js';
+import { RODS, REELS, LINES, BAITS, DEFAULT_QUALITY, TIME, zoneById, CAVE_ZONE } from '../config.js';
 import { dressRod } from '../fishing/tackle.js';
 
 // ---------- Estado de la partida y de la sesión ----------
@@ -35,25 +35,27 @@ export function createState() {
     quality: DEFAULT_QUALITY,
     speedKey: TIME.defaultSpeed,
     pendingEnding: false,
+    pendingJournalOutro: false,
     saveWarned: false,
     firstSitDone: false,
     firstSailDone: false,
     affordSeen: { rod: 1, reel: 1, line: 1 },
   };
   app.getGear = () => {
-    // La caña en mano se viste según el equipo actual (solo rehace si cambia)
     dressRod(game.rod, game.reel, game.line);
     return {
       rod: RODS[game.rod - 1],
       reel: REELS[game.reel - 1],
       line: LINES[game.line - 1],
       bait: BAITS.find((b) => b.id === game.bait) ?? BAITS[0],
-      // La pesca lo mira antes de cargar el lance
       coins: game.coins,
     };
   };
-  app.currentZone = () => zoneById(
-    app.spot === 'abyss' ? 'abismo' : app.spot === 'boat' ? 'medio' : 'orilla'
-  );
+  app.currentZone = () => {
+    if (app.spot === 'cave') return CAVE_ZONE;
+    if (app.spot === 'abyss') return zoneById('abismo');
+    if (app.spot === 'boat') return zoneById('medio');
+    return zoneById('orilla');
+  };
   return app;
 }

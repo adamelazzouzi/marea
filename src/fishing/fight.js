@@ -5,6 +5,7 @@ import { FIGHT, waveHeight } from '../config.js';
 // El sedal pone el TECHO; el carrete decide si llegas a él sin pasarte.
 // freno domina la tensión, recobrado acelera el progreso, y el equipo corto
 // (soft-gate) hace que el pez pelee más duro.
+// El Rey de la Marea mantiene una única lucha clásica, más intensa y dorada.
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -25,12 +26,15 @@ export function createFight({
   const { bPos, _dir } = S;
   const fightFrom = new THREE.Vector3();
   const fightTo = new THREE.Vector3();
+  let jumpCd = 0;
 
   function pullDuration() {
-    return rand(FIGHT.pullMin, FIGHT.pullMax) * S.rigParams.pullMul / (0.75 + 0.35 * S.fightStrength);
+    const legMul = S.legendFight ? (FIGHT.legend.pullMul ?? 1.2) : 1;
+    return rand(FIGHT.pullMin, FIGHT.pullMax) * S.rigParams.pullMul * legMul / (0.75 + 0.35 * S.fightStrength);
   }
   function restDuration() {
-    return rand(FIGHT.restMin, FIGHT.restMax) * S.rigParams.restMul * (0.85 + 0.25 * S.fightStrength);
+    const legMul = S.legendFight ? (FIGHT.legend.restMul ?? 0.9) : 1;
+    return rand(FIGHT.restMin, FIGHT.restMax) * S.rigParams.restMul * legMul * (0.85 + 0.25 * S.fightStrength);
   }
 
   function hook() {
@@ -39,9 +43,12 @@ export function createFight({
     const g = S.activeGear;
     const zone = S.landedZone ?? getZone();
     const sizeBoost = Math.min(1, distFromCamera(bPos) / zone.reach);
-    S.legendFight = false;
     S.pendingCatch = boostSize(S.pendingCatch, sizeBoost);
     const sp = S.pendingCatch.sp;
+    S.legendFight = !!sp.legend;
+    ui.setLegendFight(S.legendFight);
+    jumpCd = 0.8;
+
     // ----- Soft-gate por equipo -----
     const deficit =
       Math.max(0, (sp.reqRod ?? 1) - g.rod.level) +
@@ -49,7 +56,8 @@ export function createFight({
       Math.max(0, (sp.reqLine ?? 1) - g.line.level);
     S.gateMult = 1 + deficit * FIGHT.gatePerLevel;
     S.rigParams = FIGHT.rig[S.rig] ?? FIGHT.rig.bolla;
-    S.fightStrength = sp.power * (0.85 + 0.35 * S.pendingCatch.sizeRoll) * S.gateMult;
+    const basePower = S.legendFight ? (FIGHT.legend.strength ?? sp.power) : sp.power;
+    S.fightStrength = basePower * (0.85 + 0.35 * S.pendingCatch.sizeRoll) * S.gateMult;
     S.fightOverload = Math.max(0, S.fightStrength - g.line.capacity);
     S.fightRelax = FIGHT.relax * (1 + (g.line.capacity - FIGHT.baseCapacity) * FIGHT.lineRelaxBonus);
     S.fightTension = FIGHT.startTension;
@@ -61,36 +69,38 @@ export function createFight({
     camera.getWorldDirection(_dir);
     _dir.y = 0;
     _dir.normalize();
-    fightTo.copy(camera.position).addScaledVector(_dir, 2.2);
+    fightTo.copy(camera.position).addScaledVector(_dir, S.legendFight ? 2.5 : 2.2);
     fightTo.y = 0.3;
     S.state = 'fight';
     audio.play('hook');
-    particles.splash(bPos, 10, 0xcfeef2, 1);
+    particles.splash(bPos, S.legendFight ? 18 : 10, S.legendFight ? 0xffd54a : 0xcfeef2, S.legendFight ? 1.35 : 1);
     if (deficit > 0) ui.toast(`Tu equipo se queda corto para ${sp.name}: luchará más fuerte`, 'warn');
     else if (S.fightOverload > 0.02) ui.toast(`${sp.name} es demasiado para tu sedal`, 'warn');
+    else if (S.legendFight) ui.toast('¡El Rey de la Marea ha picado! No pierdas el pulso', 'warn');
   }
 
   function lineBreak() {
     audio.play('snap');
-    ui.toast('¡Sedal roto! El pez se escapó', 'bad');
+    ui.toast(S.legendFight ? '¡Sedal roto! El Rey volvió a lo hondo' : '¡Sedal roto! El pez se escapó', 'bad');
     particles.splash(bPos, 16, 0xff6b5e, 1.2);
     toIdle();
   }
   function fishEscape() {
     audio.play('escape');
-    ui.toast('Se soltó el anzuelo…', 'warn');
-    particles.splash(bPos, 8, 0xcfeef2, 0.8);
+    ui.toast(S.legendFight ? 'Se soltó el Rey de la Marea… vuelve a lanzar' : 'Se soltó el anzuelo…', 'warn');
+    particles.splash(bPos, 8, S.legendFight ? 0xffd54a : 0xcfeef2, 0.8);
     toIdle();
   }
 
   function updateFight(dt, t) {
+    jumpCd = Math.max(0, jumpCd - dt);
     S.fightPhaseT -= dt;
     if (S.fightPhaseT <= 0) {
       if (S.fightPhase === 'rest') {
         S.fightPhase = 'pull';
         S.fightPhaseT = pullDuration();
         audio.play('pull');
-        particles.ring(bPos, 0.8);
+        particles.ring(bPos, S.legendFight ? 1.25 : 0.8);
       } else {
         S.fightPhase = 'rest';
         S.fightPhaseT = restDuration();
@@ -100,11 +110,13 @@ export function createFight({
     const freno = g.reel?.freno ?? 1;
     const recobrado = g.reel?.recobrado ?? 1;
     const rig = S.rigParams;
+    const reelMul = S.legendFight ? (FIGHT.legend.reelMul ?? 0.9) : 1;
+    const drainMul = S.legendFight ? (FIGHT.legend.drainMul ?? 1.15) : 1;
     // El freno del carrete frena la subida y acelera la bajada de tensión
     const tensionRiseScale = (1 / (1 + (freno - 1) * FIGHT.frenoTension)) * (rig.tensionMul ?? 1);
     const relaxScale = 1 + (freno - 1) * FIGHT.frenoRelax;
     // El recobrado acelera el progreso (el déficit de equipo ya pesa en fightStrength)
-    const progressScale = 1 + (recobrado - 1) * FIGHT.recobradoProgress;
+    const progressScale = (1 + (recobrado - 1) * FIGHT.recobradoProgress) * reelMul;
     const s = S.fightStrength;
     const tensionScale = 1 + S.fightOverload * FIGHT.overloadPenalty;
     if (S.reeling) {
@@ -116,23 +128,25 @@ export function createFight({
     } else {
       S.fightTension -= S.fightRelax * relaxScale * dt;
       const drain = S.fightPhase === 'rest' ? FIGHT.drainRest : FIGHT.drainPull;
-      S.fightProgress -= drain * s * dt;
+      S.fightProgress -= drain * s * drainMul * dt;
     }
     S.fightTension = clamp01(S.fightTension);
     S.fightProgress = clamp01(S.fightProgress);
     if (S.fightTension > 0.8) audio.play('warn');
     // El señuelo trae saltos: el pez rompe la superficie y dispara la tensión
-    if (rig.jump && S.fightPhase === 'pull' && Math.random() < 0.4 * dt) {
-      S.fightTension = Math.min(1, S.fightTension + 0.12);
+    const jumpChance = S.legendFight ? (FIGHT.legend.surgeChance ?? 0.52) : 0.4;
+    if (rig.jump && S.fightPhase === 'pull' && jumpCd <= 0 && Math.random() < jumpChance * dt) {
+      jumpCd = S.legendFight ? 1.15 : 0.7;
+      S.fightTension = Math.min(1, S.fightTension + (S.legendFight ? (FIGHT.legend.surgeTension ?? 0.14) : 0.12));
       audio.play('jump');
-      particles.splash(bPos, 12, 0xcfeef2, 1.2);
-      ui.toast('¡Salta fuera del agua!', 'warn');
+      particles.splash(bPos, S.legendFight ? 18 : 12, S.legendFight ? 0xffd54a : 0xcfeef2, S.legendFight ? 1.4 : 1.2);
+      ui.toast(S.legendFight ? '¡El Rey rompe la superficie!' : '¡Salta fuera del agua!', 'warn');
     }
     bPos.lerpVectors(fightFrom, fightTo, S.fightProgress);
     if (S.fightPhase === 'pull') {
-      const amp = rig === FIGHT.rig.fondo ? 0.15 : 0.25;
-      bPos.x += Math.sin(t * 9) * amp;
-      bPos.z += Math.cos(t * 7) * amp * 0.6;
+      const amp = S.legendFight ? 0.34 : (rig === FIGHT.rig.fondo ? 0.15 : 0.25);
+      bPos.x += Math.sin(t * (S.legendFight ? 10 : 9)) * amp;
+      bPos.z += Math.cos(t * (S.legendFight ? 8 : 7)) * amp * 0.6;
     }
     bPos.y = waveHeight(bPos.x, bPos.z, t) + 0.02;
     bobber.position.copy(bPos);

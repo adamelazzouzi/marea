@@ -1,4 +1,4 @@
-import { QUALITY, DEFAULT_QUALITY, CATCHABLE_SPECIES } from '../config.js';
+import { QUALITY, DEFAULT_QUALITY } from '../config.js';
 
 // ---------- Menú, final, calidad y audio ----------
 export function createPanels(app) {
@@ -21,38 +21,29 @@ export function createPanels(app) {
   }
 
   function showEnding() {
-    app.music.set('none');
-    app.audio.play('victory');
     app.saveNow();
-    app.ending.show({
-      day: app.game.day,
-      catches: app.game.catches,
-      species: Math.min(app.registered(), CATCHABLE_SPECIES),
-      total: CATCHABLE_SPECIES,
-      earned: app.game.earned,
-      best: app.game.best,
-      playtime: app.game.playtime,
-      rey: app.game.rey ?? { cm: 0, kg: 0 },
-    });
+    app.launchOutro?.();
   }
 
   const menuInfo = () => ({
     day: app.game.day,
     coins: app.game.coins,
-    species: app.registered(),
-    completed: app.game.allDone || app.game.completed,
+    species: app.registered() + (app.game.collection.has('rey') ? 1 : 0),
+    allDone: app.game.allDone,
+    completed: app.game.completed,
+    rey: app.game.rey,
     savedAt: Date.now(),
   });
 
   function toggleMenu() {
-    if (app.cinema.busy) return;
+    if (app.cinema.busy || app.outro?.active) return;
     if (app.menu.isOpen) {
       app.menu.close();
       if (app.mode === 'walk') app.ui.setResume(true);
       return;
     }
     app.player.unlock();
-    app.ui.closeCollection();
+    app.ui.closeCollection(true);
     app.ui.closeAudio();
     app.ui.closeGuide();
     app.shop.close();

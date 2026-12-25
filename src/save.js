@@ -20,7 +20,7 @@ let damaged = null;
 export const damagedSave = () => damaged;
 
 export function serialize(game, { hour, speed, quality, seated, spot, sailing, boat, player }) {
-  const safeSpot = spot === 'abyss' ? 'abyss' : spot === 'boat' ? 'boat' : 'chair';
+  const safeSpot = spot === 'cave' ? 'cave' : spot === 'abyss' ? 'abyss' : spot === 'boat' ? 'boat' : 'chair';
   return {
     app: 'marea',
     v: 1,
@@ -143,17 +143,23 @@ export function validate(raw) {
     try {
       boat = {
         x: num(raw.boat.x, -SAIL.bounds, SAIL.bounds, 'barca X'),
-        z: num(raw.boat.z, -210, 40, 'barca Z'),
+        z: num(raw.boat.z, -285, 40, 'barca Z'),
         heading: num(raw.boat.heading, -1e4, 1e4, 'rumbo'),
       };
     } catch { /* amarre por defecto */ }
   }
+  // Si ya se completó el Post-Game, nunca dejamos la barca atrapada dentro de la cueva sellada
+  if (completed && boat.z < WORLD.abyssSpot.z - 22) {
+    boat = { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z, heading: 0 };
+  }
 
-  let spot = raw.spot === 'abyss' ? 'abyss' : raw.spot === 'boat' ? 'boat' : 'chair';
+  const caveOpen = allDone && !completed;
+  let spot = raw.spot === 'cave' ? 'cave' : raw.spot === 'abyss' ? 'abyss' : raw.spot === 'boat' ? 'boat' : 'chair';
   let sailing = !!raw.sailing;
   let seated = !!raw.seated;
   if (!boatUnlocked) { sailing = false; if (spot !== 'chair') { spot = 'chair'; seated = false; } }
-  if (!abyssUnlocked && spot === 'abyss') { spot = 'boat'; seated = false; }
+  if (!abyssUnlocked && (spot === 'abyss' || spot === 'cave')) { spot = 'boat'; seated = false; }
+  if (!caveOpen && spot === 'cave') { spot = 'abyss'; seated = false; }
   if (sailing && seated) sailing = false;
 
   return {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, SAIL, LANE, LANE_SEA_COUNT, waveHeight } from './config.js';
+import { WORLD, SAIL, LANE, LANE_SEA_COUNT, LANE_ABYSS_COUNT, waveHeight } from './config.js';
 
 // ---------- La barca del farero ----------
 // Tres estados: amarrada, navegando y fondeada. La barca es la DUEÑA de su
@@ -34,6 +34,8 @@ export function createBoatController({ boat, island, audio }) {
   let state = 'moored';
   let unlocked = false;
   let abyssUnlocked = false;
+  let caveUnlocked = false;
+  let caveSealed = false;
   let target = 'sea';
   let frozen = false;
   let resumed = false;
@@ -43,6 +45,8 @@ export function createBoatController({ boat, island, audio }) {
   let oarAmp = 0;
   let bumpT = 0;
   let tiltPitch = 0, tiltRoll = 0, hullY = 0;
+
+  const isCaveOpen = () => caveUnlocked && !caveSealed;
 
   // Las teclas se registran SIEMPRE: así, si mantienes W durante la cinemática
   // de levantarte, la barca arranca al instante en vez de exigir otra pulsación.
@@ -60,7 +64,8 @@ export function createBoatController({ boat, island, audio }) {
   boat.rotation.order = 'YXZ';
 
   function floatable(x, z) {
-    if (laneDistance(x, z, abyssUnlocked ? LANE.length : LANE_SEA_COUNT) > SAIL.laneHalf) return false;
+    const maxCount = isCaveOpen() ? LANE.length : abyssUnlocked ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
+    if (laneDistance(x, z, maxCount) > SAIL.laneHalf) return false;
     if (Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds) return false;
     const h = SAIL.hull;
     if (island.groundAt(x, z) > SAIL.minDepth) return false;
@@ -112,6 +117,9 @@ export function createBoatController({ boat, island, audio }) {
     get state() { return state; },
     get unlocked() { return unlocked; },
     get abyssUnlocked() { return abyssUnlocked; },
+    get caveUnlocked() { return caveUnlocked; },
+    get caveSealed() { return caveSealed; },
+    get caveOpen() { return isCaveOpen(); },
     get target() { return target; },
     get sailing() { return state === 'sailing'; },
     get anchored() { return state === 'anchored'; },
@@ -122,17 +130,37 @@ export function createBoatController({ boat, island, audio }) {
     setUnlocked(v) { unlocked = !!v; },
     setAbyssUnlocked(v) {
       const next = !!v;
-      if (next && !abyssUnlocked) target = 'abyss';
+      if (next && !abyssUnlocked && !isCaveOpen()) target = 'abyss';
       else if (!next && target === 'abyss') target = 'sea';
       abyssUnlocked = next;
     },
+    setCaveState(u, s = false) {
+      const wasOpen = isCaveOpen();
+      caveUnlocked = !!u;
+      caveSealed = !!s;
+      const nowOpen = isCaveOpen();
+      if (nowOpen && !wasOpen) target = 'cave';
+      else if (!nowOpen && target === 'cave') target = abyssUnlocked ? 'abyss' : 'sea';
+    },
     cycleTarget() {
-      const order = abyssUnlocked ? ['abyss', 'sea', 'pier'] : ['sea', 'pier'];
+      const order = isCaveOpen()
+        ? ['cave', 'abyss', 'sea', 'pier']
+        : abyssUnlocked
+          ? ['abyss', 'sea', 'pier']
+          : ['sea', 'pier'];
       const i = order.indexOf(target);
       target = order[(i + 1) % order.length];
       return target;
     },
     navInfo() {
+      if (target === 'cave' && isCaveOpen()) {
+        return {
+          target: 'cave',
+          label: '👑 La Cueva del Rey',
+          dist: Math.hypot(WORLD.cavePool.x - pos.x, WORLD.cavePool.z - pos.y),
+          bearing: bearingTo(WORLD.cavePool.x, WORLD.cavePool.z),
+        };
+      }
       if (target === 'abyss' && abyssUnlocked) {
         return {
           target: 'abyss',
@@ -174,7 +202,13 @@ export function createBoatController({ boat, island, audio }) {
     },
     anchor(spot = 'boat') {
       state = 'anchored';
-      if (spot === 'abyss' && abyssUnlocked) {
+      if (spot === 'cave' && isCaveOpen()) {
+        pos.set(WORLD.cavePool.x, WORLD.cavePool.z);
+        heading = Math.atan2(
+          -(WORLD.cavePool.x - WORLD.caveSpot.x),
+          -(WORLD.cavePool.z - WORLD.caveSpot.z)
+        );
+      } else if (spot === 'abyss' && abyssUnlocked) {
         pos.set(WORLD.abyssSpot.x, WORLD.abyssSpot.z);
         heading = Math.atan2(
           -(WORLD.abyssSpot.x - WORLD.seaSpot.x),
@@ -192,10 +226,12 @@ export function createBoatController({ boat, island, audio }) {
     },
     nearCircle() { return Math.hypot(pos.x - WORLD.seaSpot.x, pos.y - WORLD.seaSpot.z) <= WORLD.seaSpot.r; },
     nearAbyss() { return abyssUnlocked && Math.hypot(pos.x - WORLD.abyssSpot.x, pos.y - WORLD.abyssSpot.z) <= WORLD.abyssSpot.r; },
+    nearCave() { return isCaveOpen() && Math.hypot(pos.x - WORLD.cavePool.x, pos.y - WORLD.cavePool.z) <= WORLD.cavePool.r; },
     nearMooring() { return Math.hypot(pos.x - WORLD.mooring.x, pos.y - WORLD.mooring.z) <= WORLD.mooring.sailR; },
     nearMooringFrom(p) { return Math.hypot(p.x - WORLD.mooring.x, p.z - WORLD.mooring.z) <= WORLD.mooring.r; },
     distToCircle() { return Math.hypot(pos.x - WORLD.seaSpot.x, pos.y - WORLD.seaSpot.z); },
     distToAbyss() { return Math.hypot(pos.x - WORLD.abyssSpot.x, pos.y - WORLD.abyssSpot.z); },
+    distToCave() { return Math.hypot(pos.x - WORLD.cavePool.x, pos.y - WORLD.cavePool.z); },
     distToPier() { return Math.hypot(pos.x - WORLD.mooring.x, pos.y - WORLD.mooring.z); },
     bearingToCircle() { return bearingTo(WORLD.seaSpot.x, WORLD.seaSpot.z); },
     pose() { return { x: pos.x, z: pos.y, heading }; },

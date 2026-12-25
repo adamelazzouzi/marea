@@ -1,6 +1,6 @@
 import {
   RARITY, RARITY_ORDER, SPECIES, ZONES, BAITS, RODS, LINES, REELS, WINDOWS, RIGS,
-  SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, AVAILABLE_SPECIES,
+  SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, AVAILABLE_SPECIES, TOTAL_SPECIES,
   speciesZone, isAvailable, zoneById, inWindow, rigById,
 } from '../config.js';
 import { canBite } from '../fish.js';
@@ -61,15 +61,15 @@ function windowBadge(sp) {
   return { label: `${w.icon} ${w.label}`, color: w.color, hours: `${hhmm(w.from)}–${hhmm(w.to)}` };
 }
 function baitIcons(sp) {
-  if (!sp.baits) return '🍞 🪱 🦐 ✨';
+  if (!sp.baits) return sp.legend ? '🥄 🪝 🐦 💡 💠' : '🍞 🪱 🦐 ✨';
   return sp.baits.map((id) => BAITS.find((b) => b.id === id)?.icon ?? id).join(' ');
 }
 function baitNames(sp) {
-  if (!sp.baits) return 'cualquier cebo';
+  if (!sp.baits) return sp.legend ? 'cualquier señuelo' : 'cualquier cebo';
   return sp.baits.map((id) => BAITS.find((b) => b.id === id)?.name ?? id).join(' · ');
 }
 
-export function createCollection({ onCollection }) {
+export function createCollection({ onCollection, onCollectionClose }) {
   const el = $('collection');
   const grid = $('col-grid');
   const page = $('jr-page');
@@ -104,7 +104,9 @@ export function createCollection({ onCollection }) {
 
   const zoneCount = (id) => SPECIES.filter((s) => !s.legend && speciesZone(s) === id && game?.collection.has(s.id)).length;
   const total = () => zoneCount('orilla') + zoneCount('medio') + zoneCount('abismo');
-  const currentZoneId = () => (spot === 'abyss' ? 'abismo' : spot === 'boat' ? 'medio' : 'orilla');
+  const hasRey = () => !!game?.collection.has('rey');
+  const currentZoneId = () => (spot === 'cave' ? 'cueva' : spot === 'abyss' ? 'abismo' : spot === 'boat' ? 'medio' : 'orilla');
+  const legendOpen = () => !!(game?.allDone || game?.completed || hasRey());
 
   function chip(c, active, attr) {
     return `<button type="button" class="jr-chip${active ? ' on' : ''}" data-${attr}="${c.id}"
@@ -158,26 +160,35 @@ export function createCollection({ onCollection }) {
   $('col-close').addEventListener('click', () => closeCollection());
 
   function toggleCollection() {
-    open = !open;
-    el.classList.toggle('on', open);
-    if (open) onCollection();
+    if (open) {
+      closeCollection();
+    } else {
+      open = true;
+      el.classList.add('on');
+      onCollection?.();
+    }
   }
-  function closeCollection() {
+  function closeCollection(silent = false) {
+    if (!open) return;
     open = false;
     el.classList.remove('on');
+    if (!silent) onCollectionClose?.();
   }
 
   function paintCover() {
-    const got = total();
-    const pct = Math.round((got / AVAILABLE_SPECIES) * 100);
+    const w = hasRey();
+    const got = total() + (w ? 1 : 0);
+    const denom = legendOpen() ? TOTAL_SPECIES : AVAILABLE_SPECIES;
+    const pct = Math.round((got / denom) * 100);
     sealN.textContent = String(got);
-    sealT.textContent = `/${AVAILABLE_SPECIES}`;
+    sealT.textContent = `/${denom}`;
     sealEl.style.setProperty('--p', String(pct));
     sealEl.title = `${pct} % del cuaderno`;
-    const w = game?.collection.has('rey');
-    subEl.innerHTML = game?.allDone
-      ? '🏁 59/59 registrado · el Rey de la Marea despertará pronto'
-      : `${pct} % registrado · ${game?.abyssUnlocked ? '🕳 Abismo abierto' : game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca bloqueada'}${w ? ' · 👑' : ''}`;
+    subEl.innerHTML = w
+      ? '👑 60/60 registrado · La leyenda se ha cumplido'
+      : game?.allDone
+        ? '👑 59/60 registrado · La Cueva del Rey está abierta al norte'
+        : `${pct} % registrado · ${game?.abyssUnlocked ? '🕳 Abismo abierto' : game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca bloqueada'}`;
     zonesEl.innerHTML = [
       { z: ZONES[0], n: zoneCount('orilla'), max: SHORE_SPECIES },
       { z: ZONES[1], n: zoneCount('medio'), max: SEA_SPECIES },
@@ -187,19 +198,28 @@ export function createCollection({ onCollection }) {
         <div class="jr-zbar-top"><span>${z.icon} ${z.name}</span><b>${n}/${max}</b></div>
         <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%"></div></div>
       </div>`).join('');
-    footEl.textContent = game?.allDone
-      ? '«Has llegado hasta el último silencio del agua. Lo único que queda ahí abajo es el Rey.»'
-      : game?.abyssUnlocked
-        ? '«En la fosa negra mandan el calamar abisal, el jig y tu lámpara. Refuerza tu equipo al nivel 7 y 8.»'
-        : game?.boatUnlocked
-          ? '«La barca ya es tuya. Vacía el mar abierto y duerme de noche para que el farero te marque la fosa.»'
-          : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
+    footEl.textContent = w
+      ? '«El Rey de la Marea ya descansa en estas páginas. La cueva se ha cerrado para siempre; la cala sigue siendo tuya.»'
+      : game?.allDone
+        ? '«Más allá del Abismo se abre la cueva del tragaluz dorado. Solo un señuelo podrá sacar al Rey.»'
+        : game?.abyssUnlocked
+          ? '«En la fosa negra mandan el calamar abisal, el jig y tu lámpara. Refuerza tu equipo al nivel 7 y 8.»'
+          : game?.boatUnlocked
+            ? '«La barca ya es tuya. Vacía el mar abierto y duerme de noche para que el farero te marque la fosa.»'
+            : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
   }
 
   function paintNow() {
     const baitId = game?.bait ?? 'pan';
     const bait = BAITS.find((b) => b.id === baitId) ?? BAITS[0];
     const zid = currentZoneId();
+    if (zid === 'cueva') {
+      nowEl.innerHTML =
+        `<div class="jr-now-head">${hhmm(hour)} · ${bait.icon} ${bait.name}</div>` +
+        `<div class="jr-now-body">En <b style="color:#ffd54a">La Cueva del Rey</b> solo habita ` +
+        `<b>El Rey de la Marea</b> · usa cualquier <b>señuelo</b>.</div>`;
+      return;
+    }
     const list = SPECIES.filter((s) => canBite(s, zid, baitId, hour));
     const fresh = list.filter((s) => !game?.collection.has(s.id));
     const z = zoneById(zid);
@@ -217,10 +237,13 @@ export function createCollection({ onCollection }) {
       if (zone !== 'all' && sz !== zone) return false;
       if (rig !== 'all' && sp.rig !== rig) return false;
       const got = game?.collection.has(sp.id);
-      const avail = isAvailable(sp);
+      const avail = isAvailable(sp) || (sp.legend && legendOpen());
       if (status === 'got' && !got) return false;
       if (status === 'todo' && (got || !avail)) return false;
-      if (status === 'now' && !canBite(sp, zid, baitId, hour)) return false;
+      if (status === 'now') {
+        if (zid === 'cueva') return !!sp.legend && !game?.completed;
+        if (!canBite(sp, zid, baitId, hour)) return false;
+      }
       if (win !== 'all' && (sp.window ?? 'all') !== win) return false;
       if (query && !sp.name.toLowerCase().includes(query)) return false;
       return true;
@@ -238,25 +261,37 @@ export function createCollection({ onCollection }) {
 
   function plate(sp) {
     const got = game?.collection.get(sp.id);
-    const avail = isAvailable(sp);
-    const z = zoneById(sp.legend ? 'abismo' : speciesZone(sp));
+    const avail = isAvailable(sp) || (sp.legend && legendOpen());
+    const z = sp.legend
+      ? { color: '#ffd54a', icon: '👑', short: 'Cueva' }
+      : zoneById(speciesZone(sp));
     const rar = RARITY[sp.rarity];
     const rg = rigById(sp.rig);
     const wb = windowBadge(sp);
     const isOpen = expanded === sp.id;
     const baitId = game?.bait ?? 'pan';
     const zid = currentZoneId();
-    const liveZone = speciesZone(sp) === zid && avail;
+    const liveZone = sp.legend ? zid === 'cueva' : (speciesZone(sp) === zid && avail);
     const liveHour = !sp.window || inWindow(hour, WINDOWS[sp.window]);
-    const liveBait = !sp.baits || sp.baits.includes(baitId);
-    const canNow = avail && canBite(sp, zid, baitId, hour);
+    const liveBait = sp.legend
+      ? !!BAITS.find((b) => b.id === baitId)?.rigs?.includes('senuelo')
+      : (!sp.baits || sp.baits.includes(baitId));
+    const canNow = sp.legend
+      ? (zid === 'cueva' && !game?.completed)
+      : (avail && zid !== 'cueva' && canBite(sp, zid, baitId, hour));
     const last = game?.lastCatchId === sp.id;
     const lam = String(LAM.get(sp.id)).padStart(2, '0');
-    const rec = !avail
-      ? '<span class="jr-soon-tag">🕓 Próximamente</span>'
-      : got
-        ? `<span class="jr-rec-ok">Mejor ${got.bestCm} cm · ×${got.count}</span>`
-        : '<span class="jr-rec-no">🔒 Sin capturar</span>';
+    const rec = sp.legend
+      ? got
+        ? `<span class="jr-rec-ok">👑 Mejor ${got.bestCm} cm · ×${got.count}</span>`
+        : game?.allDone
+          ? '<span class="jr-rec-no">👑 Te espera en La Cueva del Rey</span>'
+          : '<span class="jr-soon-tag">🔒 Requiere 59/59</span>'
+      : !avail
+        ? '<span class="jr-soon-tag">🔒 Bloqueado</span>'
+        : got
+          ? `<span class="jr-rec-ok">Mejor ${got.bestCm} cm · ×${got.count}</span>`
+          : '<span class="jr-rec-no">🔒 Sin capturar</span>';
     return `<button type="button" class="jr-plate${got ? ' got' : ''}${avail ? '' : ' soon'}${isOpen ? ' open' : ''}"
         data-id="${sp.id}" style="--z:${z.color}">
       <span class="jr-vit">
@@ -281,17 +316,23 @@ export function createCollection({ onCollection }) {
       </span>
       ${isOpen ? `<span class="jr-more">
         <span class="jr-note">«${sp.note}»</span>
-        <span class="jr-kv"><i>Aparejo</i><b>${rg.icon} ${rg.name}</b></span>
+        <span class="jr-kv"><i>Aparejo</i><b>${rg.icon} ${rg.name}${sp.legend ? ' (obligatorio)' : ''}</b></span>
         <span class="jr-kv"><i>Horario</i><b>${wb.hours}</b></span>
         <span class="jr-kv"><i>Cebos</i><b>${baitNames(sp)}</b></span>
         <span class="jr-kv"><i>Tamaño</i><b>${sp.minCm}–${sp.maxCm} cm</b></span>
         <span class="jr-kv"><i>Valor base</i><b>${fmt.format(sp.value)} 🪙</b></span>
         <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2).replace('.', ',')}</b></span>
-        ${avail ? `<span class="jr-live">
-          <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zoneById(zid).name})</em>
-          <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
-          <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
-        </span>` : '<span class="jr-live"><em>🕓 El Rey de la Marea llegará en la próxima actualización</em></span>'}
+        ${sp.legend
+          ? `<span class="jr-live">${got
+            ? '<em class="ok">✓ Rey de la Marea capturado · 60/60</em>'
+            : game?.allDone
+              ? `<em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en La Cueva del Rey</em><em class="ok">✓ cualquier hora</em><em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} señuelo equipado</em>`
+              : '<em>🔒 Completa las 59 especies para abrir La Cueva del Rey</em>'}</span>`
+          : `<span class="jr-live">
+            <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zid === 'cueva' ? 'La Cueva' : zoneById(zid).name})</em>
+            <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
+            <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
+          </span>`}
       </span>` : ''}
     </button>`;
   }
@@ -358,24 +399,33 @@ export function createCollection({ onCollection }) {
     const shore = zoneCount('orilla');
     const sea = zoneCount('medio');
     const abyss = zoneCount('abismo');
+    const reyGot = hasRey();
     const steps = [
       { ok: shore >= SHORE_SPECIES, txt: `Vaciar La Orilla · ${shore}/${SHORE_SPECIES}` },
       { ok: !!game?.boatUnlocked, txt: 'Dormir en la choza de noche para conseguir la barca' },
       { ok: sea >= SEA_SPECIES, txt: `Vaciar Mar Abierto · ${sea}/${SEA_SPECIES}` },
       { ok: !!game?.abyssUnlocked, txt: 'Dormir de noche para que el farero abra El Abismo' },
       { ok: abyss >= ABYSS_SPECIES, txt: `Vaciar El Abismo · ${abyss}/${ABYSS_SPECIES}` },
-      { ok: false, soon: true, txt: 'El Rey de la Marea · próxima actualización' },
+      {
+        ok: reyGot,
+        txt: reyGot
+          ? 'El Rey de la Marea · 60/60 registrado'
+          : game?.allDone
+            ? 'Entrar en La Cueva del Rey y pescarlo con señuelo'
+            : 'La Cueva del Rey · completa 59/59 para abrirla',
+      },
     ];
-    const banner = game?.allDone
-      ? `<div class="jr-banner">🏁 <b>Enhorabuena.</b> Has registrado las ${AVAILABLE_SPECIES} especies disponibles.
-         El Rey de la Marea despertará en la próxima actualización.</div>`
-      : '';
+    const banner = reyGot
+      ? `<div class="jr-banner">👑 <b>Has completado Marea (60/60).</b> El Rey de la Marea ya forma parte del cuaderno.</div>`
+      : game?.allDone
+        ? `<div class="jr-banner">👑 <b>59/59 registrado.</b> Navega al norte desde El Abismo y entra en La Cueva del Rey con un señuelo.</div>`
+        : '';
     return banner + `<div class="jr-card" style="--c:#ffd54a">
-      <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza al fondo del mar</span></div></div>
+      <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza a La Cueva del Rey</span></div></div>
       <div class="jr-card-body">
         <ul class="jr-road">${steps.map((s) =>
-          `<li class="jr-step${s.ok ? ' ok' : s.soon ? ' soon' : ''}"><span>${s.ok ? '✓' : s.soon ? '🕓' : '✗'}</span>${s.txt}</li>`).join('')}</ul>
-        <p class="jr-note">«Primero la cala, luego el mar, y por fin la fosa negra. Ahí abajo no basta con valor: hace falta equipo.»</p>
+          `<li class="jr-step${s.ok ? ' ok' : ''}"><span>${s.ok ? '✓' : '✗'}</span>${s.txt}</li>`).join('')}</ul>
+        <p class="jr-note">«Primero la cala, luego el mar, después la fosa negra y al final el tragaluz dorado.»</p>
       </div>
     </div>`;
   }

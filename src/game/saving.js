@@ -3,6 +3,13 @@ import { serialize, writeLocal, downloadJson, pickFile } from '../save.js';
 
 // ---------- Guardar, importar y partida nueva ----------
 export function createSaving(app) {
+  const syncCaveState = (g = app.game) => {
+    const unlocked = !!(g.allDone || g.completed);
+    const sealed = !!g.completed;
+    app.boat.setCaveState?.(unlocked, sealed);
+    app.life.setCaveState?.(unlocked, sealed);
+  };
+
   const snap = () => serialize(app.game, {
     hour: app.daynight.hour,
     speed: app.speedKey,
@@ -15,7 +22,7 @@ export function createSaving(app) {
   });
 
   function saveNow(manual = false) {
-    if (!app.started || app.loading || app.cinema.busy) return false;
+    if (!app.started || app.loading || app.cinema.busy || app.outro?.active) return false;
     const ok = writeLocal(app.snap());
     if (ok) {
       app.ui.setSaved();
@@ -111,8 +118,9 @@ export function createSaving(app) {
     app.firstSitDone = g.catches > 0;
     app.firstSailDone = g.boatUnlocked;
     app.pendingEnding = false;
+    app.pendingJournalOutro = false;
     app.ui.clearNotices();
-    app.ui.closeCollection();
+    app.ui.closeCollection(true);
     app.ui.closeAudio();
     app.shop.close();
     app.ending.hide();
@@ -122,8 +130,10 @@ export function createSaving(app) {
     app.applyQuality(d.quality);
     app.boat.setUnlocked(g.boatUnlocked);
     app.boat.setAbyssUnlocked?.(g.abyssUnlocked);
+    syncCaveState(g);
     app.boat.moor();
-    if (d.seated && d.spot === 'abyss' && g.abyssUnlocked) enterBoatSeat('abyss');
+    if (d.seated && d.spot === 'cave' && g.allDone && !g.completed) enterBoatSeat('cave');
+    else if (d.seated && d.spot === 'abyss' && g.abyssUnlocked) enterBoatSeat('abyss');
     else if (d.seated && d.spot === 'boat' && g.boatUnlocked) enterBoatSeat('boat');
     else if (d.seated) enterChair();
     else if (d.sailing && g.boatUnlocked) enterSail(d);
@@ -156,15 +166,17 @@ export function createSaving(app) {
     app.firstSitDone = false;
     app.firstSailDone = false;
     app.pendingEnding = false;
+    app.pendingJournalOutro = false;
     app.mode = 'walk';
     app.spot = 'chair';
     app.fishing.exit();
     app.boat.setUnlocked(false);
     app.boat.setAbyssUnlocked?.(false);
+    syncCaveState(g);
     app.boat.moor();
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
     app.ui.clearNotices();
-    app.ui.closeCollection();
+    app.ui.closeCollection(true);
     app.ui.closeAudio();
     app.shop.close();
     app.ending.hide();

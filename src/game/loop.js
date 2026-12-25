@@ -17,11 +17,14 @@ export function startLoop(app) {
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
-    const cineMode = CINE_MODES.has(app.mode);
+    const outroActive = !!app.outro?.active;
+    const cineMode = CINE_MODES.has(app.mode) || outroActive;
     const frozen = !app.started || app.overlaysOpen() || cineMode;
     app.daynight.speed = frozen ? 0 : (TIME.speeds[app.speedKey] ?? TIME.speeds[TIME.defaultSpeed]);
     app.daynight.update(dt);
-    if (app.cinema.busy) app.cinema.update(dt);
+    if (outroActive) app.outro.update(dt);
+    else if (app.cinema.busy) app.cinema.update(dt);
+
     if (!frozen) {
       app.game.playtime += dt;
       if (app.mode === 'walk') app.player.update(dt);
@@ -33,7 +36,7 @@ export function startLoop(app) {
     app.boat.update(dt, t, frozen ? 'idle' : app.mode, app.daynight.night, app.stage.parts.lampLevel.value);
 
     // La vista cenital del señuelo mueve la cámara: no la pisamos
-    if (!app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss')))) {
+    if (!outroActive && !app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave')))) {
       if (!app.fishing.cameraOverride) {
         const p = app.boat.seatPose();
         app.stage.camera.position.set(p.x, p.y, p.z);
@@ -43,19 +46,25 @@ export function startLoop(app) {
       }
     }
 
-    if (!app.started) {
-      app.stage.camera.position.set(6 + Math.sin(t * 0.1) * 0.6, 3.2, 15.5);
-      vistaTarget.set(0, 1.2, -20);
+    if (!app.started && !outroActive) {
+      if (app.game.completed) {
+        // Panorámica elevada serena para la pantalla de inicio Post-Game
+        app.stage.camera.position.set(12 + Math.sin(t * 0.08) * 1.4, 7.6 + Math.sin(t * 0.05) * 0.25, 22);
+        vistaTarget.set(0, 1.5, -24);
+      } else {
+        app.stage.camera.position.set(6 + Math.sin(t * 0.1) * 0.6, 3.2, 15.5);
+        vistaTarget.set(0, 1.2, -20);
+      }
       app.stage.camera.lookAt(vistaTarget);
     }
 
     // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
     const camZ = app.stage.camera.position.z;
-    const abyssMix = app.started ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0;
-    app.daynight.setAbyss(abyssMix);
+    const abyssMix = (app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0;
+    app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
     // ---------- Avisos de interacción ----------
-    if (app.started && !app.overlaysOpen() && !app.cinema.busy) {
+    if (app.started && !app.overlaysOpen() && !app.cinema.busy && !outroActive) {
       if (app.mode === 'walk') {
         const p = app.player.pose();
         if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
@@ -64,25 +73,25 @@ export function startLoop(app) {
           app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca del farero · bloqueada');
         } else app.ui.setPrompt(null);
       } else if (app.mode === 'sail') {
-        if (app.boat.nearAbyss?.()) app.ui.setPrompt('Pescar aquí · El Abismo');
+        if (app.boat.nearCave?.()) app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
+        else if (app.boat.nearAbyss?.()) app.ui.setPrompt('Pescar aquí · El Abismo');
         else if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
         else if (app.boat.nearMooring()) app.ui.setPrompt('Bajar al muelle');
         else app.ui.setPrompt(null);
       } else if (app.mode === 'fish') {
         app.ui.setPrompt(app.fishing.state === 'idle'
-          ? ((app.spot === 'boat' || app.spot === 'abyss') ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
+          ? ((app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
           : null);
       }
     } else if (!app.cinema.busy) {
       app.ui.setPrompt(null);
     }
 
-    // "Haz clic para volver": se decide aquí, así vale para cualquier forma de cerrar un panel
     app.ui.setResume(app.started && app.mode === 'walk' && !app.player.locked
-      && !app.overlaysOpen() && !app.cinema.busy);
+      && !app.overlaysOpen() && !app.cinema.busy && !outroActive);
 
     // ---------- HUD de navegación ----------
-    if (app.mode === 'sail' && app.started && !app.overlaysOpen()) {
+    if (app.mode === 'sail' && app.started && !app.overlaysOpen() && !outroActive) {
       const nav = app.boat.navInfo?.() ?? {
         target: 'sea',
         label: '🌊 Mar Abierto',
@@ -92,22 +101,23 @@ export function startLoop(app) {
       app.ui.setSail({
         target: nav.target,
         label: nav.label,
-        canSwitch: !!app.game.abyssUnlocked,
+        canSwitch: !!(app.game.abyssUnlocked || app.game.allDone),
         speed: app.boat.speed,
         circle: nav.dist,
         pier: app.boat.distToPier(),
         bearing: nav.bearing,
-        hint: app.boat.nearAbyss?.() ? 'E · Pescar · El Abismo'
-          : app.boat.nearCircle() ? 'E · Pescar · Mar Abierto'
-            : app.boat.nearMooring() ? 'E · Bajar al muelle'
-              : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
+        hint: app.boat.nearCave?.() ? 'E · Pescar · La Cueva del Rey'
+          : app.boat.nearAbyss?.() ? 'E · Pescar · El Abismo'
+            : app.boat.nearCircle() ? 'E · Pescar · Mar Abierto'
+              : app.boat.nearMooring() ? 'E · Bajar al muelle'
+                : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
       });
     } else {
       app.ui.setSail(null);
     }
 
     app.island.setRodTaken(app.mode === 'fish');
-    app.island.setBeacon(app.mode === 'walk' && app.started);
+    app.island.setBeacon(app.mode === 'walk' && app.started && !outroActive);
     app.stage.update(dt, t);
     app.water.update(t);
     app.life.update(dt, t, app.fishing.lure);
@@ -122,12 +132,12 @@ export function startLoop(app) {
     if (ambTimer >= 0.5) {
       ambTimer = 0;
       app.audio.setNight(app.daynight.night);
-      app.audio.setAbyss(abyssMix);
+      app.audio.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
     }
     gullTimer -= dt;
     if (gullTimer <= 0) {
       gullTimer = 8 + Math.random() * 10;
-      if (app.started && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
+      if ((app.started || outroActive) && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
     }
     app.stage.renderer.render(app.stage.scene, app.stage.camera);
     frames++;

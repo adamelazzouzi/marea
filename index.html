@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./styles/modals.css" />
   <link rel="stylesheet" href="./styles/journal.css" />
   <link rel="stylesheet" href="./styles/guide.css" />
+  <link rel="stylesheet" href="./styles/outro.css" />
   <link rel="stylesheet" href="./styles/responsive.css" />
 </head>
 <body data-mode="walk">
@@ -36,7 +37,6 @@
     <span id="fps">-- FPS</span>
     <button id="shop-btn" class="hbtn" type="button">🛒 Tienda</button>
     <button id="collection-btn" class="hbtn" type="button">📖 Cuaderno</button>
-    <!-- NUEVO: botón de Guía en el HUD superior -->
     <button id="guide-btn" class="hbtn" type="button" title="Guía de pesca (G)">📘 Guía</button>
     <button id="sound" class="hbtn" type="button" aria-pressed="true">🔊 Sonido</button>
     <button id="audio-btn" class="hbtn" type="button" title="Volúmenes de música y efectos" aria-expanded="false" aria-controls="audio-panel">🎚</button>
@@ -80,8 +80,6 @@
     <button class="rig on" data-rig="bolla" type="button"><span>🔴</span> Bolla <kbd>2</kbd></button>
     <button class="rig" data-rig="senuelo" type="button"><span>🥄</span> Señuelo <kbd>3</kbd></button>
   </div>
-
-  <!-- ELIMINADO: #guide-badge (ahora está en hud-right como #guide-btn) -->
 
   <div id="zone-chip" class="panel"></div>
   <div id="power" class="panel"><div class="track"><div id="power-fill"></div></div></div>
@@ -179,6 +177,13 @@
         <div id="ending-body"></div>
       </div>
     </div>
+  </div>
+
+  <div id="outro" aria-live="polite">
+    <div id="outro-scrim"></div>
+    <div id="outro-stage"></div>
+    <div id="outro-fade"></div>
+    <button id="outro-skip" type="button">Saltar</button>
   </div>
 
   <div id="cine"></div>

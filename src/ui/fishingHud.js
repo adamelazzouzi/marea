@@ -42,7 +42,7 @@ export function createFishingHud({ onContinue }) {
     setLegendFight(on, stage = 1) {
       fightEl.classList.toggle('legend', on);
       fightLegendEl.classList.toggle('on', on);
-      if (on) fightLegendEl.textContent = `👑 EL REY DE LA MAREA · FASE ${stage}/${LEGEND.stages}`;
+      if (on) fightLegendEl.textContent = `👑 EL REY DE LA MAREA`;
     },
     updateFight(tension, progress, phase, overload) {
       tensionFill.style.width = `${Math.round(tension * 100)}%`;

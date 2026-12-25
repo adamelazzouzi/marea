@@ -1,12 +1,19 @@
 import { WORLD, WINDOWS, inWindow } from '../config.js';
 
 const WALK_HINT = 'WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú';
-const sailHint = (abyssUnlocked) => abyssUnlocked
-  ? 'W/S remar · A/D girar · Tab destino · L lámpara · E pescar o bajar'
-  : 'W/S remar · A/D girar · sigue las linternas · L lámpara · E pescar o bajar';
+const sailHint = (abyssUnlocked, caveOpen = false) => caveOpen
+  ? 'W/S remar · A/D girar · Tab destino (La Cueva) · L lámpara · E pescar o bajar'
+  : abyssUnlocked
+    ? 'W/S remar · A/D girar · Tab destino · L lámpara · E pescar o bajar'
+    : 'W/S remar · A/D girar · sigue las linternas · L lámpara · E pescar o bajar';
 
 // ---------- Sentarse, levantarse, navegar y dormir ----------
 export function createModes(app) {
+  function syncCaveState() {
+    app.boat.setCaveState?.(app.game.allDone, app.game.completed);
+    app.life.setCaveState?.(app.game.allDone, app.game.completed);
+  }
+
   function sitDown() {
     app.mode = 'sit';
     app.spot = 'chair';
@@ -60,6 +67,7 @@ export function createModes(app) {
     app.ui.setMode('cine');
     app.audio.play('sit');
     app.boat.setAbyssUnlocked?.(app.game.abyssUnlocked);
+    syncCaveState();
     app.boat.board();
     app.boat.freeze(true);
     const p = app.boat.seatPose();
@@ -70,7 +78,7 @@ export function createModes(app) {
         app.boat.freeze(false);
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint(sailHint(app.game.abyssUnlocked), 'normal');
+        app.ui.setHint(sailHint(app.game.abyssUnlocked, app.game.allDone && !app.game.completed), 'normal');
         app.syncHud();
         app.saveNow();
         if (!app.firstSailDone) {
@@ -106,12 +114,14 @@ export function createModes(app) {
     });
   }
 
-  // Fondear: detecta si estás en Mar Abierto ('boat') o en El Abismo ('abyss')
+  // Fondear: detecta si estás en La Cueva ('cave'), El Abismo ('abyss') o Mar Abierto ('boat')
   function sitBoat() {
+    const caveOpen = app.game.allDone && !app.game.completed;
+    const inCave = caveOpen && !!app.boat.nearCave?.();
     const inAbyss = app.game.abyssUnlocked && !!app.boat.nearAbyss?.();
     const inSea = app.boat.nearCircle();
-    if (app.mode !== 'sail' || (!inAbyss && !inSea)) return;
-    const target = inAbyss ? 'abyss' : 'boat';
+    if (app.mode !== 'sail' || (!inCave && !inAbyss && !inSea)) return;
+    const target = inCave ? 'cave' : inAbyss ? 'abyss' : 'boat';
     app.mode = 'sitBoat';
     app.spot = target;
     app.ui.setMode('cine');
@@ -136,9 +146,11 @@ export function createModes(app) {
         app.fishing.enter({ yaw: q.yaw, pitch: q.pitch });
         app.ui.setMode('fish');
         app.ui.toast(
-          target === 'abyss'
-            ? 'El Abismo: hasta 38 m · equipo Nv 7–8 y cebos abisales en la tienda (T)'
-            : 'Mar Abierto: hasta 34 m de lance y peces que no se acercan a la orilla',
+          target === 'cave'
+            ? 'La Cueva del Rey · Aquí solo aguarda un pez (prepara tu señuelo)'
+            : target === 'abyss'
+              ? 'El Abismo: hasta 38 m · equipo Nv 7–8 y cebos abisales en la tienda (T)'
+              : 'Mar Abierto: hasta 34 m de lance y peces que no se acercan a la orilla',
           'warn'
         );
         app.syncHud();
@@ -163,7 +175,7 @@ export function createModes(app) {
         app.boat.board();
         app.mode = 'sail';
         app.ui.setMode('sail');
-        app.ui.setHint(sailHint(app.game.abyssUnlocked), 'normal');
+        app.ui.setHint(sailHint(app.game.abyssUnlocked, app.game.allDone && !app.game.completed), 'normal');
         app.syncHud();
         app.saveNow();
       },
@@ -217,5 +229,5 @@ export function createModes(app) {
     });
   }
 
-  return { sitDown, standUp, boardBoat, disembarkBoat, sitBoat, standBoat, sleepBed };
+  return { sitDown, standUp, boardBoat, disembarkBoat, sitBoat, standBoat, sleepBed, syncCaveState };
 }

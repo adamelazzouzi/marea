@@ -1,30 +1,22 @@
 import { WORLD } from '../config.js';
 
-// ---------- Entrada global: teclado, clic y guardado al salir ----------
+// ---------- Controles globales ----------
 export function bindGlobalInput(app) {
-  for (const ev of ['pointerdown', 'keydown']) {
-    window.addEventListener(ev, () => app.audio.unlock(), { capture: true });
-  }
-
-  app.canvas.addEventListener('pointerdown', () => {
-    if (app.mode === 'walk' && app.started && !app.overlaysOpen() && !app.cinema.busy && !app.player.locked) {
-      app.player.lock(() => app.ui.setResume(true));
-    }
+  app.canvas.addEventListener('click', () => {
+    if (!app.started || app.mode !== 'walk' || app.overlaysOpen() || app.cinema.busy || app.outro?.active) return;
+    if (!app.player.locked) app.player.lock(() => app.ui.setResume(true));
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || !app.started) return;
+    if (e.repeat || !app.started || app.outro?.active) return;
     const tag = e.target?.tagName;
-    // Escape pasa también desde el buscador o un deslizador: si no, no cerraba nada
     const typing = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
     if (typing && e.code !== 'Escape') return;
     if (typing) e.target.blur();
     if (app.ending.isOpen) return;
 
-    // El menú nunca pisa una cinemática.
     if (e.code === 'KeyM') { if (!app.cinema.busy) app.toggleMenu(); return; }
 
-    // Escape cierra lo que esté abierto, en orden de prioridad.
     if (e.code === 'Escape') {
       if (app.ui.guideOpen) app.ui.closeGuide();
       else if (app.ui.audioOpen) app.ui.closeAudio();
@@ -34,7 +26,6 @@ export function bindGlobalInput(app) {
       return;
     }
 
-    // Con el menú de pausa abierto no se abre nada detrás.
     if (app.menu.isOpen) return;
 
     if (e.code === 'KeyG') {
@@ -43,7 +34,7 @@ export function bindGlobalInput(app) {
         if (app.mode === 'walk') app.player.lock(() => app.ui.setResume(true));
       } else {
         if (app.cinema.busy) return;
-        app.shop.close(); app.ui.closeCollection(); app.ui.closeAudio();
+        app.shop.close(); app.ui.closeCollection(true); app.ui.closeAudio();
         if (app.mode === 'walk') app.player.unlock();
         app.ui.toggleGuide();
       }
@@ -69,13 +60,12 @@ export function bindGlobalInput(app) {
         app.shop.close();
       } else {
         if (app.cinema.busy) return;
-        app.ui.closeCollection(); app.ui.closeAudio(); app.ui.closeGuide();
+        app.ui.closeCollection(true); app.ui.closeAudio(); app.ui.closeGuide();
         app.shop.toggle();
       }
       return;
     }
 
-    // El resto de teclas sí respetan overlaysOpen().
     if (app.overlaysOpen() || app.cinema.busy) return;
 
     if (e.code === 'KeyL') {
@@ -92,18 +82,21 @@ export function bindGlobalInput(app) {
 
     if (e.code === 'KeyE') {
       if (app.mode === 'fish') {
-        if (app.spot === 'boat' || app.spot === 'abyss') app.standBoat(); else app.standUp();
+        if (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') app.standBoat();
+        else app.standUp();
         return;
       }
       if (app.mode === 'sail') {
-        if (app.boat.nearAbyss?.() || app.boat.nearCircle()) app.sitBoat();
+        if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) app.sitBoat();
         else if (app.boat.nearMooring()) app.disembarkBoat();
         else {
           app.audio.play('deny');
           app.ui.toast(
-            app.game.abyssUnlocked
-              ? 'Acércate a Mar Abierto o a El Abismo para pescar, o al muelle para bajar'
-              : 'Acércate a la zona de pesca para pescar, o al muelle para bajar',
+            app.game.allDone && !app.game.completed
+              ? 'Acércate a Mar Abierto, El Abismo o La Cueva del Rey para pescar'
+              : app.game.abyssUnlocked
+                ? 'Acércate a Mar Abierto o a El Abismo para pescar, o al muelle para bajar'
+                : 'Acércate a la zona de pesca para pescar, o al muelle para bajar',
             'warn'
           );
         }

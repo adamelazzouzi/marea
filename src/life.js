@@ -135,6 +135,7 @@ export function createLife(scene) {
 
   return {
     isRock: route.isRock,
+    setCaveState: route.setCaveState,
     update(dt, t, lure) {
       route.update(t);
       for (const g of gulls) {

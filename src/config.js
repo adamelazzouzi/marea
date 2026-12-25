@@ -52,6 +52,7 @@ export const WORLD = {
   seaSpot: { x: 10, z: -52, r: 7 },
   abyssSpot: { x: 22, z: -148, r: 8 },
   caveSpot: { x: 31, z: -219 },
+  cavePool: { x: 36, z: -261, r: 7.5 },
   boatSeat: { dx: 0, dy: 1.02, dz: 0.16, pitch: -0.07 },
 };
 export const LANE = [
@@ -60,14 +61,17 @@ export const LANE = [
   { x: WORLD.seaSpot.x, z: WORLD.seaSpot.z },
   { x: 16, z: -100 },
   { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z },
+  { x: WORLD.caveSpot.x, z: WORLD.caveSpot.z },
+  { x: WORLD.cavePool.x, z: WORLD.cavePool.z },
 ];
 export const LANE_SEA_COUNT = 3;
+export const LANE_ABYSS_COUNT = 5;
 export const SAIL = {
   accel: 3.6, reverse: 1.8, drag: 0.8,
   maxSpeed: 7.6, maxReverse: 2.6,
   turn: 1.7, gripMin: 0.6,
   hull: 0.85, minDepth: -0.05,
-  laneHalf: 9, bounds: 185, oarEvery: 0.9,
+  laneHalf: 9, bounds: 295, oarEvery: 0.9,
 };
 export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'board', 'disembark', 'sitBoat', 'standBoat']);
 
@@ -101,7 +105,13 @@ export const ZONES = [
     tag: 'Fosa negra', desc: 'Con la barca, al fondo del canal · techo 38 m',
     mood: 'El fondo negro, donde el agua ya no devuelve la luz. Aquí mandan el equipo abisal y los cebos bioluminiscentes.' },
 ];
-export const zoneById = (id) => ZONES.find((z) => z.id === id) ?? ZONES[0];
+export const CAVE_ZONE = {
+  id: 'cueva', name: 'La Cueva del Rey', short: 'Cueva', icon: '👑',
+  color: '#ffd54a', accent: '#ff9a3c', spot: 'cave', reach: 38,
+  tag: 'Santuario sumergido', desc: 'Solo con la barca y señuelo · un único pez',
+  mood: 'Una cámara circular de basalto bajo un tragaluz dorado. Aquí no hay banco: solo espera el Rey de la Marea.',
+};
+export const zoneById = (id) => (id === 'cueva' ? CAVE_ZONE : ZONES.find((z) => z.id === id) ?? ZONES[0]);
 
 // ---------- Lanzamiento ----------
 export const CAST = {
@@ -258,9 +268,9 @@ export const FIGHT = {
   },
   fondo: { fakeWindow: 0.4, biteWindow: 1.4 },
   legend: {
-    strength: 1.9,
-    restMul: 1.15, pullMul: 0.85, reelMul: 0.95, drainMul: 0.8,
-    surgeTension: 0.16, surgeCap: 0.62,
+    strength: 2.85,
+    restMul: 0.90, pullMul: 1.20, reelMul: 0.90, drainMul: 1.15,
+    surgeTension: 0.14, surgeChance: 0.52,
   },
 };
 
@@ -455,10 +465,10 @@ export const SPECIES = [
   { id: 'tiburon', name: 'Tiburón Azul', rarity: 'muyraro', window: 'madrugada', baits: ['jig_abisal'], rig: 'senuelo', reqRod: 8, reqReel: 8, reqLine: 8,
     color: 0x4a6a8a, belly: 0xd0dce4, fin: 0x2a4a6a, len: 2.10, height: 0.44, width: 0.32, minCm: 180, maxCm: 320, value: 320, density: 14, power: 2.55, zones: { abismo: 6 },
     note: 'Índigo por arriba, blanco por abajo. La prueba definitiva de la fosa.' },
-  // ===== LA LEYENDA (próximamente) =====
-  { id: 'rey', name: 'Rey de la Marea', rarity: 'legendario', window: 'noche', baits: ['luminoso'], rig: 'senuelo', reqRod: 4, reqReel: 4, reqLine: 4,
-    color: 0xffd54a, belly: 0xfff0c0, fin: 0xff9a3c, len: 1.50, height: 0.55, width: 0.32, minCm: 200, maxCm: 260, value: 500, density: 18, power: 1.9, zones: {}, legend: true,
-    note: 'Cuarenta años sin salir del agua. El farero dice que sigue ahí abajo.' },
+  // ===== LA CUEVA DEL REY (60/60) =====
+  { id: 'rey', name: 'Rey de la Marea', rarity: 'legendario', window: null, baits: null, rig: 'senuelo', reqRod: 8, reqReel: 8, reqLine: 8,
+    color: 0xffd54a, belly: 0xfff0c0, fin: 0xff9a3c, len: 2.10, height: 0.68, width: 0.38, minCm: 280, maxCm: 360, value: 900, density: 18, power: 2.85, zones: {}, legend: true,
+    note: 'Cuarenta años bajo el tragaluz dorado de la cueva. Solo acude a un señuelo, y no perdona un descuido.' },
 ];
 export function speciesZone(sp) {
   if ((sp.zones?.orilla ?? 0) > 0) return 'orilla';

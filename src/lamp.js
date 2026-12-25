@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { WORLD, WAVES } from './config.js';
 
 // ---------- Lámpara del farero (tecla L) ----------
-// Un solo sistema con 5 comportamientos según dónde estés:
+// Un solo sistema con 6 comportamientos según dónde estés:
 // - walk:        farol de mano visible junto a la cámara (luz cálida portátil)
 // - sail:        foco de proa náutico (haz largo + estela sobre las olas)
 // - fishChair:   farol del muelle enfocado a la boya (+12% picada nocturna)
 // - fishBoat:    lámpara de candil turquesa (+22% picada nocturna en mar abierto)
 // - fishAbyss:   candil abisal violeta-cian (+28% picada nocturna en El Abismo)
+// - fishCave:    candil dorado sobre la poza del Rey
 //
 // OPTIMIZACIÓN: comparte UN PointLight, UN SpotLight y UNA malla de brillo sobre
 // el agua (que sigue WAVES exactamente) para no añadir coste extra por modo.
@@ -143,6 +144,7 @@ export function createLampSystem(app) {
     if (app.mode === 'walk') return 'walk';
     if (app.mode === 'sail') return 'sail';
     if (app.mode === 'fish') {
+      if (app.spot === 'cave') return 'fishCave';
       if (app.spot === 'abyss') return 'fishAbyss';
       if (app.spot === 'boat') return 'fishBoat';
       return 'fishChair';
@@ -163,6 +165,7 @@ export function createLampSystem(app) {
       fishChair: on ? '🪔 Farol del muelle encendido · atrae picadas (+12% de noche)' : 'Farol del muelle apagado',
       fishBoat: on ? '💡 Lámpara de candil encendida · atrae peces (+22% de noche)' : 'Lámpara de candil apagada',
       fishAbyss: on ? '🔮 Candil abisal encendido · atrae especies de la fosa (+28% de noche)' : 'Candil abisal apagado',
+      fishCave: on ? '👑 Candil dorado encendido · ilumina la poza del Rey' : 'Candil dorado apagado',
     }[m];
     if (msg) app.ui.toast(msg, on ? 'normal' : 'warn');
   }
@@ -186,8 +189,10 @@ export function createLampSystem(app) {
 
     const m = modeLabel();
     const flicker = 1 + Math.sin(t * 9.8) * 0.05 + Math.sin(t * 21.7) * 0.025;
-    // En la penumbra abisal la lámpara luce fuerte incluso durante horas de día
-    const gloom = Math.max(night, (app.daynight?.abyss ?? 0) * 0.82);
+    // En la penumbra abisal y dentro de la cueva la lámpara luce fuerte incluso de día
+    const gloom = m === 'fishCave'
+      ? Math.max(night, 0.85)
+      : Math.max(night, (app.daynight?.abyss ?? 0) * 0.82);
     const power = 0.28 + gloom * 0.72;
 
     if (m === 'walk') {
@@ -307,7 +312,8 @@ export function createLampSystem(app) {
       return;
     }
 
-    if (m === 'fishBoat' || m === 'fishAbyss') {
+    if (m === 'fishBoat' || m === 'fishAbyss' || m === 'fishCave') {
+      const cave = m === 'fishCave';
       const abyss = m === 'fishAbyss';
       const pose = app.boat.pose();
       const fx = -Math.sin(pose.heading), fz = -Math.cos(pose.heading);
@@ -315,38 +321,42 @@ export function createLampSystem(app) {
       _candilWorld.copy(_candilLocal).applyMatrix4(boat.matrixWorld);
 
       const lure = app.fishing.lure;
-      const tx = lure ? THREE.MathUtils.lerp(pose.x + fx * 3.0, lure.x, 0.55) : pose.x + fx * 3.8;
-      const tz = lure ? THREE.MathUtils.lerp(pose.z + fz * 3.0, lure.z, 0.55) : pose.z + fz * 3.8;
+      const baseX = cave && WORLD.cavePool ? WORLD.cavePool.x : pose.x + fx * 3.8;
+      const baseZ = cave && WORLD.cavePool ? WORLD.cavePool.z : pose.z + fz * 3.8;
+      const tx = lure ? THREE.MathUtils.lerp(baseX, lure.x, 0.55) : baseX;
+      const tz = lure ? THREE.MathUtils.lerp(baseZ, lure.z, 0.55) : baseZ;
 
-      fillLight.color.setHex(abyss ? 0xb46aff : 0x52e6d6);
-      fillLight.distance = abyss ? 16 : 13;
+      fillLight.color.setHex(cave ? 0xffd268 : abyss ? 0xb46aff : 0x52e6d6);
+      fillLight.distance = cave ? 18 : abyss ? 16 : 13;
       fillLight.position.set(_candilWorld.x, _candilWorld.y + 0.28, _candilWorld.z);
-      fillLight.intensity = (abyss ? 2.6 : 2.2) * power * flicker;
+      fillLight.intensity = (cave ? 2.8 : abyss ? 2.6 : 2.2) * power * flicker;
 
-      beamLight.color.setHex(abyss ? 0x9078ff : 0x46e6d4);
-      beamLight.distance = abyss ? 34 : 30;
-      beamLight.angle = abyss ? 0.84 : 0.78;
-      beamLight.penumbra = 0.75;
+      beamLight.color.setHex(cave ? 0xffdc80 : abyss ? 0x9078ff : 0x46e6d4);
+      beamLight.distance = cave ? 36 : abyss ? 34 : 30;
+      beamLight.angle = cave ? 0.86 : abyss ? 0.84 : 0.78;
+      beamLight.penumbra = cave ? 0.72 : 0.75;
       beamLight.position.set(_candilWorld.x, _candilWorld.y + 0.55, _candilWorld.z);
       beamLight.target.position.set(tx, -0.2, tz);
-      beamLight.intensity = (abyss ? 3.3 : 2.8) * power * flicker;
+      beamLight.intensity = (cave ? 3.5 : abyss ? 3.3 : 2.8) * power * flicker;
 
       if (bowBeam) bowBeam.visible = false;
       if (bowLamp) bowLamp.material.emissiveIntensity = 0;
       if (candilLamp) {
-        candilLamp.material.emissive.setHex(abyss ? 0xc468ff : 0x46e6d4);
+        candilLamp.material.emissive.setHex(cave ? 0xffd54a : abyss ? 0xc468ff : 0x46e6d4);
         candilLamp.material.emissiveIntensity = 1.9 + gloom * 1.5;
       }
 
       pool.mesh.visible = true;
       pool.mesh.position.set(tx, 0, tz);
       pool.mesh.rotation.y = 0;
-      const size = lure ? (abyss ? 15.0 : 13.5) : (abyss ? 17.0 : 15.0);
+      const size = lure
+        ? (cave ? 15.5 : abyss ? 15.0 : 13.5)
+        : (cave ? 17.5 : abyss ? 17.0 : 15.0);
       pool.mesh.scale.set(size, 1, size);
       pool.uniforms.uTime.value = t;
       pool.uniforms.uShape.value = 0;
-      pool.uniforms.uColor.value.copy(_poolColor.setHex(abyss ? 0xb46aff : 0x46e6d4));
-      pool.uniforms.uStrength.value = ((abyss ? 0.20 : 0.16) + gloom * (abyss ? 0.54 : 0.50)) * flicker;
+      pool.uniforms.uColor.value.copy(_poolColor.setHex(cave ? 0xffd54a : abyss ? 0xb46aff : 0x46e6d4));
+      pool.uniforms.uStrength.value = ((cave ? 0.22 : abyss ? 0.20 : 0.16) + gloom * (cave ? 0.52 : abyss ? 0.54 : 0.50)) * flicker;
     }
   }
 

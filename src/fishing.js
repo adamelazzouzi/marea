@@ -60,13 +60,21 @@ export function createFishing({
     reel: 'Recobrando…',
     catch: 'Clic o Espacio para continuar',
   };
+  const HINT_CAVE_IDLE = 'Mantén clic o Espacio para lanzar el señuelo · C cuaderno · E salir';
+  const HINT_LEGEND_FIGHT = '¡Rey de la Marea! Mantén para recobrar · suelta en sus saltos dorados';
   const HINT_FONDO = 'No claves en los toquecitos: espera a que la veleta se hunda · clic recobra';
   const HINT_LANDED = '¡Pez capturado! Espera un momento…';
 
   function setRig(id) {
     if (S.state !== 'idle') return;
     const rig = rigById(id);
-    if (!rig || rig.id === S.rig) return;
+    if (!rig) return;
+    if (getZone().id === 'cueva' && rig.id !== 'senuelo') {
+      audio.play('deny');
+      ui.toast('En La Cueva del Rey solo sirve el señuelo', 'warn');
+      return;
+    }
+    if (rig.id === S.rig) return;
     S.rig = rig.id;
     ui.setRig(rig.id);
     audio.play('ui');
@@ -111,6 +119,12 @@ export function createFishing({
   // Se comprueba todo ANTES de cargar: no se paga un cebo que no puede pescar
   function startCharge() {
     const g = getGear();
+    const zone = getZone();
+    const isCave = zone.id === 'cueva';
+    if (isCave && S.rig !== 'senuelo') {
+      S.rig = 'senuelo';
+      ui.setRig('senuelo');
+    }
     if (S.rig === 'senuelo' && g.rod.level < 2) {
       audio.play('deny');
       ui.toast('Necesitas caña nivel 2 para usar el señuelo: mejórala en la tienda (T)', 'bad');
@@ -118,10 +132,15 @@ export function createFishing({
     }
     if (!g.bait.rigs?.includes(S.rig)) {
       audio.play('deny');
-      ui.toast(`${g.bait.name} no vale para ${rigById(S.rig).name}`, 'bad');
+      ui.toast(
+        isCave
+          ? `${g.bait.name} no es un señuelo: elige cucharilla, vinilo, popper, luminoso o jig abisal (T)`
+          : `${g.bait.name} no vale para ${rigById(S.rig).name}`,
+        'bad',
+      );
       return;
     }
-    if (!anyCatchable(getZone().id, g.bait.id, getHour(), S.rig)) {
+    if (!isCave && !anyCatchable(zone.id, g.bait.id, getHour(), S.rig)) {
       audio.play('deny');
       ui.toast('Ahora mismo nada pica así: cambia de cebo o aparejo, o espera otra hora', 'warn');
       return;
@@ -212,7 +231,7 @@ export function createFishing({
     S.rodKick = Math.max(0, S.rodKick - dt * 3);
     rod.rotation.x += (rp - rod.rotation.x) * (1 - Math.exp(-14 * dt));
     const pulling = S.state === 'fight' && S.fightPhase === 'pull';
-    S.shake = pulling ? 0.005 : 0;
+    S.shake = pulling ? (S.legendFight ? 0.0085 : 0.005) : 0;
     camera.rotation.z = Math.sin(t * 40) * S.shake;
     camera.updateMatrixWorld();
     tip.getWorldPosition(_tip);
@@ -250,7 +269,12 @@ export function createFishing({
         if (S.rig === 'senuelo') {
           audio.play('escape');
           ui.bite(false);
-          ui.toast('Se fue tras el señuelo… síguele trabajando', 'warn');
+          ui.toast(
+            S.landedZone?.id === 'cueva'
+              ? 'El Rey soltó el señuelo… vuelve a tentarlo'
+              : 'Se fue tras el señuelo… síguele trabajando',
+            'warn',
+          );
           startLureView();
         } else missed();
       }
@@ -295,6 +319,8 @@ export function createFishing({
     ui.setFight(S.state === 'fight');
     let hint = HINTS[S.state];
     if (S.state === 'catch' && !S.cardShown) hint = HINT_LANDED;
+    else if (S.state === 'idle' && getZone().id === 'cueva') hint = HINT_CAVE_IDLE;
+    else if (S.state === 'fight' && S.legendFight) hint = HINT_LEGEND_FIGHT;
     else if (S.state === 'wait' && S.rig === 'fondo') hint = HINT_FONDO;
     ui.setHint(hint, S.state === 'bite' ? 'bite' : 'normal');
   }
@@ -306,6 +332,7 @@ export function createFishing({
     enter(pose) {
       S.active = true;
       this.reset();
+      if (getZone().id === 'cueva') S.rig = 'senuelo';
       rod.visible = true;
       S.rodLift = 1;
       ui.setRig(S.rig);

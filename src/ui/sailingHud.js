@@ -1,7 +1,7 @@
 import { $ } from './format.js';
 
 // ---------- HUD de navegación ----------
-// Muestra velocidad, flecha al destino activo (Mar Abierto, El Abismo o Muelle)
+// Muestra velocidad, flecha al destino activo (La Cueva, El Abismo, Mar Abierto o Muelle)
 // y distancia al amarre. Solo toca el DOM cuando cambia algún valor.
 export function createSailingHud() {
   const el = $('sail');
@@ -16,7 +16,7 @@ export function createSailingHud() {
 
   return {
     setSail(info) {
-      if (!info) { el.classList.remove('on', 'abyss'); last = ''; return; }
+      if (!info) { el.classList.remove('on', 'abyss', 'cave'); last = ''; return; }
       el.classList.add('on');
       const spd = Math.abs(info.speed);
       const label = info.label ?? '🎯 Zona de pesca';
@@ -26,6 +26,7 @@ export function createSailingHud() {
       last = key;
       if (labelEl) labelEl.textContent = label;
       el.classList.toggle('abyss', targetId === 'abyss');
+      el.classList.toggle('cave', targetId === 'cave');
       speedEl.textContent = `${spd.toFixed(1).replace('.', ',')} m/s`;
       fillEl.style.width = `${Math.min(100, (spd / 7.6) * 100)}%`;
       distEl.textContent = `${Math.round(info.circle)} m`;

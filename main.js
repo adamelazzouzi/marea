@@ -1,4 +1,4 @@
-import { DEFAULT_QUALITY, TIME, WORLD, SPECIES, isAvailable } from './src/config.js';
+import { DEFAULT_QUALITY, TIME, WORLD, SPECIES, TOTAL_SPECIES, isAvailable } from './src/config.js';
 import { createStage } from './src/scene.js';
 import { createWater } from './src/water.js';
 import { createIsland } from './src/island.js';
@@ -6,6 +6,7 @@ import { createBoatController } from './src/boat.js';
 import { createLampSystem } from './src/lamp.js';
 import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
+import { createOutro } from './src/outro.js';
 import { DayNight } from './src/daynight.js';
 import { createLife } from './src/life.js';
 import { createWildlife } from './src/wildlife.js';
@@ -50,7 +51,6 @@ app.particles = createParticles(app.stage.scene);
 app.wildlife = createWildlife({
   scene: app.stage.scene, camera: app.stage.camera, renderer: app.stage.renderer,
   particles: app.particles, audio: app.audio,
-  // Agua de verdad: ni tierra ni rocas
   isWater: (x, z) => app.island.groundAt(x, z) < 0.12 && !app.life.isRock(x, z),
 });
 app.daynight = new DayNight({
@@ -63,6 +63,36 @@ app.daynight = new DayNight({
   },
   onBell: () => app.audio.play('bell'),
 });
+
+const outroStats = () => ({
+  day: app.game.day,
+  catches: app.game.catches,
+  species: app.registered() + (app.game.collection.has('rey') ? 1 : 0),
+  total: TOTAL_SPECIES,
+  earned: app.game.earned,
+  best: app.game.best,
+  playtime: app.game.playtime,
+  rey: app.game.rey ?? { cm: 0, kg: 0 },
+});
+
+function launchOutro() {
+  app.outro.start(outroStats(), () => {
+    app.boat.setCaveState?.(true, true);
+    app.life.setCaveState?.(true, true);
+    app.boat.moor();
+    app.spot = 'chair';
+    app.mode = 'walk';
+    app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
+    app.started = false;
+    app.ui.setMode('walk');
+    app.syncHud();
+    app.saveNow();
+    app.music.set('menu');
+    app.menu.showStart(app.menuInfo());
+  });
+}
+app.launchOutro = launchOutro;
+
 app.ui = createUI({
   onQuality: (q) => { app.applyQuality(q); app.saveNow(); },
   onSound: () => {
@@ -77,17 +107,22 @@ app.ui = createUI({
     if (sample) app.audio.play('ui');
   },
   onCollection: () => {
-    // El cuaderno nunca se abre encima de la tienda
     app.shop.close();
-    // Remando ya estás en el mar o en El Abismo, aunque aún no te hayas sentado a pescar
     const spot = app.mode === 'sail'
-      ? (app.boat.nearAbyss?.() ? 'abyss' : 'boat')
+      ? (app.boat.nearCave?.() ? 'cave' : app.boat.nearAbyss?.() ? 'abyss' : 'boat')
       : app.spot;
     app.ui.renderCollection(app.game, app.daynight.hour, spot);
   },
+  onCollectionClose: () => {
+    if (app.pendingJournalOutro && !app.loading && !app.menu.isOpen && !app.outro.active) {
+      app.pendingJournalOutro = false;
+      app.saveNow();
+      launchOutro();
+    }
+  },
   onContinue: () => app.fishing?.dismissCatch(),
-  onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(); app.ui.closeAudio(); app.shop?.toggle(); } },
-  onMenu: () => { if (app.started) app.toggleMenu(); },
+  onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(true); app.ui.closeAudio(); app.shop?.toggle(); } },
+  onMenu: () => { if (app.started && !app.outro.active) app.toggleMenu(); },
   onSpeed: (s) => { app.speedKey = TIME.speeds[s] !== undefined ? s : TIME.defaultSpeed; app.saveNow(); },
   onRig: (id) => app.fishing?.setRig(id),
 });
@@ -97,10 +132,7 @@ app.shop = createShop({
   toast: (msg, kind) => app.ui.toast(msg, kind),
   onChange: () => { app.syncHud(); app.saveNow(); },
 });
-// El botón de la guía tampoco la abre encima de la tienda
 document.getElementById('guide-btn').addEventListener('click', () => app.shop.close());
-// 1, 2 y 3 no cambian el aparejo con un panel abierto (ni al escribir en el buscador).
-// Se escucha en fase de captura para llegar antes que la pesca.
 window.addEventListener('keydown', (e) => {
   if (/^(Digit|Numpad)[123]$/.test(e.code) && app.overlaysOpen()) e.stopImmediatePropagation();
 }, true);
@@ -119,9 +151,8 @@ app.menu = createMenu({
     app.started = true;
     app.menu.close();
     app.music.set('game');
-    // En la vista del señuelo la cámara está arriba: no se toca
     const lureCam = app.mode === 'fish' && app.fishing.cameraOverride;
-    if (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss'))) {
+    if (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave'))) {
       if (!lureCam) {
         const p = app.boat.seatPose();
         app.stage.camera.position.set(p.x, p.y, p.z);
@@ -138,10 +169,11 @@ app.menu = createMenu({
   onExport: app.doExport,
   onImport: app.doImport,
   onNew: () => app.newGame(),
-  onEnding: () => { app.menu.close(); app.showEnding(); },
+  onEnding: () => { app.menu.close(); launchOutro(); },
   onSoundChange: () => app.syncAudioUI(),
 });
 app.cinema = createCinema({ camera: app.stage.camera, ui: app.ui });
+app.outro = createOutro({ app, camera: app.stage.camera });
 app.player = createPlayer({
   camera: app.stage.camera,
   canvas: app.canvas,
@@ -149,16 +181,17 @@ app.player = createPlayer({
   audio: app.audio,
   onLock: (locked) => {
     app.ui.setCrosshair(locked && app.mode === 'walk');
-    app.ui.setResume(!locked && app.mode === 'walk' && app.started && !app.overlaysOpen() && !app.cinema.busy);
+    app.ui.setResume(!locked && app.mode === 'walk' && app.started && !app.overlaysOpen() && !app.cinema.busy && !app.outro.active);
   },
 });
 app.fishing = createFishing({
   stage: app.stage, ui: app.ui, audio: app.audio, particles: app.particles,
   onCatch: app.onCatch,
   onDismiss: () => {
-    if (app.pendingEnding) {
-      app.pendingEnding = false;
-      app.showEnding();
+    if (app.pendingJournalOutro) {
+      app.audio.play('unlock');
+      app.syncHud();
+      app.ui.toast('📖 ¡Rey de la Marea registrado (60/60)! Abre el cuaderno (C) para verlo', 'warn');
     }
   },
   onCast: app.onCast,
@@ -168,7 +201,7 @@ app.fishing = createFishing({
   getZone: () => app.currentZone(),
   isLampOn: () => app.lampOn,
   getNight: () => app.daynight.night,
-  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy,
+  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active,
 });
 app.lamp = createLampSystem(app);
 bindGlobalInput(app);
@@ -181,14 +214,16 @@ app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw,
 if (saved) app.applyData(saved);
 else app.syncHud();
 const savedSpecies = saved
-  ? SPECIES.filter((s) => isAvailable(s) && saved.collection.some(([id]) => id === s.id)).length
+  ? SPECIES.filter((s) => (isAvailable(s) || s.legend) && saved.collection.some(([id]) => id === s.id)).length
   : 0;
 showSplash(app.music.whenReady('menu')).then(() => {
   app.menu.showStart(saved ? {
     day: saved.day,
     coins: saved.coins,
     species: savedSpecies,
-    completed: saved.allDone || saved.completed,
+    allDone: saved.allDone,
+    completed: saved.completed,
+    rey: saved.rey,
     savedAt: saved.savedAt,
   } : null);
   app.music.set('menu');

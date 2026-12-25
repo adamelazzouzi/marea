@@ -1,5 +1,5 @@
 import { CAST, FIGHT, waveHeight } from '../config.js';
-import { rollCatch } from '../fish.js';
+import { rollCatch, rollLegend } from '../fish.js';
 
 // ---------- Caída, espera y picada ----------
 // Bolla: corcho que se hunde. Fondo: toques falsos + veleta que se hunde.
@@ -92,9 +92,13 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     if (S.waitT >= S.biteAt) startBite();
   }
 
-  // Sortea el pez. Si nada encaja, recoge el sedal y avisa.
+  // Sortea el pez. En La Cueva del Rey siempre acude el Rey de la Marea.
   function pickFish() {
     const zone = S.landedZone ?? getZone();
+    if (zone.id === 'cueva') {
+      S.pendingCatch = rollLegend();
+      return true;
+    }
     const test = rollCatch(zone.id, S.activeGear.bait, getHour(), getCaught(), 0, S.rig);
     if (!test) {
       audio.play('escape');
@@ -119,10 +123,12 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
 
   function startBiteFromLure() {
     if (!pickFish()) return;
+    const isLegend = !!S.pendingCatch?.sp?.legend;
     S.state = 'bite';
-    S.biteT = 0.9;
-    ui.bite(true, false);
-    audio.play('hook');
+    S.biteT = isLegend ? 1.1 : 0.9;
+    ui.bite(true, isLegend);
+    audio.play(isLegend ? 'bite' : 'hook');
+    if (isLegend) ui.toast('¡El Rey de la Marea muerde! ¡Clava ahora!', 'warn');
   }
 
   function scareFondo() {

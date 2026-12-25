@@ -10,7 +10,7 @@ const TOAST_MS = 3400;
 
 // ---------- Interfaz ----------
 export function createUI({
-  onQuality, onSound, onCollection, onContinue, onShop, onSpeed, onMenu,
+  onQuality, onSound, onCollection, onCollectionClose, onContinue, onShop, onSpeed, onMenu,
   onMusicVolume, onSfxVolume, onRig,
 }) {
   const coinsEl = $('coins');
@@ -31,13 +31,12 @@ export function createUI({
   const cineEl = $('cine');
   const fadeEl = $('fade');
 
-  const collection = createCollection({ onCollection });
+  const collection = createCollection({ onCollection, onCollectionClose });
   const audio = createAudioPanel({ onSound, onMusicVolume, onSfxVolume });
   const fishingHud = createFishingHud({ onContinue });
   const sailingHud = createSailingHud();
   const guide = createGuide();
 
-  // ---------- Selectores ----------
   qualityEl.innerHTML = Object.entries(QUALITY)
     .map(([key, q]) => `<option value="${key}">${q.label}</option>`)
     .join('');
@@ -50,7 +49,7 @@ export function createUI({
       if (guide.isOpen) {
         guide.close();
       } else {
-        collection.closeCollection();
+        collection.closeCollection(true);
         audio.closeAudio();
         guide.toggle();
       }
@@ -63,7 +62,7 @@ export function createUI({
   });
 
   $('shop-btn').addEventListener('click', () => {
-    collection.closeCollection();
+    collection.closeCollection(true);
     audio.closeAudio();
     guide.close();
     onShop();
@@ -75,12 +74,10 @@ export function createUI({
     el.addEventListener('click', () => onRig?.(el.dataset.rig));
   });
 
-  // ---------- Estado interno para evitar escrituras redundantes ----------
   let lastHint = '';
   let lastH = -1, lastM = -1, lastIcon = '', lastDay = -1;
   let saveTimer = 0;
 
-  // ---------- Avisos flotantes ----------
   const queue = [];
   let current = null;
   let busy = false;
@@ -104,7 +101,6 @@ export function createUI({
     showToast(current.msg, current.kind);
   }
 
-  // ---------- Acciones de modo y visibilidad ----------
   function setMode(mode) {
     document.body.dataset.mode = mode;
     if (mode !== 'walk') {
@@ -140,7 +136,6 @@ export function createUI({
     });
   }
 
-  // ---------- API pública ----------
   return {
     get collectionOpen() { return collection.isOpen; },
     get audioOpen() { return audio.isOpen; },
@@ -173,9 +168,9 @@ export function createUI({
 
     setCoins(n) { coinsEl.textContent = `🪙 ${fmt.format(n)}`; },
 
-    setStats(catches, species) {
-      const hunted = Math.min(species, CATCHABLE_SPECIES);
-      statEl.innerHTML = `<b>${catches}</b> capturas · <b>${hunted}/${CATCHABLE_SPECIES}</b> especies`;
+    setStats(catches, species, total = CATCHABLE_SPECIES) {
+      const hunted = Math.min(species, total);
+      statEl.innerHTML = `<b>${catches}</b> capturas · <b>${hunted}/${total}</b> especies`;
     },
 
     setGear({ rod, reel, line, bait }) {
@@ -196,8 +191,18 @@ export function createUI({
     },
 
     setZoneProgress(shore, sea, abyss, game, spot = 'chair') {
+      if (game.completed) {
+        goalEl.innerHTML = '👑 <b>60/60 completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.';
+        goalEl.classList.add('done');
+        return;
+      }
+      if (spot === 'cave') {
+        goalEl.innerHTML = '👑 <b>La Cueva del Rey</b> · solo señuelo';
+        goalEl.classList.remove('done');
+        return;
+      }
       if (game.allDone) {
-        goalEl.innerHTML = '🏁 <b>59/59 completado.</b> El Rey de la Marea despertará en la próxima actualización.';
+        goalEl.innerHTML = '👑 <b>59/59 completado.</b> La Cueva del Rey está abierta al norte del Abismo.';
         goalEl.classList.add('done');
         return;
       }
