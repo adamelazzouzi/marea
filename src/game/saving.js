@@ -22,7 +22,7 @@ export function createSaving(app) {
   });
 
   function saveNow(manual = false) {
-    if (!app.started || app.loading || app.cinema.busy || app.outro?.active) return false;
+    if (!app.started || app.loading || app.cinema.busy || app.outro?.active || app.intro?.active) return false;
     const ok = writeLocal(app.snap());
     if (ok) {
       app.ui.setSaved();
@@ -187,10 +187,16 @@ export function createSaving(app) {
     app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú', 'walk');
     app.loading = false;
     app.started = true;
-    app.menu.close();
-    app.music.set('game');
     app.syncHud();
     app.saveNow();
+
+    if (app.launchIntro) {
+      app.launchIntro();
+      return;
+    }
+
+    app.menu.close();
+    app.music.set('game');
     app.audio.play('unlock');
     app.ui.toast('Despiertas en tu choza. El muelle te espera al sur.', 'warn');
     app.player.lock(() => app.ui.setResume(true));

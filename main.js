@@ -6,6 +6,7 @@ import { createBoatController } from './src/boat.js';
 import { createLampSystem } from './src/lamp.js';
 import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
+import { createIntro } from './src/intro.js';
 import { createOutro } from './src/outro.js';
 import { DayNight } from './src/daynight.js';
 import { createLife } from './src/life.js';
@@ -76,6 +77,7 @@ const outroStats = () => ({
 });
 
 function launchOutro() {
+  if (app.intro.active || app.outro.active) return;
   app.outro.start(outroStats(), () => {
     app.boat.setCaveState?.(true, true);
     app.life.setCaveState?.(true, true);
@@ -92,6 +94,31 @@ function launchOutro() {
   });
 }
 app.launchOutro = launchOutro;
+
+function launchIntro() {
+  if (app.intro.active || app.outro.active) return;
+  app.started = true;
+  app.menu.close();
+  app.ui.setResume(false);
+  app.ui.setPrompt(null);
+  app.ui.setSail(null);
+  app.player.unlock();
+  app.intro.start({
+    onDone: () => {
+      app.mode = 'walk';
+      app.spot = 'chair';
+      app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
+      app.player.syncCamera();
+      app.ui.setMode('walk');
+      app.syncHud();
+      app.saveNow();
+      app.audio.play('unlock');
+      app.ui.toast('Despiertas en tu choza. El muelle te espera al sur.', 'warn');
+      app.player.lock(() => app.ui.setResume(true));
+    },
+  });
+}
+app.launchIntro = launchIntro;
 
 app.ui = createUI({
   onQuality: (q) => { app.applyQuality(q); app.saveNow(); },
@@ -114,7 +141,7 @@ app.ui = createUI({
     app.ui.renderCollection(app.game, app.daynight.hour, spot);
   },
   onCollectionClose: () => {
-    if (app.pendingJournalOutro && !app.loading && !app.menu.isOpen && !app.outro.active) {
+    if (app.pendingJournalOutro && !app.loading && !app.menu.isOpen && !app.outro.active && !app.intro.active) {
       app.pendingJournalOutro = false;
       app.saveNow();
       launchOutro();
@@ -122,7 +149,7 @@ app.ui = createUI({
   },
   onContinue: () => app.fishing?.dismissCatch(),
   onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(true); app.ui.closeAudio(); app.shop?.toggle(); } },
-  onMenu: () => { if (app.started && !app.outro.active) app.toggleMenu(); },
+  onMenu: () => { if (app.started && !app.outro.active && !app.intro.active) app.toggleMenu(); },
   onSpeed: (s) => { app.speedKey = TIME.speeds[s] !== undefined ? s : TIME.defaultSpeed; app.saveNow(); },
   onRig: (id) => app.fishing?.setRig(id),
 });
@@ -146,7 +173,7 @@ app.ending = createEnding({
 app.menu = createMenu({
   sound: app.audio,
   onOpen: () => { app.music.set(app.started ? 'none' : 'menu'); },
-  onClose: () => { if (app.started) app.music.set('game'); },
+  onClose: () => { if (app.started && !app.intro?.active) app.music.set('game'); },
   onContinue: () => {
     app.started = true;
     app.menu.close();
@@ -173,6 +200,12 @@ app.menu = createMenu({
   onSoundChange: () => app.syncAudioUI(),
 });
 app.cinema = createCinema({ camera: app.stage.camera, ui: app.ui });
+app.intro = createIntro({
+  camera: app.stage.camera,
+  music: app.music,
+  boat: app.boat,
+  boatMesh: app.stage.boat,
+});
 app.outro = createOutro({ app, camera: app.stage.camera });
 app.player = createPlayer({
   camera: app.stage.camera,
@@ -180,8 +213,8 @@ app.player = createPlayer({
   island: app.island,
   audio: app.audio,
   onLock: (locked) => {
-    app.ui.setCrosshair(locked && app.mode === 'walk');
-    app.ui.setResume(!locked && app.mode === 'walk' && app.started && !app.overlaysOpen() && !app.cinema.busy && !app.outro.active);
+    app.ui.setCrosshair(locked && app.mode === 'walk' && !app.intro.active);
+    app.ui.setResume(!locked && app.mode === 'walk' && app.started && !app.overlaysOpen() && !app.cinema.busy && !app.outro.active && !app.intro.active);
   },
 });
 app.fishing = createFishing({
@@ -201,7 +234,7 @@ app.fishing = createFishing({
   getZone: () => app.currentZone(),
   isLampOn: () => app.lampOn,
   getNight: () => app.daynight.night,
-  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active,
+  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active,
 });
 app.lamp = createLampSystem(app);
 bindGlobalInput(app);

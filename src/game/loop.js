@@ -17,13 +17,15 @@ export function startLoop(app) {
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
+    const introActive = !!app.intro?.active;
     const outroActive = !!app.outro?.active;
-    const cineMode = CINE_MODES.has(app.mode) || outroActive;
+    const cineActive = introActive || outroActive;
+    const cineMode = CINE_MODES.has(app.mode) || cineActive;
     const frozen = !app.started || app.overlaysOpen() || cineMode;
     app.daynight.speed = frozen ? 0 : (TIME.speeds[app.speedKey] ?? TIME.speeds[TIME.defaultSpeed]);
     app.daynight.update(dt);
     if (outroActive) app.outro.update(dt);
-    else if (app.cinema.busy) app.cinema.update(dt);
+    else if (!introActive && app.cinema.busy) app.cinema.update(dt);
 
     if (!frozen) {
       app.game.playtime += dt;
@@ -36,7 +38,7 @@ export function startLoop(app) {
     app.boat.update(dt, t, frozen ? 'idle' : app.mode, app.daynight.night, app.stage.parts.lampLevel.value);
 
     // La vista cenital del señuelo mueve la cámara: no la pisamos
-    if (!outroActive && !app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave')))) {
+    if (!cineActive && !app.cinema.busy && (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave')))) {
       if (!app.fishing.cameraOverride) {
         const p = app.boat.seatPose();
         app.stage.camera.position.set(p.x, p.y, p.z);
@@ -46,7 +48,7 @@ export function startLoop(app) {
       }
     }
 
-    if (!app.started && !outroActive) {
+    if (!app.started && !cineActive) {
       if (app.game.completed) {
         // Panorámica elevada serena para la pantalla de inicio Post-Game
         app.stage.camera.position.set(12 + Math.sin(t * 0.08) * 1.4, 7.6 + Math.sin(t * 0.05) * 0.25, 22);
@@ -58,13 +60,16 @@ export function startLoop(app) {
       app.stage.camera.lookAt(vistaTarget);
     }
 
+    // La intro actualiza después de boat.update para mandar sobre barca, remos, farol y cámara
+    if (introActive) app.intro.update(dt);
+
     // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
     const camZ = app.stage.camera.position.z;
-    const abyssMix = (app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0;
+    const abyssMix = introActive ? 0 : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
     app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
     // ---------- Avisos de interacción ----------
-    if (app.started && !app.overlaysOpen() && !app.cinema.busy && !outroActive) {
+    if (app.started && !app.overlaysOpen() && !app.cinema.busy && !cineActive) {
       if (app.mode === 'walk') {
         const p = app.player.pose();
         if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
@@ -88,10 +93,10 @@ export function startLoop(app) {
     }
 
     app.ui.setResume(app.started && app.mode === 'walk' && !app.player.locked
-      && !app.overlaysOpen() && !app.cinema.busy && !outroActive);
+      && !app.overlaysOpen() && !app.cinema.busy && !cineActive);
 
     // ---------- HUD de navegación ----------
-    if (app.mode === 'sail' && app.started && !app.overlaysOpen() && !outroActive) {
+    if (app.mode === 'sail' && app.started && !app.overlaysOpen() && !cineActive) {
       const nav = app.boat.navInfo?.() ?? {
         target: 'sea',
         label: '🌊 Mar Abierto',
@@ -117,7 +122,7 @@ export function startLoop(app) {
     }
 
     app.island.setRodTaken(app.mode === 'fish');
-    app.island.setBeacon(app.mode === 'walk' && app.started && !outroActive);
+    app.island.setBeacon(app.mode === 'walk' && app.started && !cineActive);
     app.stage.update(dt, t);
     app.water.update(t);
     app.life.update(dt, t, app.fishing.lure);
@@ -137,7 +142,7 @@ export function startLoop(app) {
     gullTimer -= dt;
     if (gullTimer <= 0) {
       gullTimer = 8 + Math.random() * 10;
-      if ((app.started || outroActive) && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
+      if ((app.started || cineActive) && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
     }
     app.stage.renderer.render(app.stage.scene, app.stage.camera);
     frames++;

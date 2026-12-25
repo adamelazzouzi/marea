@@ -4,7 +4,7 @@ import { QUALITY, DEFAULT_QUALITY } from '../config.js';
 export function createPanels(app) {
   const overlaysOpen = () =>
     app.ui.collectionOpen || app.ui.audioOpen || app.ui.guideOpen ||
-    app.shop.isOpen || app.menu.isOpen || app.ending.isOpen;
+    app.shop.isOpen || app.menu.isOpen || app.ending.isOpen || !!app.intro?.active;
 
   function applyQuality(name) {
     app.quality = QUALITY[name] ? name : DEFAULT_QUALITY;
@@ -36,7 +36,7 @@ export function createPanels(app) {
   });
 
   function toggleMenu() {
-    if (app.cinema.busy || app.outro?.active) return;
+    if (app.cinema.busy || app.outro?.active || app.intro?.active) return;
     if (app.menu.isOpen) {
       app.menu.close();
       if (app.mode === 'walk') app.ui.setResume(true);
