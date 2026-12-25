@@ -125,7 +125,8 @@ export function createOutro({ app, camera, onDone }) {
     app.ui.closeGuide();
     app.shop.close();
     app.ui.setMode('outro');
-    app.music.set('menu');
+    app.music.restart('intro', 0);
+    app.music.set('intro');
     app.daynight.setHour(GOLDEN_HOUR);
 
     root.classList.add('on');
