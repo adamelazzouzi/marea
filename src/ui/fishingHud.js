@@ -78,7 +78,7 @@ export function createFishingHud({ onContinue }) {
       $('card-kg').textContent = `${data.kg.toFixed(2).replace('.', ',')} kg`;
       $('card-value').textContent = `🪙 +${fmt.format(data.value * bonus)}`;
       $('card-continue').textContent = data.sp.legend
-        ? 'Clic o Espacio para ver el final'
+        ? 'Clic o Espacio · luego abre el cuaderno (C) para ver el final'
         : 'Clic o Espacio para seguir pescando';
       cardEl.classList.add('on');
     },

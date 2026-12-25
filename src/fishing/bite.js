@@ -99,7 +99,10 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
       S.pendingCatch = rollLegend();
       return true;
     }
-    const test = rollCatch(zone.id, S.activeGear.bait, getHour(), getCaught(), 0, S.rig);
+    let test = rollCatch(zone.id, S.activeGear.bait, getHour(), getCaught(), 0, S.rig);
+    if (!test && S.castHour !== null) {
+      test = rollCatch(zone.id, S.activeGear.bait, S.castHour, getCaught(), 0, S.rig);
+    }
     if (!test) {
       audio.play('escape');
       ui.toast('Nada ha picado: revisa el cebo, el aparejo y la hora en el cuaderno (C)', 'warn');

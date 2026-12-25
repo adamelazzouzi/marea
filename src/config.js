@@ -269,7 +269,7 @@ export const FIGHT = {
   fondo: { fakeWindow: 0.4, biteWindow: 1.4 },
   legend: {
     strength: 2.85,
-    restMul: 0.90, pullMul: 1.20, reelMul: 0.90, drainMul: 1.15,
+    restMul: 0.96, pullMul: 1.12, reelMul: 0.94, drainMul: 0.85,
     surgeTension: 0.14, surgeChance: 0.52,
   },
 };

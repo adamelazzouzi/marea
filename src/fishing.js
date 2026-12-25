@@ -25,6 +25,7 @@ export function createFishing({
     waitT: 0, biteAt: 0, nibbles: [], dipT: 0, biteT: 0, landedZone: null,
     fondoFakeT: 0,
     castDist: 0,
+    castHour: null,
     reelT: 0, reelDur: 0.45, reeling: false,
     catchData: null, catchMesh: null, catchT: 0, cardShown: false, pendingCatch: null,
     fightTension: 0, fightProgress: 0, fightPhase: 'rest', fightPhaseT: 0,
@@ -94,6 +95,7 @@ export function createFishing({
     S.reeling = false;
     S.legendFight = false;
     S.fondoFakeT = 0;
+    S.castHour = null;
     bobber.visible = false;
     quill.visible = false;
     lure.visible = false;
@@ -159,6 +161,7 @@ export function createFishing({
     const g = getGear();
     if (!onCast(g.bait)) { toIdle(); return; }
     S.activeGear = g;
+    S.castHour = getHour();
     const pr = predict(S.power, castSpeed(g));
     S.castDist = pr.dist;
     bPos.copy(_tip);
