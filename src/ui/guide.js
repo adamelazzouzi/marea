@@ -12,10 +12,11 @@ export function createGuide() {
   const EXTRA = {
     fondo: {
       como: 'Lanza y deja que el plomo baje el cebo hasta el lecho. En el agua verás una veleta con la punta naranja: es tu único aviso.',
+      peces: 'Especies de lecho y fosa: platija, herrera, congrio, raya, calamar, rape, quimera, pez dragón…',
     },
     senuelo: {
       mas: ' Con clic derecho o Q lo recoges sin esperar.',
-      peces: 'Depredadores y cazadores: aguja, espetón, barracuda, pez vela, bonito, lampuga…',
+      peces: 'Depredadores y cazadores: aguja, espetón, barracuda, pez vela, marlín, tiburón azul…',
     },
   };
 
@@ -40,11 +41,11 @@ export function createGuide() {
         </div>
         <div class="gd-gear-item">
           <h4>🔦 En la barca</h4>
-          <p>Activa el <b>foco de proa</b>: proyecta un haz largo sobre las olas para distinguir las rocas y el canal.</p>
+          <p>Activa el <b>foco de proa</b>: proyecta un haz largo sobre las olas para distinguir las rocas, el canal y el Gran Arco.</p>
         </div>
         <div class="gd-gear-item">
           <h4>🪔 Pescando</h4>
-          <p>En el muelle ilumina tu boya (<b>+12% picada de noche</b>). En la barca enciende el <b>candil turquesa</b> (<b>+22% picada de noche</b>).</p>
+          <p>En el muelle ilumina tu boya (<b>+12% picada de noche</b>). En Mar Abierto enciende el <b>candil turquesa</b> (<b>+22% picada de noche</b>) y en El Abismo el <b>candil abisal</b> violeta-cian (<b>+28% picada de noche</b>).</p>
         </div>
       </div>`;
 
@@ -63,7 +64,7 @@ export function createGuide() {
           <p>El techo de fuerza que aguanta antes de romperse. Un pez fuerte con mal sedal te parte la línea por muy buen carrete que lleves.</p>
         </div>
       </div>
-      <p class="gd-note">El equipo tiene <b>6 niveles</b>: los niveles 1–3 son de la Orilla y los 4–6 del Mar, y el farero no los vende hasta que tienes la barca. Si un pez pide más nivel del que llevas, sale igual… pero pelea mucho más duro.</p>`;
+      <p class="gd-note">El equipo tiene <b>8 niveles</b>: 1–3 para la Orilla, 4–6 para Mar Abierto (al desbloquear la barca) y 7–8 exclusivos de El Abismo (al dormir de noche tras completar Mar Abierto). Si un pez pide más nivel del que llevas, sale igual… pero pelea mucho más duro.</p>`;
 
     const baitsHtml = BAITS.map((b) => `
       <div class="gd-bait">
@@ -89,6 +90,7 @@ export function createGuide() {
       <section class="gd-sec">
         <h2>Los cebos</h2>
         <div class="gd-baits">${baitsHtml}</div>
+        <p class="gd-note">El <b>Calamar biolum.</b> (fondo, caña Nv 6+) y el <b>Jig abisal</b> (señuelo, caña Nv 7+) solo pueden equiparse tras abrir <b>El Abismo</b>.</p>
       </section>
       <p class="gd-foot">«Conoce el aparejo antes que el pez, y el pez vendrá solo.» — El farero</p>`;
   }

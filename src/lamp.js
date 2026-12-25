@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { WORLD, WAVES } from './config.js';
 
 // ---------- Lámpara del farero (tecla L) ----------
-// Un solo sistema con 4 comportamientos distintos según dónde estés:
+// Un solo sistema con 5 comportamientos según dónde estés:
 // - walk:        farol de mano visible junto a la cámara (luz cálida portátil)
 // - sail:        foco de proa náutico (haz largo + estela sobre las olas)
-// - fish+chair:  farol del muelle enfocado a la boya (+12% picada nocturna)
-// - fish+boat:   lámpara de candil turquesa (+22% picada nocturna en mar abierto)
+// - fishChair:   farol del muelle enfocado a la boya (+12% picada nocturna)
+// - fishBoat:    lámpara de candil turquesa (+22% picada nocturna en mar abierto)
+// - fishAbyss:   candil abisal violeta-cian (+28% picada nocturna en El Abismo)
 //
 // OPTIMIZACIÓN: comparte UN PointLight, UN SpotLight y UNA malla de brillo sobre
 // el agua (que sigue WAVES exactamente) para no añadir coste extra por modo.
@@ -21,7 +22,6 @@ function createHandLantern(camera) {
   const brass = new THREE.MeshBasicMaterial({ color: 0xb99447 });
   const glassMat = new THREE.MeshBasicMaterial({ color: 0xffd185 });
 
-  // base y tapa
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.03, 6), brass);
   base.position.y = -0.09;
   const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.02, 6), iron);
@@ -33,7 +33,6 @@ function createHandLantern(camera) {
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 5, 10, Math.PI), brass);
   handle.position.y = 0.12;
 
-  // cuatro barrotes protectores
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 4), iron);
@@ -41,7 +40,6 @@ function createHandLantern(camera) {
     group.add(bar);
   }
 
-  // cristal cálido interior
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.12, 6), glassMat);
   glass.position.y = -0.005;
 
@@ -90,7 +88,6 @@ function createWaterPool(scene) {
         float shimmer = 0.86 + 0.14 * sin(vP.x * 2.4 + uTime * 2.1) * cos(vP.y * 2.2 - uTime * 1.6);
         float a = 0.0;
         if (uShape > 0.5) {
-          // vUv.y=0 es junto a la proa (+Z); vUv.y=1 es hacia delante (-Z)
           float along = vUv.y;
           float width = mix(0.14, 0.48, along);
           float side = abs(vUv.x - 0.5) / width;
@@ -123,7 +120,6 @@ export function createLampSystem(app) {
   const hand = createHandLantern(camera);
   const pool = createWaterPool(scene);
 
-  // Luces compartidas: se reconfiguran según el modo (cero luces extra)
   const fillLight = new THREE.PointLight(0xffbe68, 0, 18, 2);
   const beamLight = new THREE.SpotLight(0xffe0a8, 0, 32, 0.55, 0.6, 1.05);
   scene.add(fillLight, beamLight, beamLight.target);
@@ -146,7 +142,11 @@ export function createLampSystem(app) {
   const modeLabel = () => {
     if (app.mode === 'walk') return 'walk';
     if (app.mode === 'sail') return 'sail';
-    if (app.mode === 'fish') return app.spot === 'boat' ? 'fishBoat' : 'fishChair';
+    if (app.mode === 'fish') {
+      if (app.spot === 'abyss') return 'fishAbyss';
+      if (app.spot === 'boat') return 'fishBoat';
+      return 'fishChair';
+    }
     return 'off';
   };
 
@@ -162,6 +162,7 @@ export function createLampSystem(app) {
       sail: on ? '🔦 Foco de proa encendido' : 'Foco de proa apagado',
       fishChair: on ? '🪔 Farol del muelle encendido · atrae picadas (+12% de noche)' : 'Farol del muelle apagado',
       fishBoat: on ? '💡 Lámpara de candil encendida · atrae peces (+22% de noche)' : 'Lámpara de candil apagada',
+      fishAbyss: on ? '🔮 Candil abisal encendido · atrae especies de la fosa (+28% de noche)' : 'Candil abisal apagado',
     }[m];
     if (msg) app.ui.toast(msg, on ? 'normal' : 'warn');
   }
@@ -185,11 +186,11 @@ export function createLampSystem(app) {
 
     const m = modeLabel();
     const flicker = 1 + Math.sin(t * 9.8) * 0.05 + Math.sin(t * 21.7) * 0.025;
-    // De día también se nota encendida, pero a plena potencia al anochecer/noche
-    const power = 0.28 + night * 0.72;
+    // En la penumbra abisal la lámpara luce fuerte incluso durante horas de día
+    const gloom = Math.max(night, (app.daynight?.abyss ?? 0) * 0.82);
+    const power = 0.28 + gloom * 0.72;
 
     if (m === 'walk') {
-      // Farol de mano portátil con balanceo suave al caminar
       const moved = Math.hypot(camera.position.x - _prevCam.x, camera.position.z - _prevCam.z);
       _prevCam.copy(camera.position);
       const wantBob = moved > 0.002 ? 1 : 0;
@@ -235,7 +236,6 @@ export function createLampSystem(app) {
     hand.group.visible = false;
 
     if (m === 'sail') {
-      // Foco de proa náutico mirando en el rumbo de la barca
       const pose = app.boat.pose();
       const fx = -Math.sin(pose.heading), fz = -Math.cos(pose.heading);
       boat.updateMatrixWorld();
@@ -247,22 +247,21 @@ export function createLampSystem(app) {
       fillLight.intensity = 0.95 * power * flicker;
 
       beamLight.color.setHex(0xffe0a3);
-      beamLight.distance = 36;
+      beamLight.distance = 38;
       beamLight.angle = 0.58;
       beamLight.penumbra = 0.62;
       beamLight.position.copy(_bowWorld);
       beamLight.target.position.set(_bowWorld.x + fx * 18, -0.4, _bowWorld.z + fz * 18);
       beamLight.intensity = 4.6 * power;
 
-      if (bowLamp) bowLamp.material.emissiveIntensity = 1.6 + night * 1.4;
+      if (bowLamp) bowLamp.material.emissiveIntensity = 1.6 + gloom * 1.4;
       if (bowBeam) {
         bowBeam.visible = true;
-        bowBeam.material.uniforms.uOpacity.value = 0.04 + night * 0.14;
+        bowBeam.material.uniforms.uOpacity.value = 0.04 + gloom * 0.14;
       }
       if (candilLamp) candilLamp.material.emissiveIntensity = 0;
-      if (sternLamp) sternLamp.material.emissiveIntensity = Math.max(sternLamp.material.emissiveIntensity, 1.4 + night * 1.6);
+      if (sternLamp) sternLamp.material.emissiveIntensity = Math.max(sternLamp.material.emissiveIntensity, 1.4 + gloom * 1.6);
 
-      // Estela cálida alargada sobre las olas delante de la proa
       pool.mesh.visible = true;
       pool.mesh.position.set(_bowWorld.x + fx * 11.5, 0, _bowWorld.z + fz * 11.5);
       pool.mesh.rotation.y = pose.heading;
@@ -270,12 +269,11 @@ export function createLampSystem(app) {
       pool.uniforms.uTime.value = t;
       pool.uniforms.uShape.value = 1;
       pool.uniforms.uColor.value.copy(_poolColor.setHex(0xffdfa0));
-      pool.uniforms.uStrength.value = (0.14 + night * 0.42);
+      pool.uniforms.uStrength.value = (0.14 + gloom * 0.42);
       return;
     }
 
     if (m === 'fishChair') {
-      // Farol cálido del muelle alumbrando el agua y la boya
       const lure = app.fishing.lure;
       const tx = lure ? THREE.MathUtils.clamp(lure.x, WORLD.seat.x - 10, WORLD.seat.x + 10) : WORLD.seat.x;
       const tz = lure ? THREE.MathUtils.clamp(lure.z, WORLD.seat.z - 18, WORLD.seat.z - 2.5) : WORLD.seat.z - 6.0;
@@ -309,43 +307,46 @@ export function createLampSystem(app) {
       return;
     }
 
-    if (m === 'fishBoat') {
-      // Lámpara de candil turquesa para atraer peces de noche en mar abierto
+    if (m === 'fishBoat' || m === 'fishAbyss') {
+      const abyss = m === 'fishAbyss';
       const pose = app.boat.pose();
       const fx = -Math.sin(pose.heading), fz = -Math.cos(pose.heading);
       boat.updateMatrixWorld();
       _candilWorld.copy(_candilLocal).applyMatrix4(boat.matrixWorld);
 
       const lure = app.fishing.lure;
-      const tx = lure ? THREE.MathUtils.lerp(pose.x + fx * 3.0, lure.x, 0.55) : pose.x + fx * 3.5;
-      const tz = lure ? THREE.MathUtils.lerp(pose.z + fz * 3.0, lure.z, 0.55) : pose.z + fz * 3.5;
+      const tx = lure ? THREE.MathUtils.lerp(pose.x + fx * 3.0, lure.x, 0.55) : pose.x + fx * 3.8;
+      const tz = lure ? THREE.MathUtils.lerp(pose.z + fz * 3.0, lure.z, 0.55) : pose.z + fz * 3.8;
 
-      fillLight.color.setHex(0x52e6d6);
-      fillLight.distance = 13;
-      fillLight.position.set(_candilWorld.x, _candilWorld.y + 0.25, _candilWorld.z);
-      fillLight.intensity = 2.2 * power * flicker;
+      fillLight.color.setHex(abyss ? 0xb46aff : 0x52e6d6);
+      fillLight.distance = abyss ? 16 : 13;
+      fillLight.position.set(_candilWorld.x, _candilWorld.y + 0.28, _candilWorld.z);
+      fillLight.intensity = (abyss ? 2.6 : 2.2) * power * flicker;
 
-      beamLight.color.setHex(0x46e6d4);
-      beamLight.distance = 30;
-      beamLight.angle = 0.78;
+      beamLight.color.setHex(abyss ? 0x9078ff : 0x46e6d4);
+      beamLight.distance = abyss ? 34 : 30;
+      beamLight.angle = abyss ? 0.84 : 0.78;
       beamLight.penumbra = 0.75;
       beamLight.position.set(_candilWorld.x, _candilWorld.y + 0.55, _candilWorld.z);
       beamLight.target.position.set(tx, -0.2, tz);
-      beamLight.intensity = 2.8 * power * flicker;
+      beamLight.intensity = (abyss ? 3.3 : 2.8) * power * flicker;
 
       if (bowBeam) bowBeam.visible = false;
       if (bowLamp) bowLamp.material.emissiveIntensity = 0;
-      if (candilLamp) candilLamp.material.emissiveIntensity = 1.8 + night * 1.4;
+      if (candilLamp) {
+        candilLamp.material.emissive.setHex(abyss ? 0xc468ff : 0x46e6d4);
+        candilLamp.material.emissiveIntensity = 1.9 + gloom * 1.5;
+      }
 
       pool.mesh.visible = true;
       pool.mesh.position.set(tx, 0, tz);
       pool.mesh.rotation.y = 0;
-      const size = lure ? 13.5 : 15.0;
+      const size = lure ? (abyss ? 15.0 : 13.5) : (abyss ? 17.0 : 15.0);
       pool.mesh.scale.set(size, 1, size);
       pool.uniforms.uTime.value = t;
       pool.uniforms.uShape.value = 0;
-      pool.uniforms.uColor.value.copy(_poolColor.setHex(0x46e6d4));
-      pool.uniforms.uStrength.value = (0.16 + night * 0.50) * flicker;
+      pool.uniforms.uColor.value.copy(_poolColor.setHex(abyss ? 0xb46aff : 0x46e6d4));
+      pool.uniforms.uStrength.value = ((abyss ? 0.20 : 0.16) + gloom * (abyss ? 0.54 : 0.50)) * flicker;
     }
   }
 

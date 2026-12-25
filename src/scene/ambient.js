@@ -29,8 +29,9 @@ export function createClouds(scene) {
     color: 0xe89a6a, vertexColors: true, transparent: true, opacity: 0.8, fog: false,
   });
   const places = [
-    [-90, 34, -150, 1.2], [-40, 30, -120, 1], [5, 44, -180, 1.5], [55, 38, -160, 1.1],
-    [70, 26, -110, 0.8], [115, 46, -170, 1.3], [-125, 42, -130, 0.9],
+    [-95, 34, -155, 1.2], [-45, 30, -125, 1], [5, 44, -205, 1.5], [65, 38, -165, 1.1],
+    [82, 28, -115, 0.85], [125, 46, -230, 1.3], [-135, 42, -210, 1.0], [-30, 40, -265, 1.35],
+    [70, 44, -275, 1.25],
   ];
   for (const [x, y, z, s] of places) {
     const m = new THREE.Mesh(cloudGeometry(), cloudMat);

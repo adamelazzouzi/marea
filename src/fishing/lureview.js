@@ -20,10 +20,12 @@ const wet = (x, z) =>
 
 // Color distintivo de onda/destello por tipo de señuelo
 const LURE_FX = {
-  cucharilla: 0xffdf7a,
-  vinilo:     0x70eaff,
-  popper:     0xf0fbff,
-  luminoso:   0x7dffc4,
+  cucharilla:  0xffdf7a,
+  vinilo:      0x70eaff,
+  popper:      0xf0fbff,
+  luminoso:    0x7dffc4,
+  calamar_lum: 0xd06bff,
+  jig_abisal:  0xc86bff,
 };
 
 // Silueta cenital del cuerpo del pez (morro +X, cola -X)
@@ -70,7 +72,7 @@ function makeTailGeo() {
   return geo;
 }
 
-// Estrella de 4 puntas para el destello metálico de la cucharilla
+// Estrella de 4 puntas para el destello metálico de la cucharilla y el jig abisal
 function makeGlintGeo() {
   const pts = [];
   const inner = 0.14, outer = 0.85;
@@ -82,6 +84,24 @@ function makeGlintGeo() {
   const geo = new THREE.ShapeGeometry(new THREE.Shape(pts));
   geo.rotateX(-Math.PI / 2);
   return geo;
+}
+
+// Textura radial oscura para el velo de fosa negra en El Abismo
+function makeTrenchTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 63);
+  g.addColorStop(0.0, 'rgba(5, 2, 13, 0.84)');
+  g.addColorStop(0.55, 'rgba(9, 4, 24, 0.70)');
+  g.addColorStop(0.84, 'rgba(14, 6, 34, 0.36)');
+  g.addColorStop(1.0, 'rgba(14, 6, 34, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createLureView({ scene, camera, ui, audio, particles, tackle, S }) {
@@ -97,6 +117,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   let twitchCd = 0;
   let shakeT = 0;
   let wakeDist = 0;
+  let isAbyss = false;
 
   // Estado del señuelo activo
   let lureType = 'cucharilla';
@@ -133,6 +154,18 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   const _cCool = new THREE.Color(0x5be4ff);
   const _cHot = new THREE.Color(0xffbe4a);
   const _cDart = new THREE.Color(0xfff3c4);
+  const _cAbyssCool = new THREE.Color(0x768cff);
+  const _cAbyssHot = new THREE.Color(0xe05fd0);
+  const _cAbyssDart = new THREE.Color(0xf6dcff);
+
+  // Velo oscuro de fosa bajo el círculo de juego (solo visible en El Abismo)
+  const trenchMat = new THREE.MeshBasicMaterial({
+    map: makeTrenchTexture(), transparent: true, opacity: 0.74, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const trenchVeil = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), trenchMat);
+  trenchVeil.renderOrder = 0;
+  trenchVeil.visible = false;
+  scene.add(trenchVeil);
 
   // Área de juego: anillo en el color de la zona
   const areaRing = new THREE.Mesh(
@@ -164,7 +197,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   cdRing.visible = false;
   scene.add(cdRing);
 
-  // Destello estelar metálico (cucharilla y golpes de precisión)
+  // Destello estelar metálico (cucharilla, jig abisal y golpes de precisión)
   const glintMat = new THREE.MeshBasicMaterial({
     color: 0xfff1a8, transparent: true, opacity: 0, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -237,6 +270,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   const tailGeo = makeTailGeo();
   const telGeo = new THREE.RingGeometry(0.76, 0.9, 28).rotateX(-Math.PI / 2);
   const FISH_TINTS = [0x071a26, 0x0a212e, 0x0b1f22, 0x101c28, 0x082330, 0x13201e];
+  const ABYSS_FISH_TINTS = [0x2a1545, 0x1d294a, 0x351748, 0x1c344d, 0x2f1b4e, 0x221f46];
   const fish = [];
 
   for (let i = 0; i < FISH_COUNT; i++) {
@@ -292,7 +326,10 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   }
 
   function scatter() {
-    for (const f of fish) {
+    const palette = isAbyss ? ABYSS_FISH_TINTS : FISH_TINTS;
+    for (let i = 0; i < fish.length; i++) {
+      const f = fish[i];
+      f.bodyMat.color.setHex(palette[i % palette.length]);
       f.pos.copy(center);
       for (let tries = 0; tries < 14; tries++) {
         const a = Math.random() * Math.PI * 2;
@@ -314,6 +351,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
   function start(reach, zoneColor, cb) {
     center.copy(S.bPos); center.y = 0;
+    isAbyss = S.landedZone?.id === 'abismo';
     areaRadius = reach >= 34 ? 16 : 11;
     baseCamH = areaRadius * 1.32;
     onArrive = cb;
@@ -330,6 +368,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     const fxCol = LURE_FX[lureType] ?? 0x9fe8ff;
     wakeMat.color.set(fxCol);
     cdRingMat.color.set(fxCol);
+    glintMat.color.setHex(lureType === 'jig_abisal' ? 0xd8b8ff : 0xfff1a8);
     wake.visible = true;
     cdRing.visible = true;
     glint.visible = true;
@@ -343,6 +382,11 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     lookTarget.copy(center);
     _m.lookAt(camTop, lookTarget, camera.up);
     quatTop.setFromRotationMatrix(_m);
+
+    trenchVeil.position.set(center.x, 0.33, center.z);
+    trenchVeil.scale.setScalar(areaRadius * 1.04);
+    trenchVeil.visible = isAbyss;
+    trenchMat.opacity = 0;
 
     areaRing.position.set(center.x, 0.34, center.z);
     areaRing.scale.setScalar(areaRadius);
@@ -405,6 +449,17 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       kickT = 0.8;
       audio.play('reel');
       particles.ring(lurePos, stopGoBonus ? 0.85 : 0.55);
+    } else if (lureType === 'jig_abisal') {
+      kickT = stopGoBonus ? 1.3 : 1;
+      glowBoost = stopGoBonus ? 1.45 : 1.05;
+      glintT = stopGoBonus ? 1.15 : 0.85;
+      audio.play(stopGoBonus ? 'splash' : 'reel');
+      particles.ring(lurePos, stopGoBonus ? 1.25 : 0.9);
+    } else if (lureType === 'calamar_lum') {
+      kickT = 0.9;
+      glowBoost = stopGoBonus ? 1.4 : 1;
+      audio.play('reel');
+      particles.ring(lurePos, stopGoBonus ? 1.1 : 0.85);
     } else {
       glowBoost = stopGoBonus ? 1.35 : 1;
       glintT = 0.75;
@@ -440,6 +495,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
   function end() {
     phase = 'idle';
+    trenchVeil.visible = false;
     areaRing.visible = false;
     wake.visible = false;
     cdRing.visible = false;
@@ -456,9 +512,9 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     shakeT = 0.32;
     phase = 'strike'; tPhase = 0;
     audio.play('bite');
-    particles.splash(lurePos, 24, 0xd8f5fa, 1.35);
+    particles.splash(lurePos, 24, isAbyss ? 0xd8a6ff : 0xd8f5fa, 1.35);
     particles.ring(lurePos, 2.2);
-    spawnShock(lurePos.x, lurePos.z, areaRadius * 0.42, 0xfff3c4);
+    spawnShock(lurePos.x, lurePos.z, areaRadius * 0.42, isAbyss ? 0xf6dcff : 0xfff3c4);
     ui.bite(true, false);
   }
 
@@ -494,6 +550,23 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       y = surf + 0.13 + Math.sin(t * 2.3) * 0.03 + kickT * 0.12;
       pitch = -kickT * 0.58;
       if (kickT > 0.45) roll = Math.sin(t * 32) * 0.09;
+    } else if (lureType === 'jig_abisal') {
+      y = surf + 0.05 + Math.sin(t * 2.1) * 0.025 + kickT * 0.14;
+      pitch = -kickT * 0.42 + Math.sin(t * 7.5) * 0.08;
+      roll = Math.sin(t * 11) * (0.14 + kickT * 0.18);
+      if (parts.skirt) {
+        parts.skirt.rotation.y = Math.sin(t * (7 + lureSpeed * 4 + kickT * 10)) * (0.35 + kickT * 0.35);
+      }
+      const cm = parts.core?.material;
+      if (cm) cm.emissiveIntensity = 0.85 + 0.55 * Math.sin(t * 3.8) + glowBoost * 1.7;
+    } else if (lureType === 'calamar_lum') {
+      y = surf + 0.06 + Math.sin(t * 2.2) * 0.03;
+      yaw = heading + Math.sin(t * 2.0) * 0.18;
+      if (parts.tentacles) {
+        parts.tentacles.rotation.y = Math.sin(t * (5 + lureSpeed * 3.5 + kickT * 8)) * 0.32;
+      }
+      const sm = parts.body?.material;
+      if (sm) sm.emissiveIntensity = 0.82 + 0.5 * Math.sin(t * 3.4) + glowBoost * 1.6;
     } else {
       y = surf + 0.07 + Math.sin(t * 1.9) * 0.03;
       yaw = heading + Math.sin(t * 1.2) * 0.28;
@@ -505,10 +578,11 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     lure.rotation.set(pitch, yaw, roll);
 
     // Halo principal bajo el señuelo
+    const bigHalo = lureType === 'luminoso' || lureType === 'jig_abisal' || lureType === 'calamar_lum';
     wake.position.set(lurePos.x, surf + 0.03, lurePos.z);
-    const wp = 1 + Math.sin(t * 4.2) * 0.1 + (lureType === 'popper' ? kickT * 1.3 : 0);
-    wake.scale.setScalar((lureType === 'luminoso' ? 1.65 : 1.05) * wp);
-    wakeMat.opacity = 0.2 + (lureType === 'luminoso' ? 0.24 : 0.08) + glowBoost * 0.34;
+    const wp = 1 + Math.sin(t * 4.2) * 0.1 + (lureType === 'popper' || lureType === 'jig_abisal' ? kickT * 1.1 : 0);
+    wake.scale.setScalar((bigHalo ? 1.65 : 1.05) * wp);
+    wakeMat.opacity = 0.2 + (bigHalo ? 0.24 : 0.08) + glowBoost * 0.34;
 
     // Indicador sutil de recarga de sacudida
     const ready = clamp(1 - twitchCd / TWITCH_WAIT, 0, 1);
@@ -516,9 +590,10 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     cdRing.scale.setScalar(0.82 + ready * 0.42 + (ready >= 1 ? Math.sin(t * 5) * 0.05 : 0));
     cdRingMat.opacity = ready >= 1 ? 0.42 + 0.14 * Math.sin(t * 5) : 0.12 + ready * 0.14;
 
-    // Destello estelar metálico (visible al girar cucharilla o al sacudir)
-    const passiveGlint = lureType === 'cucharilla' && lureSpeed > 0.8
-      ? Math.max(0, Math.sin(t * 14)) * 0.45
+    // Destello estelar metálico (visible al girar cucharilla, mover jig abisal o al sacudir)
+    const passiveGlint =
+      (lureType === 'cucharilla' && lureSpeed > 0.8) ? Math.max(0, Math.sin(t * 14)) * 0.45
+      : (lureType === 'jig_abisal' && lureSpeed > 1.8) ? Math.max(0, Math.sin(t * 11)) * 0.32
       : 0;
     const gAmp = Math.max(glintT, passiveGlint);
     glint.position.set(lurePos.x, surf + 0.14, lurePos.z);
@@ -588,6 +663,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
     if (phase === 'intro') {
       const k = smooth(clamp(tPhase / INTRO, 0, 1));
+      if (isAbyss) trenchMat.opacity = 0.74 * k;
       camera.position.lerpVectors(camStart, camTop, k);
       _m.lookAt(camera.position, lookTarget, camera.up);
       _q.setFromRotationMatrix(_m);
@@ -598,6 +674,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     }
 
     if (phase === 'play') {
+      if (isAbyss) trenchMat.opacity = 0.74;
       playT += dt;
       twitchCd = Math.max(0, twitchCd - dt);
       if (pointerToWorld()) lureTarget.set(hit.x, 0, hit.z);
@@ -613,6 +690,11 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
       lureSpeed = lureVel.length();
       lastPos.copy(lurePos);
       S.bPos.copy(lurePos);
+
+      const cCool = isAbyss ? _cAbyssCool : _cCool;
+      const cHot = isAbyss ? _cAbyssHot : _cHot;
+      const cDart = isAbyss ? _cAbyssDart : _cDart;
+      const baseOp = isAbyss ? 0.78 : 0.62;
 
       let maxInterest = 0;
       let struckNow = false;
@@ -680,21 +762,21 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
         const wagAmp = f.dart ? 0.56 : 0.18 + Math.min(0.28, speed * 0.08 + f.interest * 0.12);
         f.tailPivot.rotation.y = Math.sin(f.swimPhase) * wagAmp;
 
-        // Telegrafiado visual sobre el agua: frío (curioso) → ámbar (acechando) → blanco (embestida)
+        // Telegrafiado visual sobre el agua: frío (curioso) → ámbar/magenta (acechando) → claro (embestida)
         if (f.dart) {
-          f.telMat.color.copy(_cDart);
-          f.telMat.opacity = 0.85;
+          f.telMat.color.copy(cDart);
+          f.telMat.opacity = 0.88;
           f.telRing.scale.setScalar(1.0 + Math.sin(t * 28) * 0.16);
-          f.bodyMat.opacity = 0.86;
+          f.bodyMat.opacity = isAbyss ? 0.94 : 0.86;
         } else if (f.interest > 0.22) {
           const hot = clamp((f.interest - 0.22) / 0.78, 0, 1);
-          f.telMat.color.copy(_cCool).lerp(_cHot, ssSmooth(hot));
-          f.telMat.opacity = 0.14 + hot * 0.52;
+          f.telMat.color.copy(cCool).lerp(cHot, ssSmooth(hot));
+          f.telMat.opacity = 0.14 + hot * 0.54;
           f.telRing.scale.setScalar(0.82 + hot * 0.3 + Math.sin(t * (3 + hot * 8)) * 0.05);
-          f.bodyMat.opacity = 0.66 + hot * 0.18;
+          f.bodyMat.opacity = baseOp + hot * 0.16;
         } else {
           f.telMat.opacity = 0;
-          f.bodyMat.opacity = 0.62;
+          f.bodyMat.opacity = baseOp;
         }
 
         f.mesh.position.set(f.pos.x, waveHeight(f.pos.x, f.pos.z, t) + 0.03, f.pos.z);
@@ -725,6 +807,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
     if (phase === 'outro') {
       const k = smooth(clamp(tPhase / OUTRO, 0, 1));
+      if (isAbyss) trenchMat.opacity = 0.74 * (1 - k);
       camera.position.lerpVectors(camGoal, camStart, k);
       camera.quaternion.slerpQuaternions(quatTop, quatStart, k);
       updateLureVisual(dt, t);

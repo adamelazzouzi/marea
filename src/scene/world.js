@@ -54,11 +54,12 @@ export function createWorld(scene) {
   cyl(parts, 1.3, 1.3, 0.16, 0x2a3040, -24, 7.15, -30, 14);
   cone(parts, 0.95, 0.85, 0xc84a3c, -24, 8.5, -30, 14);
 
+  // Cordilleras de horizonte alejadas para despejar el corredor de La Cueva del Rey
   const far = [
-    ridge(-85, -165, 40, 22, 1.3, 0x2a3450),
-    ridge(-30, -185, 46, 30, 4.1, 0x333f5e),
-    ridge(60, -180, 55, 27, 2.6, 0x2a3450),
-    ridge(120, -150, 34, 16, 5.7, 0x333f5e),
+    ridge(-120, -265, 44, 24, 1.3, 0x2a3450),
+    ridge(-68,  -310, 52, 34, 4.1, 0x333f5e),
+    ridge(118,  -305, 58, 30, 2.6, 0x2a3450),
+    ridge(162,  -255, 38, 20, 5.7, 0x333f5e),
   ];
 
   const material = () => new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 });

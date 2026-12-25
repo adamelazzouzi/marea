@@ -20,9 +20,9 @@ export function createStage(canvas) {
   renderer.shadowMap.autoUpdate = false;   // se refresca cada 3 frames
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc97a6a, 70, 160);
+  scene.fog = new THREE.Fog(0xc97a6a, 95, 250);
 
-  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 750);
   camera.rotation.order = 'YXZ';
   camera.position.set(0.45, 2.0, 9.2);
   camera.rotation.x = -0.05;
@@ -134,7 +134,7 @@ export function createStage(canvas) {
       if (frame++ % 3 === 0) renderer.shadowMap.needsUpdate = true;
       for (const c of clouds) {
         c.position.x += c.userData.speed * dt;
-        if (c.position.x > 140) c.position.x = -140;
+        if (c.position.x > 175) c.position.x = -175;
       }
       glowPier.lookAt(camera.position);
       glowLight.lookAt(camera.position);

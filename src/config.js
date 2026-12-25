@@ -50,14 +50,15 @@ export const WORLD = {
   mooring: { x: 2.6, z: 7.0, heading: 0, r: 2.7, sailR: 4.2 },
   pierReturn: { x: 0.82, y: 0.61, z: 8.2, yaw: Math.PI },
   seaSpot: { x: 10, z: -52, r: 7 },
-  abyssSpot: { x: -8, z: -96, r: 8 },
+  abyssSpot: { x: 22, z: -148, r: 8 },
+  caveSpot: { x: 31, z: -219 },
   boatSeat: { dx: 0, dy: 1.02, dz: 0.16, pitch: -0.07 },
 };
 export const LANE = [
   { x: WORLD.mooring.x, z: WORLD.mooring.z },
   { x: 15, z: -20 },
   { x: WORLD.seaSpot.x, z: WORLD.seaSpot.z },
-  { x: 4, z: -74 },
+  { x: 16, z: -100 },
   { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z },
 ];
 export const LANE_SEA_COUNT = 3;
@@ -66,7 +67,7 @@ export const SAIL = {
   maxSpeed: 7.6, maxReverse: 2.6,
   turn: 1.7, gripMin: 0.6,
   hull: 0.85, minDepth: -0.05,
-  laneHalf: 9, bounds: 130, oarEvery: 0.9,
+  laneHalf: 9, bounds: 185, oarEvery: 0.9,
 };
 export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'board', 'disembark', 'sitBoat', 'standBoat']);
 

@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // ---------- Sonido ----------
 // Tres niveles independientes:
 //   muted        → silencio global (manda sobre todo)
-//   sfxVolume    → efectos y ambiente (mar, gaviotas, pasos, campana, lucha…)
+//   sfxVolume    → efectos y ambiente (mar, gaviotas, pasos, campana, presión abisal…)
 //   musicVolume  → solo la música (la lee music.js)
 // Cada canal tiene su propia curva cuadrática: el oído percibe mejor el volumen así.
 
@@ -16,7 +16,9 @@ export class Sound {
     this.seaGain = null;
     this.seaFilter = null;
     this.nightGain = null;
+    this.abyssGain = null;
     this.nightLevel = 0;
+    this.abyssLevel = 0;
     this.last = {};
     this.muted = false;
     this.sfxVolume = 0.70;
@@ -26,7 +28,6 @@ export class Sound {
       const p = JSON.parse(localStorage.getItem(PREF_KEY));
       if (p) {
         this.muted = !!p.muted;
-        // Compatibilidad: las partidas antiguas guardaban un único "volume"
         const legacy = Number.isFinite(p.volume) ? clamp(p.volume, 0, 1) : null;
         if (Number.isFinite(p.sfx)) this.sfxVolume = clamp(p.sfx, 0, 1);
         else if (legacy !== null) this.sfxVolume = legacy;
@@ -95,10 +96,27 @@ export class Sound {
         o.connect(g).connect(this.nightGain);
         o.start();
       }
+      // Drone grave de presión abisal (fosa negra)
+      this.abyssGain = this.ctx.createGain();
+      this.abyssGain.gain.value = 0;
+      const af = this.ctx.createBiquadFilter();
+      af.type = 'lowpass';
+      af.frequency.value = 135;
+      this.abyssGain.connect(af).connect(this.master);
+      for (const [f, type, lv] of [[41.2, 'sine', 0.55], [61.7, 'triangle', 0.24]]) {
+        const o = this.ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = f;
+        const g = this.ctx.createGain();
+        g.gain.value = lv;
+        o.connect(g).connect(this.abyssGain);
+        o.start();
+      }
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
-  setNight(n) { this.nightLevel = n; }
+  setNight(n) { this.nightLevel = clamp(n, 0, 1); }
+  setAbyss(a) { this.abyssLevel = clamp(a, 0, 1); }
   update(dt, t) {
     if (!this.ctx || this.sfxLevel <= 0) return;
     this.ambTimer += dt;
@@ -106,10 +124,19 @@ export class Sound {
     this.ambTimer = 0;
     const now = this.ctx.currentTime;
     const n = this.nightLevel;
+    const a = this.abyssLevel;
     const swell = 0.07 + 0.045 * (0.5 + 0.5 * Math.sin(t * 0.21)) + 0.02 * Math.sin(t * 0.53);
-    this.seaGain.gain.setTargetAtTime(swell * (1 - n * 0.35), now, 0.4);
-    this.seaFilter.frequency.setTargetAtTime(300 + 120 * Math.sin(t * 0.13) - n * 90, now, 0.5);
+    this.seaGain.gain.setTargetAtTime(swell * (1 - n * 0.35) * (1 - a * 0.30), now, 0.4);
+    this.seaFilter.frequency.setTargetAtTime(
+      Math.max(95, 300 + 120 * Math.sin(t * 0.13) - n * 90 - a * 125),
+      now,
+      0.5
+    );
     this.nightGain.gain.setTargetAtTime(0.035 * n, now, 0.8);
+    if (this.abyssGain) {
+      const pulse = 0.88 + 0.12 * Math.sin(t * 0.35);
+      this.abyssGain.gain.setTargetAtTime(0.044 * a * pulse, now, 0.7);
+    }
   }
   _tone(type, f0, f1, dur, vol, delay = 0) {
     const ctx = this.ctx;
@@ -160,7 +187,7 @@ export class Sound {
       case 'stone':
         this._noise(0.05, 0.1, 1900, 0, 'bandpass');
         break;
-      default: // hierba
+      default:
         this._noise(0.07, 0.11, 600);
     }
   }

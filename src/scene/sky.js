@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 // ---------- Cielo ----------
 // Incluye dispersión atmosférica al alba/ocaso, nubes altas (cirros) que se
-// deslizan suavemente detrás de las nubes 3D, estrellas con parpadeo y una
-// tenue Vía Láctea de noche. Todo optimizado para saltar bloques según la hora.
+// deslizan suavemente detrás de las nubes 3D, estrellas con parpadeo, una tenue
+// Vía Láctea de noche y transición atmosférica al adentrarse en El Abismo.
 const SKY_VERT = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -23,6 +23,7 @@ const SKY_FRAG = /* glsl */ `
   uniform float uStars;
   uniform float uNight;
   uniform float uSunDisc;
+  uniform float uAbyss;
   uniform float uTime;
   varying vec3 vDir;
 
@@ -81,32 +82,32 @@ const SKY_FRAG = /* glsl */ `
   void main() {
     vec3 dir = normalize(vDir);
     float h = dir.y;
+    float abyssF = clamp(uAbyss, 0.0, 1.0);
     vec3 col = mix(uFogColor, uHorizon, smoothstep(0.0, 0.065, h));
     col = mix(col, uMid, smoothstep(0.045, 0.24, h));
     col = mix(col, uZenith, smoothstep(0.18, 0.65, h));
     col = mix(col, uFogColor, 1.0 - smoothstep(-0.07, 0.0, h));
 
-    // Dispersión direccional Mie cerca del horizonte (alba y atardecer cálidos)
+    // Dispersión direccional Mie cerca del horizonte (atenuada en El Abismo)
     if (h > -0.02) {
       float sunDot = max(dot(dir, uSunDir), 0.0);
       float band = exp(-max(h, 0.0) * 6.5);
       float lowSun = smoothstep(-0.18, 0.05, uSunDir.y) * (1.0 - smoothstep(0.28, 0.65, uSunDir.y));
-      col += uSunColor * pow(sunDot, 3.2) * band * (0.14 + 0.34 * lowSun);
-      // Cinturón frío anti-solar en el lado opuesto del cielo
+      col += uSunColor * pow(sunDot, 3.2) * band * (0.14 + 0.34 * lowSun) * (1.0 - abyssF * 0.72);
       float anti = max(dot(dir, -uSunDir), 0.0);
       col = mix(col, col * vec3(0.84, 0.86, 1.05), pow(anti, 2.5) * band * 0.28 * lowSun);
     }
 
-    // Estrellas (dos capas + leve parpadeo) y tenue Vía Láctea solo de noche
-    if (uStars > 0.01 && h > 0.02) {
+    // Estrellas y tenue Vía Láctea (también asoman levemente en la penumbra abisal)
+    float starAmt = clamp(max(uStars, abyssF * 0.42), 0.0, 1.0);
+    if (starAmt > 0.01 && h > 0.02) {
       float horizonFade = smoothstep(0.02, 0.36, h);
-      // Banda tenue de la Vía Láctea en diagonal
       float mwCoord = dir.x * 0.65 + dir.z * 0.48 - dir.y * 0.58;
       float mwBand = exp(-mwCoord * mwCoord * 14.0);
       float mwDust = fbm2(dir.xz * 3.8 + vec2(dir.y * 2.1, -dir.x * 1.4));
-      col += vec3(0.14, 0.19, 0.32) * mwBand * smoothstep(0.32, 0.82, mwDust) * 0.42 * horizonFade * uStars;
+      vec3 mwCol = mix(vec3(0.14, 0.19, 0.32), vec3(0.22, 0.12, 0.34), abyssF);
+      col += mwCol * mwBand * smoothstep(0.32, 0.82, mwDust) * 0.42 * horizonFade * starAmt;
 
-      // Capa fina de estrellas densas
       vec3 p1 = dir * 180.0;
       vec3 id1 = floor(p1);
       vec3 f1 = fract(p1);
@@ -115,7 +116,6 @@ const SKY_FRAG = /* glsl */ `
       float tw1 = 0.72 + 0.28 * sin(uTime * (1.8 + hash13(id1 + 41.0) * 3.2) + hash13(id1 + 53.0) * 6.28);
       float s1 = e1 * (1.0 - smoothstep(0.0, 0.14, length(f1 - sp1))) * tw1;
 
-      // Capa brillante de estrellas principales con leve temperatura de color
       vec3 p2 = dir * 92.0;
       vec3 id2 = floor(p2);
       vec3 f2 = fract(p2);
@@ -126,7 +126,7 @@ const SKY_FRAG = /* glsl */ `
       float tw2 = 0.80 + 0.20 * sin(uTime * (1.2 + temp * 2.4) + temp * 12.0);
       float s2 = e2 * (1.0 - smoothstep(0.0, 0.16, length(f2 - sp2))) * tw2 * 1.45;
 
-      col += (vec3(0.86, 0.92, 1.0) * s1 + starCol * s2) * horizonFade * uStars;
+      col += (vec3(0.86, 0.92, 1.0) * s1 + starCol * s2) * horizonFade * starAmt;
     }
 
     // Nubes altas (cirros) detrás de las nubes 3D de ambient.js
@@ -141,24 +141,25 @@ const SKY_FRAG = /* glsl */ `
       float sunLit = pow(max(dot(dir, uSunDir), 0.0), 4.0);
       vec3 cDay = mix(uHorizon * 0.65 + 0.32, uSunColor * 1.05, 0.22 + sunLit * 0.55);
       vec3 cNight = mix(vec3(0.07, 0.11, 0.19), vec3(0.24, 0.32, 0.48), pow(max(dot(dir, normalize(uMoonDir)), 0.0), 5.0));
-      vec3 cColor = mix(cDay, cNight, uNight);
-      col = mix(col, cColor, cloud * mix(0.42, 0.28, uNight));
+      vec3 cColor = mix(mix(cDay, cNight, uNight), vec3(0.08, 0.09, 0.16), abyssF * 0.65);
+      col = mix(col, cColor, cloud * mix(0.42, 0.28, max(uNight, abyssF * 0.6)));
     }
 
-    // Disco solar con corona suave (solo cuando el sol asoma)
+    // Disco solar con corona suave (muy apagado tras la niebla abisal)
     if (uSunDisc > 0.01) {
       float d = max(dot(dir, uSunDir), 0.0);
-      col += uSunColor * pow(d, 10.0) * 0.30 * uSunDisc;
-      if (d > 0.99) col += uSunColor * pow(d, 850.0) * 3.1 * uSunDisc;
+      float sunFade = uSunDisc * (1.0 - abyssF * 0.72);
+      col += uSunColor * pow(d, 10.0) * 0.30 * sunFade;
+      if (d > 0.99) col += uSunColor * pow(d, 850.0) * 3.1 * sunFade;
     }
 
-    // Luna con cráteres, corona plateada y ligera luz cenicienta en el lado oscuro
+    // Luna con cráteres, corona plateada y ligera luz cenicienta
     if (uNight > 0.01) {
       vec3 mdir = normalize(uMoonDir);
       float md = dot(dir, mdir);
       if (md > 0.68) {
         float halo = exp(-(1.0 - md) * 320.0) * 0.34 + exp(-(1.0 - md) * 24.0) * 0.068;
-        col += vec3(0.64, 0.76, 0.98) * halo * uNight;
+        col += vec3(0.64, 0.76, 0.98) * halo * uNight * (1.0 - abyssF * 0.35);
         float disc = smoothstep(0.99882, 0.99945, md);
         if (disc > 0.0) {
           vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), mdir));
@@ -174,7 +175,7 @@ const SKY_FRAG = /* glsl */ `
           float limb = pow(max(z, 0.0), 0.28);
           vec3 earthshine = vec3(0.09, 0.13, 0.22);
           vec3 moonCol = (vec3(1.0, 0.97, 0.90) * albedo * lit * 1.4 + earthshine) * limb;
-          col = mix(col, moonCol, disc * uNight);
+          col = mix(col, moonCol, disc * uNight * (1.0 - abyssF * 0.25));
         }
       }
     }
@@ -196,6 +197,7 @@ export function createSky(scene) {
     uStars: { value: 0.08 },
     uNight: { value: 0.08 },
     uSunDisc: { value: 1 },
+    uAbyss: { value: 0 },
   };
   const uTime = { value: 0 };
   const mat = new THREE.ShaderMaterial({
@@ -206,7 +208,7 @@ export function createSky(scene) {
     depthWrite: false,
     depthTest: true,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 32, 16), mat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), mat);
   sky.frustumCulled = false;
   sky.renderOrder = 1;
   sky.onBeforeRender = () => {

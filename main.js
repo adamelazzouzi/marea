@@ -79,8 +79,10 @@ app.ui = createUI({
   onCollection: () => {
     // El cuaderno nunca se abre encima de la tienda
     app.shop.close();
-    // Remando ya estás en el mar, aunque aún no te hayas sentado a pescar
-    const spot = app.mode === 'sail' ? 'boat' : app.spot;
+    // Remando ya estás en el mar o en El Abismo, aunque aún no te hayas sentado a pescar
+    const spot = app.mode === 'sail'
+      ? (app.boat.nearAbyss?.() ? 'abyss' : 'boat')
+      : app.spot;
     app.ui.renderCollection(app.game, app.daynight.hour, spot);
   },
   onContinue: () => app.fishing?.dismissCatch(),
@@ -119,7 +121,7 @@ app.menu = createMenu({
     app.music.set('game');
     // En la vista del señuelo la cámara está arriba: no se toca
     const lureCam = app.mode === 'fish' && app.fishing.cameraOverride;
-    if (app.mode === 'sail' || (app.mode === 'fish' && app.spot === 'boat')) {
+    if (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss'))) {
       if (!lureCam) {
         const p = app.boat.seatPose();
         app.stage.camera.position.set(p.x, p.y, p.z);

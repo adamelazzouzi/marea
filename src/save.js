@@ -143,7 +143,7 @@ export function validate(raw) {
     try {
       boat = {
         x: num(raw.boat.x, -SAIL.bounds, SAIL.bounds, 'barca X'),
-        z: num(raw.boat.z, -160, 40, 'barca Z'),
+        z: num(raw.boat.z, -210, 40, 'barca Z'),
         heading: num(raw.boat.heading, -1e4, 1e4, 'rumbo'),
       };
     } catch { /* amarre por defecto */ }

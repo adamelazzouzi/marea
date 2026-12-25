@@ -15,10 +15,12 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     return fx.set(bPos.x, surfY + 0.08, bPos.z);
   }
 
-  // De noche, encender la lámpara atrae peces (más fuerte con el candil de la barca)
+  // De noche, encender la lámpara atrae peces (más fuerte con el candil abisal / mar abierto)
   function nightLampMul(zone) {
     if (!isLampOn?.() || (getNight?.() ?? 0) < 0.35) return 1;
-    return zone.id === 'medio' ? 0.78 : 0.88;
+    if (zone.id === 'abismo') return 0.72;
+    if (zone.id === 'medio') return 0.78;
+    return 0.88;
   }
 
   function scheduleWait() {
@@ -26,7 +28,7 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     const zone = S.landedZone ?? getZone();
     const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
     const far = Math.min(1, S.castDist / zone.reach);
-    const zoneWait = zone.id === 'medio' ? 1.4 : 0;
+    const zoneWait = zone.id === 'abismo' ? 2.1 : zone.id === 'medio' ? 1.4 : 0;
     S.biteAt = (2.5 + Math.random() * 4 + zoneWait + far * CAST.deepWaitBonus) * mul;
     S.nibbles = [];
     const n = Math.floor(Math.random() * 3);
@@ -41,7 +43,8 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     S.fondoFakeT = 0;
     const zone = S.landedZone ?? getZone();
     const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
-    S.biteAt = (3.5 + Math.random() * 4) * mul;
+    const zoneWait = zone.id === 'abismo' ? 1.6 : zone.id === 'medio' ? 0.8 : 0;
+    S.biteAt = (3.5 + Math.random() * 4 + zoneWait) * mul;
     S.nibbles = [];
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) {

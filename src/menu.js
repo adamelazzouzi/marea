@@ -80,6 +80,7 @@ const CONTROLS = `
 <tr class="sep"><td colspan="2">En la barca</td></tr>
 <tr><td>W / S</td><td>remar adelante / atrás</td></tr>
 <tr><td>A / D</td><td>girar el timón</td></tr>
+<tr><td>Tab</td><td>cambiar destino (Mar Abierto / El Abismo)</td></tr>
 <tr><td>E</td><td>pescar en la zona de pesca · bajar al muelle</td></tr>
 <tr class="sep"><td colspan="2">Pescando</td></tr>
 <tr><td>1 · 2 · 3</td><td>fondo · bolla · señuelo</td></tr>
@@ -90,6 +91,7 @@ const CONTROLS = `
 <tr><td>E</td><td>dejar de pescar</td></tr>
 <tr><td>T</td><td>tienda del farero</td></tr>
 <tr class="sep"><td colspan="2">Siempre</td></tr>
+<tr><td>L</td><td>encender / apagar lámpara (4 modos)</td></tr>
 <tr><td>C</td><td>cuaderno de especies</td></tr>
 <tr><td>G</td><td>guía de pesca</td></tr>
 <tr><td>M</td><td>este menú</td></tr>

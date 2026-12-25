@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { TIME, WORLD } from './config.js';
 
 // ---------- Ciclo de día y noche ----------
-// De la hora sale TODO: cielo, niebla, color del mar, luces, nubes, faroles,
-// estrellas, luna y el haz del faro. Ningún objeto se crea ni se destruye.
-// CORRECCIÓN: el día cambia al AMANECER (WORLD.dawn), no al cruzar medianoche.
+// De la hora y la profundidad abisal sale TODO: cielo, niebla, color del mar,
+// luces, nubes, faroles, estrellas, luna y el haz del faro.
 const smooth = THREE.MathUtils.smoothstep;
+const clamp = THREE.MathUtils.clamp;
 const c = (hex) => new THREE.Color(hex);
 const PAL = {
   night: {
@@ -30,6 +30,20 @@ const PAL = {
     glint: 1.6, lamp: 1.8,
   },
 };
+
+const ABYSS = {
+  zenith: c(0x02040c),
+  mid: c(0x09081a),
+  horizon: c(0x12152b),
+  fog: c(0x0b0f1f),
+  deep: c(0x020612),
+  shallow: c(0x0b2136),
+  hemiSky: c(0x282952),
+  hemiGround: c(0x070a14),
+  dir: c(0x6d74b0),
+  cloud: c(0x1a1d30),
+};
+
 const tmpA = new THREE.Color();
 const tmpB = new THREE.Color();
 const sunDir = new THREE.Vector3();
@@ -56,6 +70,7 @@ export class DayNight {
     this.speed = TIME.speeds[TIME.defaultSpeed];
     this.night = 0;
     this.dayF = 1;
+    this.abyss = 0;
     this.beamAngle = 0;
     this.bellCooldown = 0;
     this.apply();
@@ -66,6 +81,12 @@ export class DayNight {
   setHour(h) {
     // Salto directo (dormir): no dispara el amanecer, lo gestiona modes.js
     this.hour = ((h % 24) + 24) % 24;
+    this.apply();
+  }
+  setAbyss(v) {
+    const next = clamp(v, 0, 1);
+    if (Math.abs(next - this.abyss) < 0.002) return;
+    this.abyss = next;
     this.apply();
   }
   update(dt) {
@@ -90,7 +111,7 @@ export class DayNight {
     }
   }
   apply() {
-    const { parts } = this.stage;
+    const { parts, scene } = this.stage;
     const sky = parts.skyUniforms;
     const w = this.water.uniforms;
     const a = ((this.hour - 6) / 24) * Math.PI * 2;
@@ -98,44 +119,78 @@ export class DayNight {
     const dayF = smooth(e, -0.12, 0.3);
     const duskF = Math.exp(-((e / 0.16) ** 2)) * 0.85;
     const night = 1 - smooth(e, -0.25, 0.05);
+    const ab = this.abyss;
+    const abTint = ab * (0.76 + night * 0.14);
+
     this.dayF = dayF;
     this.night = night;
+
     blendColor(sky.uZenith.value, 'zenith', dayF, duskF);
     blendColor(sky.uMid.value, 'mid', dayF, duskF);
     blendColor(sky.uHorizon.value, 'horizon', dayF, duskF);
     blendColor(sky.uFogColor.value, 'fog', dayF, duskF);
     blendColor(sky.uSunColor.value, 'sun', dayF, duskF);
+
+    if (ab > 0.001) {
+      sky.uZenith.value.lerp(ABYSS.zenith, abTint);
+      sky.uMid.value.lerp(ABYSS.mid, abTint);
+      sky.uHorizon.value.lerp(ABYSS.horizon, abTint);
+      sky.uFogColor.value.lerp(ABYSS.fog, abTint);
+    }
+
     sky.uStars.value = night;
     sky.uNight.value = night;
     sky.uSunDisc.value = smooth(e, -0.06, 0.04);
+    sky.uAbyss.value = ab;
+
     sunDir.set(Math.cos(a) * 0.9, e, -0.45).normalize();
     sky.uSunDir.value.copy(sunDir);
     const mh = this.hour < 12 ? this.hour + 24 : this.hour;
     const ma = ((mh - 19) / 12) * Math.PI;
     moonDir.set(Math.cos(ma) * 0.85, 0.10 + Math.sin(ma) * 0.22, -0.62).normalize();
     sky.uMoonDir.value.copy(moonDir);
-    this.stage.scene.fog.color.copy(sky.uFogColor.value);
+
+    scene.fog.color.copy(sky.uFogColor.value);
+    scene.fog.near = 95 - ab * 37;
+    scene.fog.far = 250 - ab * 65;
+
     blendColor(w.uDeep.value, 'deep', dayF, duskF);
     blendColor(w.uShallow.value, 'shallow', dayF, duskF);
+    if (ab > 0.001) {
+      w.uDeep.value.lerp(ABYSS.deep, abTint);
+      w.uShallow.value.lerp(ABYSS.shallow, ab * 0.82);
+    }
+    w.uAbyss.value = ab;
     w.uSkyHorizon.value.copy(sky.uHorizon.value);
     w.uSkyZenith.value.copy(sky.uZenith.value);
     w.uFogColor.value.copy(sky.uFogColor.value);
-    w.uGlint.value = blendNum('glint', dayF, duskF);
+    w.uGlint.value = blendNum('glint', dayF, duskF) * (1 - ab * 0.55);
+
     if (e < 0) lightDir.copy(moonDir);
     else lightDir.copy(sunDir);
     lightDir.y = Math.max(lightDir.y, 0.18);
     lightDir.normalize();
     w.uSunDir.value.copy(lightDir);
     w.uSunColor.value.copy(e < 0 ? PAL.night.sun : sky.uSunColor.value);
-    parts.hemi.intensity = blendNum('hemiI', dayF, duskF);
+    if (ab > 0.001) w.uSunColor.value.lerp(ABYSS.dir, ab * 0.5);
+
+    parts.hemi.intensity = blendNum('hemiI', dayF, duskF) * (1 - ab * 0.36);
     blendColor(parts.hemi.color, 'hemiSky', dayF, duskF);
     blendColor(parts.hemi.groundColor, 'hemiGround', dayF, duskF);
-    // La luz se coloca respecto al centro del área de sombras
+    if (ab > 0.001) {
+      parts.hemi.color.lerp(ABYSS.hemiSky, ab * 0.78);
+      parts.hemi.groundColor.lerp(ABYSS.hemiGround, ab * 0.82);
+    }
+
     parts.sun.position.copy(lightDir).multiplyScalar(90).add(parts.sun.target.position);
-    parts.sun.intensity = blendNum('dirI', dayF, duskF);
+    parts.sun.intensity = blendNum('dirI', dayF, duskF) * (1 - ab * 0.52);
     parts.sun.color.copy(e < 0 ? PAL.night.dir : sky.uSunColor.value);
+    if (ab > 0.001) parts.sun.color.lerp(ABYSS.dir, ab * 0.6);
+
     blendColor(parts.cloudMat.color, 'cloud', dayF, duskF);
-    parts.cloudMat.opacity = blendNum('cloudA', dayF, duskF);
+    if (ab > 0.001) parts.cloudMat.color.lerp(ABYSS.cloud, abTint);
+    parts.cloudMat.opacity = blendNum('cloudA', dayF, duskF) * (1 - ab * 0.45);
+
     parts.lampLevel.value = blendNum('lamp', dayF, duskF);
     parts.glowPierMat.uniforms.uStrength.value = 0.18 + night * 0.55;
     parts.glowLightMat.uniforms.uStrength.value = 0.14 + night * 0.6;

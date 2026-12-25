@@ -62,6 +62,8 @@ const lureMetal = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 1
 const lureSoft = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 28, specular: 0x1e332c, side: THREE.DoubleSide });
 const lureHard = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 85, specular: 0x8fa0ac, side: THREE.DoubleSide });
 const lureGlowM = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 55, specular: 0x2f5548, emissive: 0x6fe8b8, emissiveIntensity: 1.0, side: THREE.DoubleSide });
+const lureSquidM = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 65, specular: 0x6280a8, emissive: 0xa855ff, emissiveIntensity: 0.9, side: THREE.DoubleSide });
+const lureAbyssCoreM = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xd8ecff, emissive: 0xe05fd0, emissiveIntensity: 1.15, side: THREE.DoubleSide });
 
 // Cucharilla: hoja metálica alargada que gira sobre su eje y destella.
 function buildSpoon() {
@@ -177,6 +179,161 @@ function buildGlow() {
   grp.add(mesh);
   grp.userData = { body: mesh };
   grp.scale.setScalar(0.78);
+  return grp;
+}
+
+// Calamar bioluminiscente (El Abismo): manto afilado con aletas delta y tentáculos móviles.
+function buildBioSquid() {
+  const grp = new THREE.Group();
+  const mantle = new THREE.SphereGeometry(1, 18, 12);
+  const mp = mantle.attributes.position;
+  const col = new Float32Array(mp.count * 3);
+  const tipCol = new THREE.Color(0x6bf2ff), midCol = new THREE.Color(0xd864ff), tmp = new THREE.Color();
+  for (let i = 0; i < mp.count; i++) {
+    const x = mp.getX(i), y = mp.getY(i), z = mp.getZ(i);
+    const taper = z > 0 ? 1 - 0.54 * z * z : 1 - 0.14 * z * z;
+    mp.setXYZ(i, x * 0.28 * taper, y * 0.21 * taper, z * 0.84);
+    const k = THREE.MathUtils.smoothstep(z, -0.45, 0.85);
+    tmp.copy(midCol).lerp(tipCol, k * 0.72);
+    col.set([tmp.r, tmp.g, tmp.b], i * 3);
+  }
+  mantle.computeVertexNormals();
+  mantle.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+  const fins = [-1, 1].map((side) => {
+    const fin = new THREE.CylinderGeometry(0.01, 0.24, 0.44, 4);
+    fin.rotateX(Math.PI / 2);
+    fin.scale(1.25, 0.14, 1.0);
+    fin.rotateY(side * 0.24);
+    fin.translate(side * 0.18, 0.02, 0.42);
+    return paint(fin, 0xb854ff);
+  });
+  const head = paint(new THREE.SphereGeometry(0.20, 12, 8), 0x8d45d8);
+  head.translate(0, 0, -0.32);
+  const eyeL = paint(new THREE.SphereGeometry(0.055, 8, 6), 0x8af8ff); eyeL.translate(0.16, 0.10, -0.26);
+  const eyeR = paint(new THREE.SphereGeometry(0.055, 8, 6), 0x8af8ff); eyeR.translate(-0.16, 0.10, -0.26);
+
+  const bodyMesh = new THREE.Mesh(mergeGeometries([mantle, ...fins, head, eyeL, eyeR], false), lureSquidM);
+  grp.add(bodyMesh);
+
+  // Corona de 6 tentáculos que ondean detrás de la cabeza
+  const tParts = [];
+  const specs = [
+    [-0.14, 0.02, 0.66, -0.22, 0xb85cff],
+    [-0.07, 0.04, 0.56, -0.10, 0x68f4ff],
+    [0.0,   0.05, 0.62,  0.00, 0xd864ff],
+    [0.07,  0.04, 0.56,  0.10, 0x68f4ff],
+    [0.14,  0.02, 0.66,  0.22, 0xb85cff],
+    [0.0,  -0.05, 0.52,  0.03, 0x9b52e8],
+  ];
+  for (const [tx, ty, len, ang, hex] of specs) {
+    const t = new THREE.CylinderGeometry(0.034, 0.008, len, 6);
+    t.rotateX(Math.PI / 2);
+    t.translate(0, 0, -len * 0.5);
+    t.rotateY(ang);
+    t.translate(tx, ty, 0);
+    tParts.push(paint(t, hex));
+  }
+  const tentMesh = new THREE.Mesh(mergeGeometries(tParts, false), lureSquidM);
+  tentMesh.position.set(0, 0, -0.40);
+  grp.add(tentMesh);
+
+  grp.userData = { body: bodyMesh, tentacles: tentMesh };
+  grp.scale.setScalar(0.76);
+  return grp;
+}
+
+// Jig abisal (El Abismo): rombo metálico biselado con cristal superior luminiscente y faldón en abanico.
+function buildAbyssalJig() {
+  const grp = new THREE.Group();
+
+  // Chasis metálico facetado en rombo/punta de lanza (cero silueta de pez)
+  const headCone = new THREE.CylinderGeometry(0.02, 0.34, 0.52, 4);
+  headCone.rotateX(Math.PI / 2);
+  headCone.scale(1.15, 0.34, 1.0);
+  headCone.translate(0, 0, 0.36);
+
+  const tailCone = new THREE.CylinderGeometry(0.34, 0.05, 0.42, 4);
+  tailCone.rotateX(Math.PI / 2);
+  tailCone.scale(1.15, 0.34, 1.0);
+  tailCone.translate(0, 0, -0.11);
+
+  const wings = [-1, 1].map((side) => {
+    const w = new THREE.CylinderGeometry(0.01, 0.16, 0.32, 4);
+    w.rotateX(Math.PI / 2);
+    w.scale(1.25, 0.16, 1.0);
+    w.rotateY(side * 0.48);
+    w.translate(side * 0.24, 0.01, 0.02);
+    return paint(w, 0x6f98c4);
+  });
+
+  const noseRing = new THREE.TorusGeometry(0.06, 0.016, 6, 12);
+  noseRing.rotateX(Math.PI / 2);
+  noseRing.translate(0, 0, 0.64);
+
+  const hook = new THREE.TorusGeometry(0.11, 0.016, 6, 12, Math.PI * 1.4);
+  hook.rotateX(Math.PI / 2);
+  hook.translate(0, -0.04, -0.46);
+
+  const bodyMesh = new THREE.Mesh(
+    mergeGeometries([
+      paint(headCone, 0x8cb8e4),
+      paint(tailCone, 0x4d739e),
+      ...wings,
+      paint(noseRing, 0xb8d8f4),
+      paint(hook, 0xb4c2d0),
+    ], false),
+    lureMetal
+  );
+  grp.add(bodyMesh);
+
+  // Cristal romboidal superior y collar luminoso (siempre visibles desde arriba)
+  const gemF = new THREE.CylinderGeometry(0.01, 0.21, 0.34, 4);
+  gemF.rotateX(Math.PI / 2);
+  gemF.scale(1.0, 0.48, 1.0);
+  gemF.translate(0, 0.12, 0.26);
+
+  const gemB = new THREE.CylinderGeometry(0.21, 0.01, 0.28, 4);
+  gemB.rotateX(Math.PI / 2);
+  gemB.scale(1.0, 0.48, 1.0);
+  gemB.translate(0, 0.12, -0.05);
+
+  const collar = new THREE.TorusGeometry(0.13, 0.024, 6, 16);
+  collar.translate(0, 0.04, -0.32);
+
+  const coreMesh = new THREE.Mesh(
+    mergeGeometries([
+      paint(gemF, 0x68f4ff),
+      paint(gemB, 0xf274ff),
+      paint(collar, 0x6bf2ff),
+    ], false),
+    lureAbyssCoreM
+  );
+  grp.add(coreMesh);
+
+  // Faldón luminoso en abanico que ondula detrás del collar
+  const sParts = [];
+  const streamers = [
+    [-0.09, 0.02, -0.36, 0xd864ff],
+    [-0.04, 0.04, -0.18, 0x68f4ff],
+    [0.0,   0.05,  0.00, 0xf274ff],
+    [0.04,  0.04,  0.18, 0x68f4ff],
+    [0.09,  0.02,  0.36, 0xd864ff],
+  ];
+  for (const [sx, sy, ang, hex] of streamers) {
+    const st = new THREE.CylinderGeometry(0.028, 0.007, 0.54, 6);
+    st.rotateX(Math.PI / 2);
+    st.translate(0, 0, -0.27);
+    st.rotateY(ang);
+    st.translate(sx, sy, 0);
+    sParts.push(paint(st, hex));
+  }
+  const skirtMesh = new THREE.Mesh(mergeGeometries(sParts, false), lureSquidM);
+  skirtMesh.position.set(0, 0, -0.34);
+  grp.add(skirtMesh);
+
+  grp.userData = { body: bodyMesh, core: coreMesh, skirt: skirtMesh };
+  grp.scale.setScalar(0.92);
   return grp;
 }
 
@@ -315,8 +472,8 @@ export function createTackle(scene, camera) {
     vinilo: buildVinyl(),
     popper: buildPopper(),
     luminoso: buildGlow(),
-    calamar_lum: buildGlow(),
-    jig_abisal: buildGlow(),
+    calamar_lum: buildBioSquid(),
+    jig_abisal: buildAbyssalJig(),
   };
   for (const k of Object.keys(lures)) {
     lures[k].visible = false;

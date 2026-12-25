@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WORLD, SAIL, LANE, WAVES, waveHeight } from '../config.js';
+import { WORLD, SAIL, LANE, LANE_SEA_COUNT, WAVES, waveHeight } from '../config.js';
 import { paint } from '../geometry.js';
 
-// ---------- El paso al mar, la ensenada, la zona de pesca y las lámparas ----------
+// ---------- El paso al mar, la ensenada, El Abismo y La Cueva del Rey ----------
 let seed = 7411;
 const rnd = (a = 0, b = 1) => {
   seed = (seed * 16807) % 2147483647;
@@ -44,7 +44,9 @@ function laneDist(x, z) {
 const free = (x, z, r) =>
   laneDist(x, z) > SAIL.laneHalf + r &&
   Math.hypot(x - WORLD.seat.x, z - WORLD.seat.z) > 31 + r &&
-  Math.hypot(x + 24, z + 30) > 8 + r;
+  Math.hypot(x + 24, z + 30) > 8 + r &&
+  Math.hypot(x - WORLD.abyssSpot.x, z - WORLD.abyssSpot.z) > WORLD.abyssSpot.r + r + 3.5 &&
+  Math.hypot(x - WORLD.caveSpot.x, z - WORLD.caveSpot.z) > 28 + r;
 
 const WET = new THREE.Color(0x232a30);
 const ALGAE = new THREE.Color(0x2f4638);
@@ -53,16 +55,22 @@ const BAND = new THREE.Color(0x9a8b78);
 const CREST = new THREE.Color(0xaea393);
 const MOSS = new THREE.Color(0x4d763e);
 
-// Roca estratificada costera con banda húmeda, musgo superior y aristas limpias
-function rock(x, y, z, sx, sy, sz) {
+const BASALT_WET = new THREE.Color(0x0b0e15);
+const BASALT_DARK = new THREE.Color(0x131823);
+const BASALT_MID = new THREE.Color(0x1e2536);
+const BASALT_VEIN = new THREE.Color(0x2f4968);
+const BASALT_SHARP = new THREE.Color(0x3a324f);
+
+// Roca estratificada costera o basalto abisal según la zona
+function rock(x, y, z, sx, sy, sz, abyssal = false) {
   const g = new THREE.IcosahedronGeometry(1, 3);
   const p = g.attributes.position;
   const s = rnd(0, 20);
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    const strata = 0.08 * Math.sin(v.y * 10.0 + s);
-    const ridge = 0.25 * Math.sin(v.x * 2.6 + s) * Math.sin(v.y * 3.8 + s * 1.7) * Math.sin(v.z * 3.0 + s);
+    const strata = (abyssal ? 0.11 : 0.08) * Math.sin(v.y * 10.0 + s);
+    const ridge = (abyssal ? 0.30 : 0.25) * Math.sin(v.x * 2.6 + s) * Math.sin(v.y * 3.8 + s * 1.7) * Math.sin(v.z * 3.0 + s);
     const detail = 0.11 * Math.sin(v.x * 7.2 + v.z * 5.4 + s) * Math.sin(v.y * 8.5);
     const flatBase = v.y < -0.55 ? 0.72 : 1.0;
     v.multiplyScalar(1 + ridge + detail + strata);
@@ -75,14 +83,21 @@ function rock(x, y, z, sx, sy, sz) {
   for (let i = 0; i < p.count; i++) {
     const h = p.getY(i);
     const ny = n.getY(i);
-    c.copy(STONE).lerp(BAND, Math.max(0, Math.sin(h * 1.85 + s)) * 0.72);
-    if (ny > 0.65 && h > 1.8) c.lerp(MOSS, THREE.MathUtils.smoothstep(ny, 0.65, 0.92));
-    else if (ny > 0.5 && h > 3.2) c.lerp(CREST, 0.45);
-    if (h < 1.15) {
-      const alg = (1 - Math.abs(h - 0.65) / 0.55);
-      if (alg > 0) c.lerp(ALGAE, alg * 0.48);
+    if (abyssal) {
+      c.copy(BASALT_DARK).lerp(BASALT_MID, Math.max(0, Math.sin(h * 1.6 + s)) * 0.85);
+      if (ny > 0.62 && h > 2.4) c.lerp(BASALT_SHARP, 0.5);
+      if (h > 0.5 && h < 2.2) c.lerp(BASALT_VEIN, 0.34 * Math.max(0, Math.cos(h * 2.9 + s)));
+      if (h < 0.6) c.lerp(BASALT_WET, Math.min(1, (0.6 - h) * 1.8));
+    } else {
+      c.copy(STONE).lerp(BAND, Math.max(0, Math.sin(h * 1.85 + s)) * 0.72);
+      if (ny > 0.65 && h > 1.8) c.lerp(MOSS, THREE.MathUtils.smoothstep(ny, 0.65, 0.92));
+      else if (ny > 0.5 && h > 3.2) c.lerp(CREST, 0.45);
+      if (h < 1.15) {
+        const alg = (1 - Math.abs(h - 0.65) / 0.55);
+        if (alg > 0) c.lerp(ALGAE, alg * 0.48);
+      }
+      if (h < 0.55) c.lerp(WET, Math.min(1, (0.55 - h) * 1.9));
     }
-    if (h < 0.55) c.lerp(WET, Math.min(1, (0.55 - h) * 1.9));
     data[i * 3] = c.r;
     data[i * 3 + 1] = c.g;
     data[i * 3 + 2] = c.b;
@@ -91,7 +106,37 @@ function rock(x, y, z, sx, sy, sz) {
   return finalizeGeo(g);
 }
 
-// Pino marítimo mediterráneo orgánico (copa por racimos asimétricos, sin conos apilados)
+// Aguja de basalto tallada para los monolitos centinela de La Cueva del Rey
+function basaltSpire(x, y, z, r, h, leanX, leanZ) {
+  const g = new THREE.CylinderGeometry(r * 0.16, r, h, 7, 4);
+  const p = g.attributes.position;
+  const s = rnd(0, 15);
+  for (let i = 0; i < p.count; i++) {
+    const px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
+    const k = 1 + 0.18 * Math.sin(py * 1.7 + px * 2.1 + s);
+    p.setXYZ(i, px * k, py, pz * k);
+  }
+  g.computeVertexNormals();
+  g.rotateZ(leanZ);
+  g.rotateX(leanX);
+  g.translate(x, y + h * 0.42, z);
+  const pos = g.attributes.position;
+  const data = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const py = pos.getY(i);
+    c.copy(BASALT_DARK).lerp(BASALT_MID, THREE.MathUtils.clamp((py - y) / Math.max(h, 1), 0, 1));
+    if (py < 1.2) c.lerp(BASALT_WET, 0.7);
+    else if (py > h * 0.7) c.lerp(BASALT_SHARP, 0.4);
+    data[i * 3] = c.r;
+    data[i * 3 + 1] = c.g;
+    data[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  return finalizeGeo(g);
+}
+
+// Pino marítimo mediterráneo orgánico
 const CANOPY_DARK = new THREE.Color(0x21412b);
 const CANOPY_MID = new THREE.Color(0x325e3b);
 const CANOPY_LIGHT = new THREE.Color(0x4c7a48);
@@ -123,7 +168,6 @@ function pine(parts, x, y, z, s) {
   const leanZ = rnd(-0.22, 0.22) * s;
   const hTrunk = rnd(1.8, 2.5) * s;
 
-  // Tronco ligeramente inclinado por el viento costero
   const t1 = new THREE.CylinderGeometry(0.11 * s, 0.19 * s, hTrunk * 0.62, 6);
   t1.rotateZ(-leanX * 0.18);
   t1.rotateX(leanZ * 0.18);
@@ -145,12 +189,21 @@ function pine(parts, x, y, z, s) {
   parts.push(canopyPuff(topX + rnd(-0.25, 0.25) * s, topY + 0.42 * s, topZ + rnd(-0.25, 0.25) * s, 0.62 * s, 0.38 * s, 0.58 * s, rnd(0, 12)));
 }
 
+function crystalShard(x, y, z, r, h, rx, rz, hex) {
+  const g = new THREE.CylinderGeometry(0.02, r, h, 5, 1);
+  g.translate(0, h * 0.45, 0);
+  g.rotateX(rx);
+  g.rotateZ(rz);
+  g.translate(x, y, z);
+  return finalizeGeo(g, hex);
+}
+
 const WAVE = WAVES.map((w) =>
   `h += sin(dot(p, vec2(${w.dir[0].toFixed(4)}, ${w.dir[1].toFixed(4)})) * ${w.freq.toFixed(4)} + uTime * ${w.speed.toFixed(4)}) * ${w.amp.toFixed(4)};\n`
 ).join('');
 
-// Superficie que sigue las olas: 0 espuma orgánica, 1 zona de pesca, 2 luz de lámpara
-function surfaceMaterial(uTime, uNight, mode) {
+// Superficie que sigue las olas: 0 espuma, 1 zona de pesca, 2 luz lámpara, 3 fosa abisal
+function surfaceMaterial(uTime, uNight, mode, center = WORLD.seaSpot, abyss = 0) {
   const body = [
     `float f1 = sin(vP.x * 2.6 + vP.y * 2.1 - uTime * 2.2);
      float f2 = cos(vP.x * 4.3 - vP.y * 3.7 + uTime * 1.9);
@@ -162,25 +215,38 @@ function surfaceMaterial(uTime, uNight, mode) {
      float pulse = pow(fract(d * 2.2 - uTime * 0.42), 5.5) * (1.0 - smoothstep(0.56, 0.82, d));
      float near = mix(0.28, 1.0, smoothstep(9.0, 18.0, distance(cameraPosition.xz, uCenter)));
      float a = (rim * 0.95 + innerRim * 0.72 + pulse * 0.52 + 0.09 * (1.0 - smoothstep(0.86, 1.0, d))) * near;
-     vec3 c = mix(vec3(0.28, 0.95, 0.92), vec3(1.0, 0.85, 0.45), rim * 0.9 + pulse * 0.35);`,
+     vec3 c0 = mix(vec3(0.28, 0.95, 0.92), vec3(0.32, 0.88, 1.00), uAbyss);
+     vec3 c1 = mix(vec3(1.00, 0.85, 0.45), vec3(0.88, 0.37, 0.92), uAbyss);
+     vec3 c = mix(c0, c1, rim * 0.9 + pulse * 0.35);`,
     `float core = pow(max(1.0 - d, 0.0), 1.65);
      float a = core * uNight * (0.78 + 0.22 * n);
      vec3 c = mix(vec3(0.10, 0.58, 0.56), vec3(1.0, 0.86, 0.52), max(1.0 - d * 1.45, 0.0));`,
+    `float ang = atan(vUv.y - 0.5, vUv.x - 0.5);
+     float swirl = 0.5 + 0.5 * sin(ang * 3.0 + d * 7.5 - uTime * 0.65);
+     float hole = pow(max(1.0 - d, 0.0), 1.35);
+     float ringGlow = smoothstep(0.06, 0.0, abs(d - 0.68)) * swirl;
+     float a = clamp(hole * 0.62 + ringGlow * 0.28, 0.0, 0.78);
+     vec3 c = mix(vec3(0.02, 0.03, 0.07), vec3(0.45, 0.18, 0.62), ringGlow * 0.8 + (1.0 - d) * 0.18);`,
   ][mode];
   return new THREE.ShaderMaterial({
-    uniforms: { uTime, uNight, uCenter: { value: new THREE.Vector2(WORLD.seaSpot.x, WORLD.seaSpot.z) } },
+    uniforms: {
+      uTime,
+      uNight,
+      uCenter: { value: new THREE.Vector2(center.x, center.z) },
+      uAbyss: { value: abyss },
+    },
     vertexShader: `
       uniform float uTime; varying vec2 vUv; varying vec2 vP;
       void main(){
         vec4 w = modelMatrix * vec4(position, 1.0);
         vec2 p = w.xz; float h = 0.0;
         ${WAVE}
-        w.y = h + ${mode === 2 ? '0.05' : '0.1'};
+        w.y = h + ${mode === 2 ? '0.05' : mode === 3 ? '0.03' : '0.1'};
         vUv = uv; vP = p;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `
-      uniform float uTime, uNight; uniform vec2 uCenter; varying vec2 vUv; varying vec2 vP;
+      uniform float uTime, uNight, uAbyss; uniform vec2 uCenter; varying vec2 vUv; varying vec2 vP;
       void main(){
         float n = sin(vP.x * 3.1 + uTime * 1.7) * sin(vP.y * 2.7 - uTime * 1.3);
         float d = length(vUv - 0.5) * 2.0;
@@ -192,7 +258,21 @@ function surfaceMaterial(uTime, uNight, mode) {
   });
 }
 
-// Pez dorado con volumen para el marcador de la zona de pesca
+function makeGlowSpriteMat(r, g, b) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  grad.addColorStop(0, `rgba(${r},${g},${b},0.95)`);
+  grad.addColorStop(0.45, `rgba(${Math.round(r * 0.85)},${Math.round(g * 0.82)},${b},0.45)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+
 const fishShapePts = [
   [1.15, 0], [0.55, 0.42], [0.05, 0.36], [-0.52, 0.16],
   [-1.18, 0.54], [-0.90, 0], [-1.18, -0.54], [-0.52, -0.16],
@@ -200,24 +280,59 @@ const fishShapePts = [
 ];
 
 export function createRoute(scene) {
-  const rocks = [], trees = [], foam = [];
+  const rocks = [], trees = [], foam = [], crystals = [];
   const uTime = { value: 0 }, uNight = { value: 0 };
-  // Huella de las rocas a ras de agua: ahí no saltan peces. La primera es la del faro.
   const solid = [{ x: -24, z: -30, r: 7 }];
 
-  function place(x, z, r, h) {
+  const glowGold = makeGlowSpriteMat(255, 220, 145);
+  const glowCyan = makeGlowSpriteMat(98, 244, 232);
+  const glowViolet = makeGlowSpriteMat(216, 120, 255);
+  const crystalSprites = [];
+
+  function addCrystalCluster(x, y, z, scale = 1, colorMode = 0) {
+    const pal = colorMode === 2
+      ? [0xffc966, 0xd878ff, 0xf2a83b]
+      : colorMode === 1
+        ? [0x54f0e8, 0x9b6eff, 0xc864ff]
+        : [0xc464ff, 0x54f0e8, 0xe05fd0];
+    for (let i = 0; i < 3; i++) {
+      const hex = pal[(i + (colorMode | 0)) % pal.length];
+      crystals.push(crystalShard(
+        x + rnd(-0.35, 0.35) * scale,
+        y,
+        z + rnd(-0.35, 0.35) * scale,
+        rnd(0.14, 0.24) * scale,
+        rnd(0.95, 1.85) * scale,
+        rnd(-0.36, 0.36),
+        rnd(-0.36, 0.36),
+        hex
+      ));
+    }
+    const sp = new THREE.Sprite(colorMode === 2 ? glowGold : colorMode === 1 ? glowCyan : glowViolet);
+    sp.position.set(x, y + 0.7 * scale, z);
+    sp.scale.setScalar(2.6 * scale);
+    scene.add(sp);
+    crystalSprites.push(sp);
+  }
+
+  function place(x, z, r, h, forceAbyss = false) {
     if (!free(x, z, r * 1.25)) return;
+    const abyssal = forceAbyss || z < -114;
     solid.push({ x, z, r: r * 1.45 });
-    rocks.push(rock(x, h * 0.2, z, r, h * 0.78, r * rnd(0.8, 1.12)));
-    rocks.push(rock(x + rnd(-r, r) * 0.58, 0.02, z + rnd(-r, r) * 0.58, r * 0.62, h * 0.28, r * 0.6));
+    rocks.push(rock(x, h * 0.2, z, r, h * 0.78, r * rnd(0.8, 1.12), abyssal));
+    rocks.push(rock(x + rnd(-r, r) * 0.58, 0.02, z + rnd(-r, r) * 0.58, r * 0.62, h * 0.28, r * 0.6, abyssal));
     if (r > 2.4) {
-      rocks.push(rock(x - rnd(-r, r) * 0.52, -0.04, z - rnd(-r, r) * 0.52, r * 0.45, h * 0.18, r * 0.42));
+      rocks.push(rock(x - rnd(-r, r) * 0.52, -0.04, z - rnd(-r, r) * 0.52, r * 0.45, h * 0.18, r * 0.42, abyssal));
     }
     const ring = new THREE.RingGeometry(r * 0.72, r * 1.48, 30, 3);
     ring.rotateX(-Math.PI / 2);
     ring.translate(x, 0, z);
     foam.push(finalizeGeo(ring));
-    if (h > 4.4) {
+    if (abyssal) {
+      if (r > 2.3 && rnd(0, 1) > 0.35) {
+        addCrystalCluster(x + rnd(-r, r) * 0.25, h * 0.48, z + rnd(-r, r) * 0.25, rnd(0.85, 1.35), rnd(0, 1) > 0.55 ? 1 : 0);
+      }
+    } else if (h > 4.4) {
       pine(trees, x, h * 0.84, z, rnd(0.8, 1.22));
       if (r > 3.1) pine(trees, x + r * 0.28, h * 0.76, z + r * 0.22, rnd(0.58, 0.86));
     }
@@ -237,12 +352,16 @@ export function createRoute(scene) {
   }
 
   const spot = WORLD.seaSpot;
+  const abyss = WORLD.abyssSpot;
+  const cave = WORLD.caveSpot;
   const len = Math.hypot(spot.x - WORLD.mooring.x, spot.z - WORLD.mooring.z);
   const fx = (spot.x - WORLD.mooring.x) / len, fz = (spot.z - WORLD.mooring.z) / len;
   const at = (ahead, side) => [spot.x + fx * ahead - fz * side, spot.z + fz * ahead + fx * side];
+  const atAbyss = (ahead, side) => [abyss.x + fx * ahead - fz * side, abyss.z + fz * ahead + fx * side];
+  const atCave = (ahead, side) => [cave.x + fx * ahead - fz * side, cave.z + fz * ahead + fx * side];
 
-  // Acantilados a los lados y gran arco al frente
-  for (const deg of [72, 90, 108, 126, 144]) {
+  // Acantilados de Mar Abierto y Gran Arco
+  for (const deg of [72, 90, 108, 126]) {
     for (const side of [-1, 1]) {
       const a = THREE.MathUtils.degToRad(deg);
       const d = rnd(37, 45);
@@ -265,85 +384,218 @@ export function createRoute(scene) {
     }
   }
 
+  // ---------- Cuenca de El Abismo: pilares de basalto y vetas de cristal ----------
+  for (const deg of [52, 74, 96, 118, 140]) {
+    for (const side of [-1, 1]) {
+      const a = THREE.MathUtils.degToRad(deg);
+      const d = rnd(22, 31);
+      const [x, z] = atAbyss(Math.cos(a) * d, Math.sin(a) * d * side);
+      place(x, z, rnd(3.6, 5.8), rnd(7.5, 14.5), true);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const [cx, cz] = atAbyss(rnd(-3, 5), side * 15.0);
+    rocks.push(rock(cx, 0.8, cz, 2.5, 2.4, 2.3, true));
+    solid.push({ x: cx, z: cz, r: 3.2 });
+    addCrystalCluster(cx, 2.0, cz, 1.35, side > 0 ? 0 : 1);
+  }
+
+  // ---------- La Cueva del Rey (lejos al norte, diseño monumental — sin boss todavía) ----------
+  // Agujas centinela que enmarcan la aproximación desde El Abismo
+  for (const [ahead, side, rad, h, lean] of [
+    [-20, -19, 3.8, 16.5, 0.14],
+    [-20,  19, 3.8, 17.5, -0.14],
+    [-9,  -22, 4.4, 21.0, 0.10],
+    [-9,   22, 4.4, 20.0, -0.10],
+  ]) {
+    const [sx, sz] = atCave(ahead, side);
+    solid.push({ x: sx, z: sz, r: rad * 1.4 });
+    rocks.push(basaltSpire(sx, -0.8, sz, rad, h, rnd(-0.08, 0.08), lean));
+    rocks.push(rock(sx, 0.4, sz, rad * 1.35, 2.2, rad * 1.25, true));
+    const ring = new THREE.RingGeometry(rad * 0.9, rad * 1.9, 24, 2).rotateX(-Math.PI / 2);
+    ring.translate(sx, 0, sz);
+    foam.push(finalizeGeo(ring));
+    addCrystalCluster(sx - Math.sign(side) * rad * 0.45, 2.4, sz, 1.5, side > 0 ? 0 : 1);
+  }
+
+  // Doble arco exterior + pórtico interior para dar silueta imponente a ~72 m
+  for (const [aOff, span, archTop, baseR] of [
+    [0, 17.5, 16.2, 4.0],
+    [8.5, 13.8, 12.6, 3.4],
+  ]) {
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * Math.PI;
+      const archY = Math.sin(a) * archTop - 0.8;
+      const side = Math.cos(a) * span;
+      const r = baseR + (1 - Math.sin(a)) * 2.8;
+      const [x, z] = atCave(aOff + rnd(-0.9, 1.1), side);
+      if (archY - r < 3.0) solid.push({ x, z, r: r * 1.25 });
+      rocks.push(rock(x, archY, z, r, r * 1.05, r * 1.05, true));
+      // Colmillos basálticos colgando del labio superior
+      if (aOff === 0 && i >= 4 && i <= 14 && i % 2 === 0) {
+        const fangH = rnd(3.2, 5.2);
+        const fang = new THREE.ConeGeometry(0.85, fangH, 5);
+        fang.rotateX(Math.PI);
+        fang.translate(x, archY - r * 0.72 - fangH * 0.25, z);
+        rocks.push(finalizeGeo(fang, 0x0b0e16));
+      }
+    }
+  }
+  // Cuernos/crestas coronando la entrada de la caverna
+  for (const [side, h] of [[-12, 11], [-5, 9.5], [5, 10], [12, 11.5]]) {
+    const [cx, cz] = atCave(3, side);
+    rocks.push(basaltSpire(cx, 12.5, cz, 2.6, h, -0.18, -Math.sign(side) * 0.16));
+  }
+
+  // Macizo rocoso de paredes, bóveda y fondo de la caverna
+  for (let depth = 5; depth <= 28; depth += 5.6) {
+    const w = 16.5 - depth * 0.22;
+    const archH = 14.8 - depth * 0.22;
+    for (const side of [-1, 1]) {
+      const [wx, wz] = atCave(depth, side * w);
+      solid.push({ x: wx, z: wz, r: 6.2 });
+      rocks.push(rock(wx, 3.8, wz, 6.2, archH * 0.76, 5.6, true));
+      const [bx, bz] = atCave(depth, side * (w + 9.5));
+      rocks.push(rock(bx, 6.2, bz, 8.2, 16.5, 7.6, true));
+    }
+    const [tx, tz] = atCave(depth, 0);
+    rocks.push(rock(tx, archH + 1.2, tz, w * 0.92, 4.8, 5.6, true));
+  }
+  {
+    const [bx, bz] = atCave(30, 0);
+    solid.push({ x: bx, z: bz, r: 13 });
+    rocks.push(rock(bx, 6.5, bz, 16.0, 14.5, 8.5, true));
+  }
+
+  // Cristales dorados y violeta flanqueando los pilares de la boca
+  for (const side of [-1, 1]) {
+    const [kx, kz] = atCave(-2.5, side * 14.8);
+    addCrystalCluster(kx, 2.2, kz, 1.9, 2);
+  }
+  // Vacío negro interior + mancha oscura bajo la boca + leve aura ámbar del Rey
+  {
+    const [vx, vz] = atCave(16, 0);
+    const voidGeo = new THREE.SphereGeometry(16.0, 16, 12);
+    voidGeo.scale(1.12, 0.95, 1.45);
+    const voidMesh = new THREE.Mesh(voidGeo, new THREE.MeshBasicMaterial({ color: 0x020307, side: THREE.BackSide }));
+    voidMesh.position.set(vx, 4.2, vz);
+    voidMesh.rotation.y = Math.atan2(-fx, -fz);
+    scene.add(voidMesh);
+
+    const [mx, mz] = atCave(5, 0);
+    const mouthPool = new THREE.Mesh(
+      new THREE.RingGeometry(0.001, 1, 48, 10).rotateX(-Math.PI / 2),
+      surfaceMaterial(uTime, uNight, 3, { x: mx, z: mz }, 1)
+    );
+    mouthPool.position.set(mx, 0, mz);
+    mouthPool.scale.set(17, 1, 17);
+    mouthPool.frustumCulled = false;
+    mouthPool.renderOrder = 1;
+    scene.add(mouthPool);
+
+    const [ex, ez] = atCave(21, 0);
+    const caveBeacon = new THREE.Sprite(glowGold);
+    caveBeacon.position.set(ex, 2.8, ez);
+    caveBeacon.scale.set(7.5, 3.6, 1);
+    scene.add(caveBeacon);
+    crystalSprites.push(caveBeacon);
+
+    for (const eyeSide of [-0.72, 0.72]) {
+      const [ox, oz] = atCave(22.5, eyeSide);
+      const eye = new THREE.Sprite(glowGold);
+      eye.position.set(ox, 2.75, oz);
+      eye.scale.set(1.15, 0.62, 1);
+      scene.add(eye);
+      crystalSprites.push(eye);
+    }
+  }
+
   const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   scene.add(new THREE.Mesh(mergeGeometries(rocks, false), lambert()));
   scene.add(new THREE.Mesh(mergeGeometries(trees, false), lambert()));
+  if (crystals.length) {
+    scene.add(new THREE.Mesh(mergeGeometries(crystals, false), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  }
   const foamMesh = new THREE.Mesh(mergeGeometries(foam, false), surfaceMaterial(uTime, uNight, 0));
   foamMesh.renderOrder = 1;
   scene.add(foamMesh);
 
-  function disc(mode, x, z, radius) {
+  function disc(mode, x, z, radius, abyssFlag = 0) {
     const m = new THREE.Mesh(
       new THREE.RingGeometry(0.001, 1, 64, 14).rotateX(-Math.PI / 2),
-      surfaceMaterial(uTime, uNight, mode)
+      surfaceMaterial(uTime, uNight, mode, { x, z }, abyssFlag)
     );
     m.position.set(x, 0, z);
     m.scale.set(radius, 1, radius);
     m.frustumCulled = false;
-    m.renderOrder = mode === 2 ? 1 : 2;
+    m.renderOrder = mode === 2 || mode === 3 ? 1 : 2;
     scene.add(m);
     return m;
   }
 
-  // ---------- Zona de pesca: anillos, haz suave y pez dorado con relieve ----------
-  disc(1, spot.x, spot.z, spot.r);
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 2.0, 14, 24, 1, true),
-    new THREE.ShaderMaterial({
-      vertexShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
-        void main(){
-          vY = uv.y;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vViewPos = -mv.xyz;
-          vNormalV = normalize(normalMatrix * normal);
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
-        void main(){
-          float fade = pow(1.0 - vY, 1.7);
-          float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.35);
-          float near = smoothstep(8.0, 20.0, distance(cameraPosition.xz, vec2(${spot.x.toFixed(1)}, ${spot.z.toFixed(1)})));
-          float a = fade * edge * 0.46 * near;
-          gl_FragColor = vec4(mix(vec3(0.32, 0.95, 0.90), vec3(0.95, 0.92, 0.62), vY * 0.4), a);
-          #include <colorspace_fragment>
-        }`,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    })
-  );
-  beam.position.set(spot.x, 7, spot.z);
-  scene.add(beam);
+  function makeBeamAndIcon({ cx, cz, colorA, colorB, matColor, emissiveColor, beamH = 14 }) {
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 2.1, beamH, 24, 1, true),
+      new THREE.ShaderMaterial({
+        vertexShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
+          void main(){
+            vY = uv.y;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mv.xyz;
+            vNormalV = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
+          void main(){
+            float fade = pow(1.0 - vY, 1.7);
+            float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.35);
+            float near = smoothstep(8.0, 20.0, distance(cameraPosition.xz, vec2(${cx.toFixed(1)}, ${cz.toFixed(1)})));
+            float a = fade * edge * 0.46 * near;
+            gl_FragColor = vec4(mix(vec3(${colorA}), vec3(${colorB}), vY * 0.45), a);
+            #include <colorspace_fragment>
+          }`,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      })
+    );
+    beam.position.set(cx, beamH * 0.5, cz);
+    scene.add(beam);
 
-  const fishShape = new THREE.Shape(fishShapePts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const iconGeo = new THREE.ExtrudeGeometry(fishShape, {
-    depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2,
-  });
-  iconGeo.translate(0, 0, -0.07);
-  const iconMat = new THREE.MeshPhongMaterial({
-    color: 0xffd05c, emissive: 0xd9901c, emissiveIntensity: 0.45,
-    shininess: 95, specular: 0xfff5cc, transparent: true, fog: false,
-  });
-  iconMat.userData.still = true;
-  const icon = new THREE.Mesh(iconGeo, iconMat);
-  icon.onBeforeRender = (renderer, sc, camera) => {
-    const d = Math.hypot(camera.position.x - spot.x, camera.position.z - spot.z);
-    icon.material.opacity = THREE.MathUtils.smoothstep(d, 8, 18);
-  };
-  scene.add(icon);
+    const fishShape = new THREE.Shape(fishShapePts.map(([px, py]) => new THREE.Vector2(px, py)));
+    const iconGeo = new THREE.ExtrudeGeometry(fishShape, {
+      depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2,
+    });
+    iconGeo.translate(0, 0, -0.07);
+    const iconMat = new THREE.MeshPhongMaterial({
+      color: matColor, emissive: emissiveColor, emissiveIntensity: 0.5,
+      shininess: 95, specular: 0xfff5cc, transparent: true, fog: false,
+    });
+    iconMat.userData.still = true;
+    const icon = new THREE.Mesh(iconGeo, iconMat);
+    icon.onBeforeRender = (renderer, sc, camera) => {
+      const d = Math.hypot(camera.position.x - cx, camera.position.z - cz);
+      icon.material.opacity = THREE.MathUtils.smoothstep(d, 8, 18);
+    };
+    scene.add(icon);
+    return { fishShape, icon };
+  }
 
-  // ---------- Farolillos flotantes del canal (con estructura de madera y tejadillo) ----------
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,220,145,0.95)');
-  grad.addColorStop(0.45, 'rgba(255,180,82,0.45)');
-  grad.addColorStop(1, 'rgba(255,150,55,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
-  const glowMat = new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  disc(1, spot.x, spot.z, spot.r, 0);
+  const { fishShape, icon } = makeBeamAndIcon({
+    cx: spot.x, cz: spot.z,
+    colorA: '0.32, 0.95, 0.90', colorB: '0.95, 0.92, 0.62',
+    matColor: 0xffd05c, emissiveColor: 0xd9901c, beamH: 14,
   });
 
+  disc(3, abyss.x, abyss.z, abyss.r * 1.45, 1);
+  disc(1, abyss.x, abyss.z, abyss.r, 1);
+  const { icon: abyssIcon } = makeBeamAndIcon({
+    cx: abyss.x, cz: abyss.z,
+    colorA: '0.32, 0.88, 0.98', colorB: '0.88, 0.37, 0.92',
+    matColor: 0xd88cff, emissiveColor: 0x7b2cbf, beamH: 16,
+  });
+  abyssIcon.scale.setScalar(1.15);
+
+  // ---------- Farolillos flotantes del canal (oro -> cian -> violeta) ----------
   const raftParts = [];
   const baseDisc = new THREE.CylinderGeometry(0.32, 0.36, 0.09, 8);
   baseDisc.translate(0, 0.02, 0);
@@ -364,22 +616,26 @@ export function createRoute(scene) {
   const frameMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
   const lampGeo = new THREE.CylinderGeometry(0.095, 0.11, 0.25, 8);
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd58e });
+  const lampGold = new THREE.MeshBasicMaterial({ color: 0xffd58e });
+  const lampCyan = new THREE.MeshBasicMaterial({ color: 0x62f4ea });
+  const lampViolet = new THREE.MeshBasicMaterial({ color: 0xd878ff });
 
   const lanterns = [];
   for (let s = 0; s < LANE.length - 1; s++) {
     const a = LANE[s], b = LANE[s + 1];
     const l = Math.hypot(b.x - a.x, b.z - a.z);
     const px = (b.z - a.z) / l, pz = -(b.x - a.x) / l;
+    const lMat = s < LANE_SEA_COUNT - 1 ? lampGold : s === LANE_SEA_COUNT - 1 ? lampCyan : lampViolet;
+    const gMat = s < LANE_SEA_COUNT - 1 ? glowGold : s === LANE_SEA_COUNT - 1 ? glowCyan : glowViolet;
     for (let d = 6; d < l - 6; d += 10) {
       for (const side of [-1, 1]) {
         const x = a.x + ((b.x - a.x) * d) / l + px * (SAIL.laneHalf - 0.3) * side;
         const z = a.z + ((b.z - a.z) * d) / l + pz * (SAIL.laneHalf - 0.3) * side;
         if (Math.hypot(x - WORLD.seat.x, z - WORLD.seat.z) < 31) continue;
         const group = new THREE.Group();
-        const lamp = new THREE.Mesh(lampGeo, lampMat);
+        const lamp = new THREE.Mesh(lampGeo, lMat);
         lamp.position.y = 0.22;
-        const glow = new THREE.Sprite(glowMat);
+        const glow = new THREE.Sprite(gMat);
         glow.position.y = 0.24;
         glow.scale.setScalar(1.9);
         group.add(new THREE.Mesh(frameGeo, frameMat), lamp, glow);
@@ -401,13 +657,18 @@ export function createRoute(scene) {
   const fishGeo = new THREE.ShapeGeometry(fishShape).rotateX(-Math.PI / 2);
   const fishMat = new THREE.MeshBasicMaterial({ color: 0x061522, transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide });
   const shoal = [];
-  for (const [cx, cz, count, base] of [[spot.x, spot.z, 10, 2], [lx, lz, 9, 2], [WORLD.seat.x, -3, 6, 1.5]]) {
+  for (const [cx, cz, count, base, minS, maxS] of [
+    [spot.x, spot.z, 10, 2, 0.32, 0.62],
+    [lx, lz, 9, 2, 0.32, 0.62],
+    [WORLD.seat.x, -3, 6, 1.5, 0.32, 0.62],
+    [abyss.x, abyss.z, 11, 2.6, 0.52, 0.92],
+  ]) {
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(fishGeo, fishMat);
-      m.scale.setScalar(rnd(0.32, 0.62));
+      m.scale.setScalar(rnd(minS, maxS));
       m.renderOrder = 2;
       scene.add(m);
-      shoal.push({ m, cx, cz, r: base + rnd(0, 4.2), a: rnd(0, 6.28), v: rnd(0.18, 0.48) });
+      shoal.push({ m, cx, cz, r: base + rnd(0, 4.6), a: rnd(0, 6.28), v: rnd(0.16, 0.44) });
     }
   }
 
@@ -421,9 +682,19 @@ export function createRoute(scene) {
       uTime.value = t;
       const c = scene.fog.color;
       uNight.value = 1 - THREE.MathUtils.smoothstep(c.r * 0.21 + c.g * 0.72 + c.b * 0.07, 0.03, 0.16);
-      glowMat.opacity = 0.42 + uNight.value * 0.58;
+      const gOp = 0.42 + uNight.value * 0.58;
+      glowGold.opacity = gOp;
+      glowCyan.opacity = gOp;
+      glowViolet.opacity = gOp;
+      for (const sp of crystalSprites) {
+        sp.material.opacity = Math.max(sp.material.opacity, 0.65);
+      }
+
       icon.position.set(spot.x, 4.4 + Math.sin(t * 1.6) * 0.25, spot.z);
       icon.rotation.y = t * 0.9;
+      abyssIcon.position.set(abyss.x, 4.8 + Math.sin(t * 1.3 + 1.4) * 0.28, abyss.z);
+      abyssIcon.rotation.y = -t * 0.75;
+
       for (const l of lanterns) {
         const ph = l.userData.phase;
         l.position.y = waveHeight(l.position.x, l.position.z, t) + 0.04;

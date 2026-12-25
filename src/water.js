@@ -5,7 +5,7 @@ import { groundAt, surfaceAt } from './island/terrain.js';
 // ---------- Mar ----------
 // Las olas salen de WAVES, igual que en la CPU. Las ondas finas son solo de luz.
 // Incluye dispersión turquesa en crestas, camino de sol/luna, espuma orgánica
-// costera y transición de profundidad hacia mar abierto (ligero para R5 430).
+// costera y transición progresiva hacia El Abismo (ligero para R5 430).
 const n = (x) => x.toFixed(4);
 const wave = (dx, dz, f, s, a) => `
   ph = dot(p, vec2(${n(dx)}, ${n(dz)})) * ${n(f)} + uTime * ${n(s)};
@@ -33,7 +33,7 @@ const VERT = `
   }`;
 
 const FRAG = `
-  uniform float uTime, uGlint;
+  uniform float uTime, uGlint, uAbyss;
   uniform vec3 uDeep, uShallow, uSkyHorizon, uSkyZenith, uSunDir, uSunColor, uFogColor;
   uniform sampler2D uGround;
   varying vec3 vWorld;
@@ -46,6 +46,7 @@ const FRAG = `
     g = vec2(0.0);
     ${FINE}
     float dist = length(p - cameraPosition.xz);
+    float abyssF = clamp(uAbyss, 0.0, 1.0);
     float fineFade = 1.0 - smoothstep(10.0, 68.0, dist);
     vec2 slope = gBig + g * fineFade;
     vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -59,24 +60,27 @@ const FRAG = `
     }
     float depth = swell - bed;
 
-    // Transición gradual hacia aguas más hondas y oscuras en mar abierto
+    // Transición gradual hacia aguas más hondas y oscuras en mar abierto y la fosa
     float openSea = smoothstep(18.0, 68.0, dist) * 0.65 + smoothstep(-8.0, -56.0, p.y) * 0.35;
+    float trench = smoothstep(-105.0, -150.0, p.y);
     vec3 deepCol = mix(uDeep, uDeep * vec3(0.72, 0.80, 0.94), clamp(openSea, 0.0, 1.0));
+    deepCol = mix(deepCol, vec3(0.008, 0.015, 0.038), max(abyssF * 0.55, trench * 0.72));
     float shallowMask = 1.0 - smoothstep(0.12, 2.2, depth);
     vec3 body = mix(deepCol, uShallow * 1.48, shallowMask);
 
-    // Dispersión subsuperficial turquesa en crestas iluminadas a contraluz
+    // Dispersión subsuperficial turquesa en crestas (apagada hacia violeta frío en El Abismo)
     float sss = pow(clamp(dot(V, -uSunDir + vec3(0.0, 0.25, 0.0)), 0.0, 1.0), 3.0);
     float crest = smoothstep(-0.02, 0.26, swell);
-    body += uShallow * crest * (0.42 + sss * 0.75 * clamp(uGlint * 0.6, 0.25, 1.0));
+    vec3 sssTint = mix(uShallow, vec3(0.09, 0.14, 0.28), max(abyssF * 0.75, trench * 0.8));
+    body += sssTint * crest * (0.42 + sss * 0.75 * clamp(uGlint * 0.6, 0.25, 1.0)) * (1.0 - abyssF * 0.45);
 
     // Reflejo del cielo con Fresnel Schlick y calidez hacia el sol/luna en el horizonte
     float fres = 0.035 + 0.965 * pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 4.2);
     vec3 R = reflect(-V, N);
     vec3 skyRef = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.56));
     float sunWrap = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.02), R.z)), uSunDir), 0.0), 5.0);
-    skyRef += uSunColor * sunWrap * 0.16 * (1.0 - smoothstep(0.0, 0.45, R.y));
-    vec3 col = mix(body, skyRef, clamp(fres, 0.0, 0.92));
+    skyRef += uSunColor * sunWrap * 0.16 * (1.0 - smoothstep(0.0, 0.45, R.y)) * (1.0 - abyssF * 0.72);
+    vec3 col = mix(body, skyRef, clamp(fres, 0.0, mix(0.92, 0.72, abyssF)));
 
     // Camino de sol / luna con doble especular (destello nítido + halo danzante)
     vec3 H = normalize(uSunDir + V);
@@ -86,7 +90,7 @@ const FRAG = `
     float specRoad = pow(sp, 42.0) * 0.13;
     col += uSunColor * (specTight + specRoad) * uGlint;
 
-    // Espuma orgánica costera (dos capas desfasadas) + leves crestas en mar abierto
+    // Espuma orgánica costera + leves crestas
     float edge = 1.0 - smoothstep(0.0, 0.68, depth);
     float n1 = sin(p.x * 2.1 + uTime * 1.2 + sin(p.y * 1.7 - uTime * 0.7) * 1.4);
     float n2 = cos(p.y * 3.4 - uTime * 1.5 + sin(p.x * 2.6 + uTime * 0.9) * 1.1);
@@ -95,10 +99,13 @@ const FRAG = `
     float whitecap = smoothstep(0.22, 0.36, swell) * smoothstep(0.2, 0.82, n1 * 0.55 + n2 * 0.55) * 0.36;
     float foam = clamp(edge * lace * 0.95 + shoreLip + whitecap * smoothstep(10.0, 26.0, dist), 0.0, 1.0);
     vec3 foamCol = mix(vec3(0.76, 0.86, 0.90), uSkyHorizon * 0.45 + 0.52, 0.55);
-    col = mix(col, foamCol, foam * 0.78);
+    foamCol = mix(foamCol, vec3(0.30, 0.36, 0.52), abyssF * 0.68);
+    col = mix(col, foamCol, foam * mix(0.78, 0.48, abyssF));
 
-    // Niebla atmosférica coherente con el horizonte del cielo
-    col = mix(col, uFogColor, smoothstep(68.0, 175.0, dist));
+    // Niebla atmosférica sincronizada con scene.fog en modo normal y abisal
+    float fogN = mix(95.0, 58.0, abyssF);
+    float fogF = mix(248.0, 185.0, abyssF);
+    col = mix(col, uFogColor, smoothstep(fogN, fogF, dist));
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -125,6 +132,7 @@ export function createWater(scene) {
   const color = (hex) => ({ value: new THREE.Color(hex) });
   const uniforms = {
     uTime: { value: 0 },
+    uAbyss: { value: 0 },
     uDeep: color(0x0a2e3e),
     uShallow: color(0x1d6a7a),
     uSkyHorizon: color(0xff9a5c),
@@ -137,15 +145,15 @@ export function createWater(scene) {
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  // El mar llega de z = -180 a z = 240: por el norte se pierde en la niebla
-  mesh.position.set(0, 0, 30);
+  // El mar llega de z = -375 a z = 245: cubre El Abismo, La Cueva y el horizonte norte
+  mesh.position.set(0, 0, -65);
   mesh.frustumCulled = false;
   scene.add(mesh);
   let seg = 0;
   function setSegments(s) {
     if (s === seg) return;
     seg = s;
-    const next = new THREE.PlaneGeometry(260, 420, s, Math.round((s * 420) / 260));
+    const next = new THREE.PlaneGeometry(380, 620, s, Math.round((s * 620) / 380));
     next.rotateX(-Math.PI / 2);
     mesh.geometry.dispose();
     mesh.geometry = next;

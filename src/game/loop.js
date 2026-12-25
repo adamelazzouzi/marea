@@ -49,6 +49,11 @@ export function startLoop(app) {
       app.stage.camera.lookAt(vistaTarget);
     }
 
+    // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
+    const camZ = app.stage.camera.position.z;
+    const abyssMix = app.started ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0;
+    app.daynight.setAbyss(abyssMix);
+
     // ---------- Avisos de interacción ----------
     if (app.started && !app.overlaysOpen() && !app.cinema.busy) {
       if (app.mode === 'walk') {
@@ -117,11 +122,12 @@ export function startLoop(app) {
     if (ambTimer >= 0.5) {
       ambTimer = 0;
       app.audio.setNight(app.daynight.night);
+      app.audio.setAbyss(abyssMix);
     }
     gullTimer -= dt;
     if (gullTimer <= 0) {
       gullTimer = 8 + Math.random() * 10;
-      if (app.started && app.daynight.night < 0.4) app.audio.gull();
+      if (app.started && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
     }
     app.stage.renderer.render(app.stage.scene, app.stage.camera);
     frames++;
