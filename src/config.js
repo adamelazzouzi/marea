@@ -79,7 +79,7 @@ export const SAIL = {
   seagullDist: 38,
   currentZ: -74,
 };
-export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'seagulls', 'buildBoat', 'openCave']);
+export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'shark', 'buildBoat', 'openCave']);
 
 // ---------- Ventanas del día ----------
 export const WINDOWS = {
@@ -164,31 +164,31 @@ export const RODS = [
   { level: 1, name: 'Caña de bambú',      maxDist: 15, price: 0 },
   { level: 2, name: 'Caña de fibra',      maxDist: 24, price: 45 },
   { level: 3, name: 'Caña de carbono',    maxDist: 27, price: 130 },
-  { level: 4, name: 'Caña de grafito',    maxDist: 29, price: 260 },
-  { level: 5, name: 'Caña compuesta',     maxDist: 32, price: 480 },
-  { level: 6, name: 'Caña del farero',    maxDist: 34, price: 800 },
-  { level: 7, name: 'Caña abisal',        maxDist: 36, price: 1150 },
-  { level: 8, name: 'Caña de la fosa',    maxDist: 38, price: 1550 },
+  { level: 4, name: 'Caña de grafito',    maxDist: 29, price: 200 },
+  { level: 5, name: 'Caña compuesta',     maxDist: 32, price: 360 },
+  { level: 6, name: 'Caña del farero',    maxDist: 34, price: 580 },
+  { level: 7, name: 'Caña abisal',        maxDist: 36, price: 880 },
+  { level: 8, name: 'Caña de la fosa',    maxDist: 38, price: 1220 },
 ];
 export const REELS = [
   { level: 1, name: 'Carrete de madera',  freno: 1.00, recobrado: 1.00, price: 0 },
   { level: 2, name: 'Carrete de latón',   freno: 1.25, recobrado: 1.20, price: 40 },
   { level: 3, name: 'Carrete sellado',    freno: 1.55, recobrado: 1.45, price: 120 },
-  { level: 4, name: 'Carrete de bronce',  freno: 1.90, recobrado: 1.75, price: 240 },
-  { level: 5, name: 'Carrete blindado',   freno: 2.25, recobrado: 2.05, price: 440 },
-  { level: 6, name: 'Carrete del farero', freno: 2.65, recobrado: 2.40, price: 750 },
-  { level: 7, name: 'Carrete abisal',     freno: 3.10, recobrado: 2.80, price: 1080 },
-  { level: 8, name: 'Carrete de la fosa', freno: 3.60, recobrado: 3.25, price: 1450 },
+  { level: 4, name: 'Carrete de bronce',  freno: 1.90, recobrado: 1.75, price: 185 },
+  { level: 5, name: 'Carrete blindado',   freno: 2.25, recobrado: 2.05, price: 330 },
+  { level: 6, name: 'Carrete del farero', freno: 2.65, recobrado: 2.40, price: 540 },
+  { level: 7, name: 'Carrete abisal',     freno: 3.10, recobrado: 2.80, price: 820 },
+  { level: 8, name: 'Carrete de la fosa', freno: 3.60, recobrado: 3.25, price: 1140 },
 ];
 export const LINES = [
   { level: 1, name: 'Sedal viejo',          capacity: 0.85, price: 0 },
   { level: 2, name: 'Sedal trenzado',       capacity: 1.20, price: 35 },
   { level: 3, name: 'Sedal reforzado',      capacity: 1.60, price: 100 },
-  { level: 4, name: 'Sedal de nailon',      capacity: 2.10, price: 210 },
-  { level: 5, name: 'Sedal de acero',       capacity: 2.55, price: 390 },
-  { level: 6, name: 'Sedal del abismo',     capacity: 3.10, price: 680 },
-  { level: 7, name: 'Sedal trenzado negro', capacity: 3.70, price: 980 },
-  { level: 8, name: 'Sedal de la fosa',     capacity: 4.40, price: 1320 },
+  { level: 4, name: 'Sedal de nailon',      capacity: 2.10, price: 160 },
+  { level: 5, name: 'Sedal de acero',       capacity: 2.55, price: 295 },
+  { level: 6, name: 'Sedal del abismo',     capacity: 3.10, price: 490 },
+  { level: 7, name: 'Sedal trenzado negro', capacity: 3.70, price: 740 },
+  { level: 8, name: 'Sedal de la fosa',     capacity: 4.40, price: 1040 },
 ];
 export const MAR_TIER = 4;
 export const ABYSS_TIER = 7;
@@ -226,7 +226,7 @@ export const BAITS = [
     favours: ['calamar', 'emperador', 'rape', 'granadero', 'quimera', 'abadejo', 'mero'],
     legend: true,
     desc: 'Brilla en la oscuridad. Abre paso a las especies del fondo… y al Abismo.' },
-  { id: 'calamar_lum', name: 'Calamar biolum.',  icon: '🦑', cost: 30, reqRod: 6, reqZone: 'abismo', biteMul: 0.56, rareMul: 2.9, rigs: ['fondo'],
+  { id: 'calamar_lum', name: 'Calamar biolum.',  icon: '🦑', cost: 30, reqRod: 6, reqZone: 'abismo', biteMul: 0.56, rareMul: 2.9, rigs: ['fondo', 'senuelo'],
     favours: ['pezdragon', 'pezluna', 'quimera', 'rape', 'mero'],
     desc: 'Pulsa violeta en el fondo negro. Exclusivo de El Abismo.' },
   { id: 'jig_abisal',  name: 'Jig abisal',       icon: '💠', cost: 35, reqRod: 7, reqZone: 'abismo', biteMul: 0.54, rareMul: 3.2, rigs: ['senuelo'],
@@ -239,12 +239,6 @@ export const RARITY_ORDER = ['comun', 'poco', 'raro', 'muyraro', 'legendario'];
 export const FAVOUR_MULT = 1.8;
 export const NEW_SPECIES_BONUS = 3;
 export const COLLECTION_PITY = 2.2;
-
-// ---------- La leyenda ----------
-export const LEGEND = {
-  rod: 4, line: 4, bait: 'luminoso', zone: 'abismo',
-  allSpecies: true, stages: 3, stageAt: [0.34, 0.68],
-};
 
 // ---------- Lucha ----------
 export const FIGHT = {
@@ -274,9 +268,9 @@ export const FIGHT = {
   },
   fondo: { fakeWindow: 0.4, biteWindow: 1.4 },
   legend: {
-    strength: 2.85,
-    restMul: 0.96, pullMul: 1.12, reelMul: 0.94, drainMul: 0.85,
-    surgeTension: 0.14, surgeChance: 0.52,
+    strength: 3.65,
+    restMul: 0.85, pullMul: 1.28, reelMul: 0.72, drainMul: 1.15,
+    surgeTension: 0.18, surgeChance: 0.62,
   },
 };
 

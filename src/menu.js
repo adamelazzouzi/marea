@@ -228,6 +228,7 @@ const CONTROLS_HTML = `
     <div class="ctrl-head">🧭 Siempre</div>
     ${ctrlRow(keycap('L'), 'Encender / apagar lámpara')}
     ${ctrlRow(keycap('C'), 'Abrir cuaderno de especies')}
+    ${ctrlRow(keycap('K'), 'Saltar el tutorial')}
     ${ctrlRow(keycap('M'), 'Abrir / cerrar este menú')}
   </div>
 </div>`;

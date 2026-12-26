@@ -109,6 +109,7 @@ export function createProgress(app) {
         : g.boatUnlocked ? 'walk:boat'
         : g.boatQuest === 'build' ? 'walk:build'
         : g.boatQuest === 'gather' ? `walk:gather:${g.treesChopped}:${g.rocksMined}`
+        : g.boatQuest === 'pending_rest_or_mirador' ? 'walk:pendingRest'
         : (g.boatQuest === 'talk' || g.shoreDone) ? 'walk:shoreDone'
         : g.catches > 0 ? 'walk:fishing'
         : 'walk:start';
@@ -130,6 +131,10 @@ export function createProgress(app) {
   }
 
   function onCast(bait) {
+    if (app.spot === 'cave' && bait.cost > app.game.coins) {
+      app.tutorial?.onCast();
+      return true;
+    }
     const ok = bait.cost > 0 ? app.spend(bait.cost) : true;
     if (ok) app.tutorial?.onCast();
     return ok;

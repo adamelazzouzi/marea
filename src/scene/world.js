@@ -101,7 +101,7 @@ function rock(parts, x, y, z, rx, ry, rz, seed, hex, detail = 1) {
 }
 
 function buildLighthouse(parts, scene) {
-  // Paleta costera atlántica (sin verdes puros para evitar balanceo por viento)
+  // Paleta costera atlántica
   const ROCK_WET = 0x26303d;
   const ROCK_MID = 0x3f4a59;
   const ROCK_TOP = 0x57616d;

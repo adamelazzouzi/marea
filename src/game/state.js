@@ -21,6 +21,8 @@ export function createState() {
     boatQuest: 'none',
     treesChopped: 0,
     rocksMined: 0,
+    choppedIdx: [],
+    minedIdx: [],
     shoreDone: false,
     seaDone: false,
     abyssUnlocked: false,

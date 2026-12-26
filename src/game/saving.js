@@ -101,6 +101,7 @@ export function createSaving(app) {
 
   function applyData(d) {
     app.tutorial?.cancel?.();
+    app.cancelNightmare?.();
     app.loading = true;
     const g = app.game;
     g.coins = d.coins; g.catches = d.catches;
@@ -109,6 +110,8 @@ export function createSaving(app) {
     g.best = d.best; g.completed = d.completed; g.rey = d.rey;
     g.boatUnlocked = d.boatUnlocked; g.boatQuest = d.boatQuest;
     g.treesChopped = d.treesChopped; g.rocksMined = d.rocksMined;
+    g.choppedIdx = [...(d.choppedIdx ?? [])];
+    g.minedIdx = [...(d.minedIdx ?? [])];
     g.shoreDone = d.shoreDone; g.seaDone = d.seaDone;
     g.abyssUnlocked = d.abyssUnlocked; g.motorUnlocked = d.motorUnlocked;
     g.abyssDone = d.abyssDone; g.allDone = d.allDone;
@@ -130,6 +133,7 @@ export function createSaving(app) {
     app.speedKey = TIME.defaultSpeed;
     app.applyQuality(d.quality);
     app.boat.setUnlocked(g.boatUnlocked);
+    if (app.stage?.boat) app.stage.boat.visible = !!g.boatUnlocked;
     app.boat.setMotorUnlocked?.(g.motorUnlocked);
     app.boat.setAbyssUnlocked?.(g.abyssUnlocked);
     app.keeper?.setMotorVisible(g.motorUnlocked);
@@ -157,6 +161,7 @@ export function createSaving(app) {
 
   function newGame() {
     app.tutorial?.cancel?.();
+    app.cancelNightmare?.();
     app.loading = true;
     const g = app.game;
     g.coins = 0; g.catches = 0;
@@ -166,6 +171,7 @@ export function createSaving(app) {
     g.day = 1; g.playtime = 0; g.earned = 0; g.best = null;
     g.completed = false; g.rey = null;
     g.boatUnlocked = false; g.boatQuest = 'none'; g.treesChopped = 0; g.rocksMined = 0;
+    g.choppedIdx = []; g.minedIdx = [];
     g.shoreDone = false; g.seaDone = false;
     g.abyssUnlocked = false; g.motorUnlocked = false;
     g.abyssDone = false; g.allDone = false;

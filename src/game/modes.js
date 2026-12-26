@@ -9,8 +9,12 @@ const sailHint = (abyssUnlocked, caveOpen = false) => caveOpen
 
 // ---------- Sentarse, levantarse, navegar, mirador y dormir ----------
 export function createModes(app) {
+  function cancelNightmare() {
+    app.shark?.cancel?.();
+  }
+
   function syncCaveState() {
-    const unlocked = !!(app.game.caveOpened || app.game.completed);
+    const unlocked = !!(app.game.caveOpened || app.game.completed || app.game.totemReceived);
     const sealed = !!(app.game.completed && !app.game.readyForOutro && app.spot !== 'cave');
     app.boat.setCaveState?.(unlocked, sealed);
     app.life.setCaveState?.(unlocked, sealed);
@@ -303,7 +307,36 @@ export function createModes(app) {
     });
   }
 
+  function keeperFramePose(isLighthouse) {
+    const k = app.keeper?.keeperWorldPos?.() ?? (isLighthouse ? app.keeper?.lighthouseKeeperPos : WORLD.keeperPierPos);
+    const baseY = isLighthouse ? 0.66 : 0.66;
+    const camY = baseY + 1.24;
+    const targetY = baseY + 0.72; // desplaza ligeramente a Tomás arriba para librar el cuadro de diálogo
+    let cx, cz;
+    if (isLighthouse) {
+      // Desde el lado abierto de agua frente al muelle del faro (faro y farol quedan detrás)
+      const dir = 0.42 + 0.22;
+      const dist = 3.45;
+      cx = k.x + Math.sin(dir) * dist;
+      cz = k.z + Math.cos(dir) * dist;
+    } else {
+      // En el muelle principal, centrado delante de la silla (z = 9.2) y libre de barandillas
+      cx = 0.52;
+      cz = 8.68;
+    }
+    const dx = k.x - cx;
+    const dz = k.z - cz;
+    const horiz = Math.hypot(dx, dz) || 1;
+    return {
+      pos: { x: cx, y: camY, z: cz },
+      yaw: Math.atan2(-dx, -dz),
+      pitch: Math.atan2(targetY - camY, horiz),
+    };
+  }
+
   function finishDialogue(nextMode = 'walk') {
+    document.body.classList.remove('in-dialogue');
+    app.keeper?.setDialogueFocus?.(null);
     app.mode = nextMode;
     app.ui.setMode(nextMode);
     app.syncHud();
@@ -311,173 +344,264 @@ export function createModes(app) {
     if (nextMode === 'walk') app.ui.setResume(true);
   }
 
+  function openKeeperDialogue({ isLighthouse = false, lines, nextMode = 'walk', restoreCamera = true, onDone }) {
+    if (app.cinema.busy || app.dialogue?.isOpen) return;
+    const prevPose = !isLighthouse ? app.player.pose() : null;
+    app.mode = 'dialogue';
+    app.ui.setMode('cine');
+    app.ui.setPrompt(null);
+    app.ui.setResume(false);
+    document.body.classList.add('in-dialogue');
+    if (isLighthouse) app.boat.freeze(true);
+    else app.player.unlock();
+
+    const frame = keeperFramePose(isLighthouse);
+    app.keeper?.setDialogueFocus?.(frame.pos);
+
+    const exitDialogue = () => {
+      if (!restoreCamera) {
+        document.body.classList.remove('in-dialogue');
+        app.keeper?.setDialogueFocus?.(null);
+        onDone?.();
+        return;
+      }
+      document.body.classList.remove('in-dialogue');
+      app.keeper?.setDialogueFocus?.(null);
+      if (isLighthouse) {
+        const bp = app.boat.seatPose();
+        app.cinema.move({
+          pos: { x: bp.x, y: bp.y, z: bp.z },
+          yaw: bp.yaw,
+          pitch: bp.pitch,
+          dur: 0.75,
+          lift: 0.06,
+          onDone: () => {
+            app.boat.freeze(false);
+            onDone?.();
+            finishDialogue(nextMode);
+          },
+        });
+      } else {
+        const back = prevPose ?? WORLD.stand;
+        app.cinema.move({
+          pos: { x: back.x, y: back.y + WORLD.eye, z: back.z },
+          yaw: back.yaw,
+          pitch: back.pitch ?? -0.02,
+          dur: 0.72,
+          lift: 0.06,
+          onDone: () => {
+            app.player.setPose(back.x, back.y, back.z, back.yaw, back.pitch ?? -0.02);
+            onDone?.();
+            finishDialogue(nextMode);
+          },
+        });
+      }
+    };
+
+    app.cinema.move({
+      pos: frame.pos,
+      yaw: frame.yaw,
+      pitch: frame.pitch,
+      dur: 0.9,
+      lift: 0.08,
+      onDone: () => {
+        app.dialogue.show(lines, exitDialogue);
+      },
+    });
+  }
+
   // ---------- Diálogo y construcción de la barca con Tomás en el muelle ----------
   function talkKeeperPier() {
-    if (app.mode !== 'walk') return;
+    if (app.mode !== 'walk' || app.cinema.busy || app.dialogue?.isOpen) return;
     if (!guardTutorial('pierKeeper')) return;
     const g = app.game;
-    app.mode = 'dialogue';
-    app.player.unlock();
 
     if (g.boatQuest === 'talk' || (g.shoreDone && g.boatQuest === 'none')) {
-      app.dialogue.show([
-        { text: '¡Buenas, muchacho! He visto desde el faro que ya has registrado todos los peces de la orilla.' },
-        { text: 'El mar abierto guarda especies mucho mayores, pero necesitarás una barca firme.' },
-        { text: 'Te presto mi <b>hacha</b> y mi <b>pico</b>. Tráeme <b>5 troncos</b> y <b>4 piedras</b> de la isla y te construiré tu propia barca aquí mismo.' },
-      ], () => {
-        g.boatQuest = 'gather';
-        app.gathering?.syncFromGame(g);
-        app.ui.toast('🪓 Has recibido el hacha y el pico · busca los 5 árboles y 4 piedras marcados', 'warn');
-        app.audio.play('unlock');
-        finishDialogue('walk');
+      openKeeperDialogue({
+        isLighthouse: false,
+        nextMode: 'walk',
+        lines: [
+          { text: '¡Buenas, muchacho! He visto desde el faro que ya has registrado todos los peces de la orilla.' },
+          { text: 'El mar abierto guarda especies mucho mayores, pero necesitarás una barca firme.' },
+          { text: 'Te presto mi <b>hacha</b> y mi <b>pico</b>. Tráeme <b>5 troncos</b> y <b>4 piedras</b> de la isla y te construiré tu propia barca aquí mismo.' },
+        ],
+        onDone: () => {
+          g.boatQuest = 'gather';
+          app.gathering?.syncFromGame(g);
+          app.ui.toast('🪓 Has recibido el hacha y el pico · busca los 5 árboles y 4 piedras marcados', 'warn');
+          app.audio.play('unlock');
+        },
       });
       return;
     }
 
     if (g.boatQuest === 'gather') {
-      app.dialogue.show([
-        { text: `Aún te faltan materiales: llevas <b>${g.treesChopped}/5 árboles</b> y <b>${g.rocksMined}/4 piedras</b>. Busca los anillos dorados en la isla.` },
-      ], () => finishDialogue('walk'));
+      openKeeperDialogue({
+        isLighthouse: false,
+        nextMode: 'walk',
+        lines: [
+          { text: `Aún te faltan materiales: llevas <b>${g.treesChopped}/5 árboles</b> y <b>${g.rocksMined}/4 piedras</b>. Busca los anillos dorados en la isla.` },
+        ],
+      });
       return;
     }
 
     if (g.boatQuest === 'build') {
-      app.dialogue.show([
-        { text: '¡Menudo trabajo! Tienes todo lo que hace falta. Me quedo el hacha y el pico y te armo la barca en un abrir y cerrar de ojos.' },
-      ], () => {
-        app.tools?.setTool(null);
-        app.mode = 'buildBoat';
-        app.ui.setMode('cine');
-        app.cinema.fade({
-          onBlack: () => {
-            g.boatQuest = 'done';
-            g.boatUnlocked = true;
-            app.boat.setUnlocked(true);
-            if (app.stage?.boat) app.stage.boat.visible = true;
-            app.boat.moor();
-            app.gathering?.syncFromGame(g);
-            app.audio.play('unlock');
-          },
-          onDone: () => {
-            // Showcase orbital corto de la barca recién construida
-            const m = WORLD.mooring;
-            app.cinema.move({
-              pos: { x: m.x + 5.2, y: 2.6, z: m.z - 4.4 },
-              yaw: Math.atan2(5.2, -4.4),
-              pitch: -0.22,
-              dur: 2.6,
-              lift: 0.25,
-              onDone: () => {
-                app.dialogue.show([
-                  { text: 'Ahí la tienes, lista para navegar. Disfruta del <b>Mar Abierto</b>… yo vuelvo al faro. Si necesitas algo, atraca en mi muelle.' },
-                ], () => {
-                  app.keeper?.setAtPier(false);
-                  const r = WORLD.stand;
-                  app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
-                  app.ui.toast('🚤 ¡Barca desbloqueada! Ya puedes subir con E', 'warn');
-                  finishDialogue('walk');
-                });
-              },
-            });
-          },
-        });
+      openKeeperDialogue({
+        isLighthouse: false,
+        restoreCamera: false,
+        lines: [
+          { text: '¡Menudo trabajo! Tienes todo lo que hace falta. Me quedo el hacha y el pico y te armo la barca en un abrir y cerrar de ojos.' },
+        ],
+        onDone: () => {
+          app.tools?.setTool(null);
+          app.mode = 'buildBoat';
+          app.ui.setMode('cine');
+          app.cinema.fade({
+            onBlack: () => {
+              g.boatQuest = 'done';
+              g.boatUnlocked = true;
+              app.boat.setUnlocked(true);
+              if (app.stage?.boat) app.stage.boat.visible = true;
+              app.boat.moor();
+              app.gathering?.syncFromGame(g);
+              app.audio.play('unlock');
+            },
+            onDone: () => {
+              // Showcase orbital corto de la barca recién construida
+              const m = WORLD.mooring;
+              app.cinema.move({
+                pos: { x: m.x + 5.2, y: 2.6, z: m.z - 4.4 },
+                yaw: Math.atan2(5.2, -4.4),
+                pitch: -0.22,
+                dur: 2.6,
+                lift: 0.25,
+                onDone: () => {
+                  document.body.classList.add('in-dialogue');
+                  app.dialogue.show([
+                    { text: 'Ahí la tienes, lista para navegar. Disfruta del <b>Mar Abierto</b>… yo vuelvo al faro. Si necesitas algo, atraca en mi muelle.' },
+                  ], () => {
+                    app.keeper?.setAtPier(false);
+                    const r = WORLD.stand;
+                    app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
+                    app.ui.toast('🚤 ¡Barca desbloqueada! Ya puedes subir con E', 'warn');
+                    finishDialogue('walk');
+                  });
+                },
+              });
+            },
+          });
+        },
       });
     }
   }
 
   // ---------- Diálogo con Tomás en el muelle del faro ----------
   function talkKeeperLighthouse() {
-    if (app.mode !== 'sail') return;
+    if (app.mode !== 'sail' || app.cinema.busy || app.dialogue?.isOpen) return;
     if (!guardTutorial('lighthouse')) return;
     const g = app.game;
-    app.mode = 'dialogue';
-    app.boat.freeze(true);
 
     if (app.tutorial?.active) {
-      app.dialogue.show([
-        { text: '¡Hola, grumete! Qué alegría ver una cara nueva por el faro.' },
-        { text: 'Ahora vuelve al <b>muelle principal</b>, deja la barca y ve a dormir a la choza para empezar tu verdadera aventura.' },
-      ], () => {
-        app.boat.freeze(false);
-        finishDialogue('sail');
-        app.tutorial?.onKeeperGreet();
+      openKeeperDialogue({
+        isLighthouse: true,
+        nextMode: 'sail',
+        lines: [
+          { text: '¡Hola, grumete! Qué alegría ver una cara nueva por el faro.' },
+          { text: 'Ahora vuelve al <b>muelle principal</b>, deja la barca y ve a dormir a la choza para empezar tu verdadera aventura.' },
+        ],
+        onDone: () => { app.tutorial?.onKeeperGreet(); },
       });
       return;
     }
 
     if (g.readyForOutro) {
-      app.dialogue.show([
-        { text: '¿¡Lo conseguiste!? ¡Has pescado al <b>Rey de la Marea</b>!' },
-        { text: 'Ven conmigo a la hoguera frente a tu choza… quiero ver ese atardecer contigo y brindar por una vida en el mar.' },
-      ], () => {
-        g.readyForOutro = false;
-        app.boat.freeze(false);
-        app.saveNow();
-        app.launchOutro?.();
+      openKeeperDialogue({
+        isLighthouse: true,
+        restoreCamera: false,
+        lines: [
+          { text: '¿¡Lo conseguiste!? ¡Has pescado al <b>Rey de la Marea</b>!' },
+          { text: 'Ven conmigo a la hoguera frente a tu choza… quiero ver ese atardecer contigo y brindar por una vida en el mar.' },
+        ],
+        onDone: () => {
+          g.readyForOutro = false;
+          app.boat.freeze(false);
+          app.saveNow();
+          app.launchOutro?.();
+        },
       });
       return;
     }
 
     if (g.abyssDone && !g.totemReceived) {
-      app.dialogue.show([
-        { text: 'No me lo puedo creer… eres el único pescador que ha registrado todas las especies del Abismo.' },
-        { text: 'Hace muchos años encontré este <b>tótem dorado con forma de pez</b>. Abre la entrada a <b>La Cueva del Rey</b>.' },
-        { text: 'Yo ya era demasiado viejo para enfrentarme a él. Tómalo, acércate a la cueva del norte… y cumple la leyenda.' },
-      ], () => {
-        g.totemReceived = true;
-        syncCaveState();
-        app.audio.play('victory');
-        app.ui.toast('✨ Has recibido el Tótem Dorado · navega hasta La Cueva del Rey', 'warn');
-        app.boat.freeze(false);
-        finishDialogue('sail');
+      openKeeperDialogue({
+        isLighthouse: true,
+        nextMode: 'sail',
+        lines: [
+          { text: 'No me lo puedo creer… eres el único pescador que ha registrado todas las especies del Abismo.' },
+          { text: 'Hace muchos años encontré este <b>tótem dorado con forma de pez</b>. Abre la entrada a <b>La Cueva del Rey</b>.' },
+          { text: 'Yo ya era demasiado viejo para enfrentarme a él. Tómalo, acércate a la cueva del norte… y cumple la leyenda.' },
+        ],
+        onDone: () => {
+          g.totemReceived = true;
+          syncCaveState();
+          app.audio.play('victory');
+          app.ui.toast('✨ Has recibido el Tótem Dorado · navega hasta La Cueva del Rey', 'warn');
+        },
       });
       return;
     }
 
     if (g.seaDone && !g.motorUnlocked) {
-      app.dialogue.show([
-        { text: '¡Has completado todo el Mar Abierto! Como te prometí, voy a instalarte un <b>motor</b> en la barca.' },
-        { text: 'Con esto podrás cruzar sin problema la fuerte corriente que protege <b>El Abismo</b>.' },
-      ], () => {
-        g.motorUnlocked = true;
-        g.abyssUnlocked = true;
-        app.boat.setMotorUnlocked?.(true);
-        app.boat.setAbyssUnlocked?.(true);
-        app.keeper?.setMotorVisible(true);
-        app.audio.play('unlock');
-        app.ui.toast('🔧 ¡Motor instalado! El Abismo ya es accesible', 'warn');
-        app.boat.freeze(false);
-        finishDialogue('sail');
+      openKeeperDialogue({
+        isLighthouse: true,
+        nextMode: 'sail',
+        lines: [
+          { text: '¡Has completado todo el Mar Abierto! Como te prometí, voy a instalarte un <b>motor</b> en la barca.' },
+          { text: 'Con esto podrás cruzar sin problema la fuerte corriente que protege <b>El Abismo</b>.' },
+        ],
+        onDone: () => {
+          g.motorUnlocked = true;
+          g.abyssUnlocked = true;
+          app.boat.setMotorUnlocked?.(true);
+          app.boat.setAbyssUnlocked?.(true);
+          app.keeper?.setMotorVisible(true);
+          app.audio.play('unlock');
+          app.ui.toast('🔧 ¡Motor instalado! El Abismo ya es accesible', 'warn');
+        },
       });
       return;
     }
 
     if (!g.seaDone) {
-      app.dialogue.show([
-        { text: 'Buenas, marinero. ¿Notas la corriente fuerte al norte del Mar Abierto?' },
-        { text: 'Si registras <b>todas las especies de Mar Abierto</b>, volverás aquí y te instalaré un <b>motor</b> para cruzarla.' },
-      ], () => {
-        app.boat.freeze(false);
-        finishDialogue('sail');
+      openKeeperDialogue({
+        isLighthouse: true,
+        nextMode: 'sail',
+        lines: [
+          { text: 'Buenas, marinero. ¿Notas la corriente fuerte al norte del Mar Abierto?' },
+          { text: 'Si registras <b>todas las especies de Mar Abierto</b>, volverás aquí y te instalaré un <b>motor</b> para cruzarla.' },
+        ],
       });
       return;
     }
 
     if (!g.abyssDone) {
-      app.dialogue.show([
-        { text: 'Ese motor ruge como nuevo. Explora <b>El Abismo</b> y cuando tengas todas sus especies, vuelve a verme.' },
-      ], () => {
-        app.boat.freeze(false);
-        finishDialogue('sail');
+      openKeeperDialogue({
+        isLighthouse: true,
+        nextMode: 'sail',
+        lines: [
+          { text: 'Ese motor ruge como nuevo. Explora <b>El Abismo</b> y cuando tengas todas sus especies, vuelve a verme.' },
+        ],
       });
       return;
     }
 
-    app.dialogue.show([
-      { text: 'El mar está en calma esta noche. ¡Buena pesca!' },
-    ], () => {
-      app.boat.freeze(false);
-      finishDialogue('sail');
+    openKeeperDialogue({
+      isLighthouse: true,
+      nextMode: 'sail',
+      lines: [
+        { text: 'El mar está en calma esta noche. ¡Buena pesca!' },
+      ],
     });
   }
 
@@ -490,10 +614,14 @@ export function createModes(app) {
     app.tools?.swing();
     app.audio.play(node.kind === 'tree' ? 'sit' : 'ui');
     if (node.kind === 'tree') {
-      g.treesChopped = Math.min(5, (g.treesChopped || 0) + 1);
+      if (!Array.isArray(g.choppedIdx)) g.choppedIdx = [];
+      if (!g.choppedIdx.includes(node.idx)) g.choppedIdx.push(node.idx);
+      g.treesChopped = Math.min(5, g.choppedIdx.length);
       app.ui.toast(`🪓 Árbol talado (${g.treesChopped}/5)`);
     } else {
-      g.rocksMined = Math.min(4, (g.rocksMined || 0) + 1);
+      if (!Array.isArray(g.minedIdx)) g.minedIdx = [];
+      if (!g.minedIdx.includes(node.idx)) g.minedIdx.push(node.idx);
+      g.rocksMined = Math.min(4, g.minedIdx.length);
       app.ui.toast(`⛏ Piedra picada (${g.rocksMined}/4)`);
     }
     if (g.treesChopped >= 5 && g.rocksMined >= 4) {
@@ -507,40 +635,26 @@ export function createModes(app) {
     app.saveNow();
   }
 
-  // ---------- Ataque de gaviotas al alejarse demasiado ----------
-  function triggerSeagullReturn() {
-    if (app.mode !== 'sail') return;
-    app.mode = 'seagulls';
+  // ---------- Ataque de tiburón y pesadilla al alejarse demasiado ----------
+  function triggerSharkNightmare() {
+    if (app.mode !== 'sail' || app.shark?.active) return;
+    app.mode = 'shark';
     app.boat.freeze(true);
     app.ui.setMode('cine');
-    app.keeper?.setAttackGulls(true);
-    const vig = document.getElementById('seagull-vignette');
-    vig?.classList.add('on');
-    app.audio.gull();
-    setTimeout(() => app.audio.gull(), 380);
-    setTimeout(() => app.audio.gull(), 760);
-    setTimeout(() => {
-      app.cinema.fade({
-        onBlack: () => {
-          vig?.classList.remove('on');
-          app.keeper?.setAttackGulls(false);
-          app.boat.moor();
-          app.boat.freeze(false);
-        },
-        onDone: () => {
-          app.mode = 'walk';
-          app.spot = 'chair';
-          const r = WORLD.pierReturn;
-          app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
-          app.ui.setMode('walk');
-          app.ui.setHint(WALK_HINT, 'walk');
-          app.ui.setResume(true);
-          app.syncHud();
-          app.ui.toast('🦅 Te has alejado demasiado · las gaviotas te devolvieron al muelle', 'bad');
-          app.saveNow();
-        },
-      });
-    }, 1550);
+    app.ui.setPrompt(null);
+    app.ui.setSail(null);
+    app.ui.setResume(false);
+    app.shark.start((wakePose) => {
+      app.mode = 'walk';
+      app.spot = 'chair';
+      app.player.setPose(wakePose.x, wakePose.y, wakePose.z, wakePose.yaw, wakePose.pitch);
+      app.ui.setMode('walk');
+      app.ui.setHint(WALK_HINT, 'walk');
+      app.ui.setResume(true);
+      app.syncHud();
+      app.ui.toast('😨 ¡Solo fue una pesadilla! Despiertas en tu choza con todo tu progreso', 'warn');
+      app.saveNow();
+    });
   }
 
   // ---------- Cinemática de apertura de La Cueva del Rey con el tótem ----------
@@ -586,6 +700,6 @@ export function createModes(app) {
     sitDown, standUp, boardBoat, disembarkBoat, sitBoat, standBoat,
     sleepBed, sitMirador, syncCaveState,
     talkKeeperPier, talkKeeperLighthouse, harvestNode,
-    triggerSeagullReturn, triggerCaveOpening,
+    triggerSharkNightmare, cancelNightmare, triggerCaveOpening,
   };
 }

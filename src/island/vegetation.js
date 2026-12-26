@@ -313,7 +313,7 @@ function makeGrassTuftGeo() {
 }
 
 // Todo sale del mismo generador fijo para que el mapa sea idéntico para todos
-export function createVegetation({ parts, circles, addShadow }, scene) {
+export function createVegetation({ parts, circles, segments, addShadow }, scene) {
   const rand = rng(20261223);
   const treeSpots = [];
 
@@ -342,10 +342,8 @@ export function createVegetation({ parts, circles, addShadow }, scene) {
   heroRocks.forEach(([x, z, sx, sy, sz, det], idx) => {
     const g = heightAt(x, z);
     sculptedRock(parts, x, g + sy * 0.22, z, sx, sy, sz, 3.1 + idx * 1.9, det, true);
-    if (sx > 1.35) {
-      circles.push({ x, z, r: Math.max(sx, sz) * 0.68 });
-      addShadow(x, z, Math.max(sx, sz) * 0.9);
-    }
+    circles.push({ x, z, r: Math.max(sx, sz) * 0.72 });
+    addShadow(x, z, Math.max(sx, sz) * 0.9);
   });
 
   // ---------- 2. Cinco palmeras curvas enmarcando la playa ----------
@@ -411,6 +409,7 @@ export function createVegetation({ parts, circles, addShadow }, scene) {
     if (blocksTitleView(x, z)) continue;
     const s = 0.42 + rand() * 0.45;
     bushCluster(parts, x, g, z, s, rand, rand() < 0.48);
+    circles.push({ x, z, r: Math.max(0.28, s * 0.76) });
     addShadow(x, z, s * 0.95);
   }
 
@@ -425,7 +424,8 @@ export function createVegetation({ parts, circles, addShadow }, scene) {
     if (blocksTitleView(x, z)) continue;
     const s = 0.35 + rand() * 0.55;
     sculptedRock(parts, x, g + s * 0.18, z, s, s * (0.52 + rand() * 0.25), s * (0.85 + rand() * 0.3), rand() * 20, 1, g > 0.65);
-    if (s > 0.6) { circles.push({ x, z, r: s * 0.72 }); addShadow(x, z, s); }
+    circles.push({ x, z, r: Math.max(0.28, s * 0.76) });
+    addShadow(x, z, s);
   }
 
   const logs = [
@@ -436,7 +436,12 @@ export function createVegetation({ parts, circles, addShadow }, scene) {
   ];
   for (const [lx, lz, len, yaw] of logs) {
     const g = heightAt(lx, lz);
-    if (g > 0.15) driftwood(parts, lx, g, lz, len, yaw, rand);
+    if (g > 0.15) {
+      driftwood(parts, lx, g, lz, len, yaw, rand);
+      const dx = Math.cos(yaw) * len * 0.48;
+      const dz = -Math.sin(yaw) * len * 0.48;
+      segments.push({ ax: lx - dx, az: lz - dz, bx: lx + dx, bz: lz + dz, r: 0.14 });
+    }
   }
 
   // ---------- 7. InstancedMesh: hierba costera, flores silvestres y guijarros ----------

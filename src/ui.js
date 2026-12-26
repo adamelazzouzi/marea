@@ -204,6 +204,14 @@ export function createUI({
         applyMission(`🪓 Materiales: árboles <b>${game.treesChopped}/5</b> · piedras <b>${game.rocksMined}/4</b>`, false, `boatGather:${game.treesChopped}:${game.rocksMined}`);
         return;
       }
+      if (game.boatQuest === 'pending_rest_or_mirador') {
+        applyMission(
+          `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · visita el mirador o duerme en la choza`,
+          true,
+          'shorePendingRest'
+        );
+        return;
+      }
       applyMission(
         `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · ${shore >= SHORE_SPECIES ? 'habla con Tomás en el muelle' : 'vacíala para conocer al farero'}`,
         shore >= SHORE_SPECIES,

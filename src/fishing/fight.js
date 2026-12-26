@@ -22,11 +22,12 @@ export function createFight({
   S, camera, ui, audio, particles, tackle, getZone,
   distFromCamera, toIdle, beginCatch,
 }) {
-  const { bobber } = tackle;
+  const { bobber, quill, lure } = tackle;
   const { bPos, _dir } = S;
   const fightFrom = new THREE.Vector3();
   const fightTo = new THREE.Vector3();
   let jumpCd = 0;
+  let jumpAnim = 0;
 
   function pullDuration() {
     const legMul = S.legendFight ? (FIGHT.legend.pullMul ?? 1.2) : 1;
@@ -48,6 +49,7 @@ export function createFight({
     S.legendFight = !!sp.legend;
     ui.setLegendFight(S.legendFight);
     jumpCd = 0.8;
+    jumpAnim = 0;
 
     // ----- Soft-gate por equipo -----
     const deficit =
@@ -94,6 +96,7 @@ export function createFight({
 
   function updateFight(dt, t) {
     jumpCd = Math.max(0, jumpCd - dt);
+    jumpAnim = Math.max(0, jumpAnim - dt);
     S.fightPhaseT -= dt;
     if (S.fightPhaseT <= 0) {
       if (S.fightPhase === 'rest') {
@@ -137,8 +140,9 @@ export function createFight({
     const jumpChance = S.legendFight ? (FIGHT.legend.surgeChance ?? 0.52) : 0.4;
     if (rig.jump && S.fightPhase === 'pull' && jumpCd <= 0 && Math.random() < jumpChance * dt) {
       jumpCd = S.legendFight ? 1.15 : 0.7;
+      jumpAnim = 0.45;
       S.fightTension = Math.min(1, S.fightTension + (S.legendFight ? (FIGHT.legend.surgeTension ?? 0.14) : 0.12));
-      audio.play('jump');
+      audio.play(S.legendFight ? 'surge' : 'jump');
       particles.splash(bPos, S.legendFight ? 18 : 12, S.legendFight ? 0xffd54a : 0xcfeef2, S.legendFight ? 1.4 : 1.2);
       ui.toast(S.legendFight ? '¡El Rey rompe la superficie!' : '¡Salta fuera del agua!', 'warn');
     }
@@ -148,8 +152,19 @@ export function createFight({
       bPos.x += Math.sin(t * (S.legendFight ? 10 : 9)) * amp;
       bPos.z += Math.cos(t * (S.legendFight ? 8 : 7)) * amp * 0.6;
     }
-    bPos.y = waveHeight(bPos.x, bPos.z, t) + 0.02;
-    bobber.position.copy(bPos);
+    const surf = waveHeight(bPos.x, bPos.z, t);
+    bPos.y = surf + 0.02;
+    if (S.rig === 'fondo') {
+      const dip = S.fightPhase === 'pull' ? -0.09 : 0;
+      quill.position.set(bPos.x, surf + 0.02 + dip, bPos.z);
+      quill.rotation.z = S.fightPhase === 'pull' ? Math.sin(t * 20) * 0.35 : 0;
+    } else if (S.rig === 'senuelo') {
+      const leap = jumpAnim > 0 ? Math.sin((jumpAnim / 0.45) * Math.PI) * (S.legendFight ? 1.45 : 0.9) : 0;
+      lure.position.set(bPos.x, surf + 0.04 + leap, bPos.z);
+      lure.rotation.x = leap > 0 ? -0.45 : 0;
+    } else {
+      bobber.position.copy(bPos);
+    }
     ui.updateFight(S.fightTension, S.fightProgress, S.fightPhase, S.fightOverload);
     if (S.fightTension >= 1) lineBreak();
     else if (S.fightProgress >= 1) beginCatch();

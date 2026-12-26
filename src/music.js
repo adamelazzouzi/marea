@@ -1,4 +1,4 @@
-// Las rutas se resuelven respecto a este archivo: proyectos/marea/audio/
+// Las rutas se resuelven respecto a este archivo: audio/
 const TRACKS = {
   menu:  { url: new URL('../audio/musica-menu.ogg', import.meta.url).href,  loop: true,  fadeIn: 1.2, fadeOut: 1.2 },
   intro: { url: new URL('../audio/musica-intro.ogg', import.meta.url).href, loop: false, fadeIn: 2.2, fadeOut: 3.0 },
@@ -32,7 +32,7 @@ export class Music {
       };
       audio.addEventListener('error', () => {
         t.failed = true;
-        console.warn(`Música: no se pudo cargar "${name}" (${cfg.url}). ¿Está el archivo en proyectos/marea/audio/?`);
+        console.warn(`Música: no se pudo cargar "${name}" (${cfg.url}). ¿Está el archivo en audio/?`);
       });
       this.tracks[name] = t;
     }

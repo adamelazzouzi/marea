@@ -1,5 +1,5 @@
 import {
-  RODS, REELS, LINES, BAITS, ZONES, RIGS,
+  RODS, REELS, LINES, BAITS, ZONES, CAVE_ZONE, RIGS,
   SHORE_SPECIES, SEA_SPECIES, SPECIES, speciesZone, MAR_TIER, ABYSS_TIER,
 } from './config.js';
 
@@ -83,19 +83,27 @@ export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
 
     const shore = SPECIES.filter((s) => speciesZone(s) === 'orilla' && game.collection.has(s.id)).length;
     const sea = SPECIES.filter((s) => speciesZone(s) === 'medio' && game.collection.has(s.id)).length;
-    const openZones = ZONES.filter((z) =>
-      z.id === 'orilla' || (z.id === 'medio' && game.boatUnlocked) || (z.id === 'abismo' && game.abyssUnlocked)
+    const allZones = [...ZONES, CAVE_ZONE];
+    const openZones = allZones.filter((z) =>
+      z.id === 'orilla'
+      || (z.id === 'medio' && game.boatUnlocked)
+      || (z.id === 'abismo' && game.abyssUnlocked)
+      || (z.id === 'cueva' && (game.caveOpened || game.completed))
     ).length;
 
-    const zoneRows = ZONES.map((z) => {
+    const zoneRows = allZones.map((z) => {
       let status, locked;
       if (z.id === 'orilla') { status = '✓ abierta'; locked = false; }
       else if (z.id === 'medio') {
         if (game.boatUnlocked) { status = '✓ abierta'; locked = false; }
         else { status = `🔒 orilla ${shore}/${SHORE_SPECIES}`; locked = true; }
-      } else {
+      } else if (z.id === 'abismo') {
         if (game.abyssUnlocked) { status = '✓ abierta'; locked = false; }
         else { status = `🔒 mar ${sea}/${SEA_SPECIES}`; locked = true; }
+      } else {
+        if (game.completed) { status = '✓ completada'; locked = false; }
+        else if (game.caveOpened) { status = '✓ abierta'; locked = false; }
+        else { status = '🔒 Completa 35/35 y consigue el tótem'; locked = true; }
       }
       return `
         <div class="zone-row${locked ? ' locked' : ''}">
@@ -118,7 +126,7 @@ export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
         <div class="bait-list">${baitRows}</div>
       </section>
       <section class="shop-sec">
-        <h3><span>Zonas</span><small>${openZones}/${ZONES.length} abiertas</small></h3>
+        <h3><span>Zonas</span><small>${openZones}/${allZones.length} abiertas</small></h3>
         <div class="zone-list">${zoneRows}</div>
       </section>
       <p class="shop-foot">«El equipo del mar te lleva lejos, pero al Abismo solo se baja con acero negro y calamar frío.»</p>

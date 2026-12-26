@@ -26,10 +26,18 @@ export function createPlayer({ camera, canvas, island, audio, onLock }) {
   function collides(x, z) {
     const pr = WORLD.radius;
     for (const c of island.circles) {
-      if (Math.hypot(x - c.x, z - c.z) < c.r + pr) return true;
+      if (c.r > 0 && Math.hypot(x - c.x, z - c.z) < c.r + pr) return true;
     }
     for (const b of island.boxes) {
       if (x > b.x0 - pr && x < b.x1 + pr && z > b.z0 - pr && z < b.z1 + pr) return true;
+    }
+    if (island.segments) {
+      for (const s of island.segments) {
+        const vx = s.bx - s.ax, vz = s.bz - s.az;
+        const len2 = vx * vx + vz * vz;
+        const t = len2 > 0 ? clamp(((x - s.ax) * vx + (z - s.az) * vz) / len2, 0, 1) : 0;
+        if (Math.hypot(x - (s.ax + vx * t), z - (s.az + vz * t)) < s.r + pr) return true;
+      }
     }
     return false;
   }

@@ -134,7 +134,6 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     S.state = 'bite';
     S.biteT = isLegend ? 1.1 : 0.9;
     ui.bite(true, isLegend);
-    audio.play(isLegend ? 'bite' : 'hook');
     if (isLegend) ui.toast('¡El Rey de la Marea muerde! ¡Clava ahora!', 'warn');
   }
 

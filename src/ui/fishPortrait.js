@@ -110,17 +110,3 @@ export function getFishPortrait(id, caught = true) {
     if (mesh) scene.remove(mesh);
   }
 }
-
-export function disposeFishPortraits() {
-  portraitCache.clear();
-  if (silhouetteMat) {
-    silhouetteMat.dispose();
-    silhouetteMat = null;
-  }
-  if (renderer) {
-    renderer.dispose();
-    renderer = null;
-  }
-  scene = null;
-  camera = null;
-}

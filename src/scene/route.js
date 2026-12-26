@@ -286,6 +286,8 @@ export function createRoute(scene, water = null) {
   const rocks = [], trees = [], foam = [], crystals = [];
   const uTime = { value: 0 }, uNight = { value: 0 };
   const solid = [{ x: -24, z: -30, r: 7 }];
+  const sealSolids = [];
+  let caveSealedNow = false;
 
   const glowGold = makeGlowSpriteMat(255, 220, 145);
   const glowCyan = makeGlowSpriteMat(98, 244, 232);
@@ -311,7 +313,7 @@ export function createRoute(scene, water = null) {
         hex
       ));
     }
-    const sp = new THREE.Sprite(colorMode === 2 ? glowGold : colorMode === 1 ? glowCyan : glowViolet);
+    const sp = new THREE.Sprite((colorMode === 2 ? glowGold : colorMode === 1 ? glowCyan : glowViolet).clone());
     sp.position.set(x, y + 0.7 * scale, z);
     sp.scale.setScalar(2.6 * scale);
     parent.add(sp);
@@ -555,11 +557,13 @@ export function createRoute(scene, water = null) {
     ]) {
       const [rx, rz] = atCave(2.8, off);
       sealParts.push(rock(rx, sy * 0.35, rz, sx, sy, sz, true));
+      sealSolids.push({ x: rx, z: rz, r: sx * 1.1 });
     }
     const [sp1x, sp1z] = atCave(3.0, -4.5);
     const [sp2x, sp2z] = atCave(3.0, 4.5);
     sealParts.push(basaltSpire(sp1x, -0.5, sp1z, 2.2, 13.0, 0.08, -0.45));
     sealParts.push(basaltSpire(sp2x, -0.5, sp2z, 2.2, 13.0, -0.08, 0.45));
+    sealSolids.push({ x: sp1x, z: sp1z, r: 2.6 }, { x: sp2x, z: sp2z, r: 2.6 });
     caveSealRocks.add(new THREE.Mesh(mergeGeometries(sealParts, false), new THREE.MeshLambertMaterial({ vertexColors: true })));
   }
 
@@ -803,15 +807,17 @@ export function createRoute(scene, water = null) {
 
   function setCaveState(unlocked, sealed) {
     const isOpen = !!unlocked && !sealed;
+    caveSealedNow = !!sealed;
     caveOpenGroup.visible = isOpen;
     caveSealMist.visible = !isOpen;
-    caveSealRocks.visible = !!sealed;
+    caveSealRocks.visible = caveSealedNow;
   }
   setCaveState(false, false);
 
   return {
     isRock(x, z) {
-      return solid.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
+      if (solid.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) return true;
+      return caveSealedNow && sealSolids.some((s) => Math.hypot(x - s.x, z - s.z) < s.r);
     },
     setCaveState,
     update(t) {

@@ -14,10 +14,6 @@ const blend = (k, dt) => 1 - Math.pow(1 - k, dt * 60);
 
 // Hay agua si el fondo queda por debajo del seno de la ola (muelle y orilla, no).
 const EDGE = 0.25;
-const wet = (x, z) =>
-  groundAt(x, z) < -0.2 &&
-  groundAt(x + EDGE, z) < -0.2 && groundAt(x - EDGE, z) < -0.2 &&
-  groundAt(x, z + EDGE) < -0.2 && groundAt(x, z - EDGE) < -0.2;
 
 // Color distintivo de onda/destello por tipo de señuelo
 const LURE_FX = {
@@ -105,7 +101,12 @@ function makeTrenchTexture() {
   return tex;
 }
 
-export function createLureView({ scene, camera, ui, audio, particles, tackle, S }) {
+export function createLureView({ scene, camera, ui, audio, particles, tackle, S, isRock }) {
+  const wet = (x, z) =>
+    (!isRock || !isRock(x, z)) &&
+    groundAt(x, z) < -0.2 &&
+    groundAt(x + EDGE, z) < -0.2 && groundAt(x - EDGE, z) < -0.2 &&
+    groundAt(x, z + EDGE) < -0.2 && groundAt(x, z - EDGE) < -0.2;
   const lure = tackle.lure;
   const INTRO = 0.8, OUTRO = 0.55, STRIKE_HOLD = 0.34, MAX_PLAY = 32, CAVE_MAX_PLAY = 45;
   const TWITCH_WAIT = 1.05;
@@ -148,7 +149,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
   let lureSpeed = 0;
   const pointer = { x: 0, y: 0 };
   const raycaster = new THREE.Raycaster();
-  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05);
   const ndc = new THREE.Vector2();
   const hit = new THREE.Vector3();
   const _to = new THREE.Vector3();
@@ -553,7 +554,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
     struck = true;
     shakeT = isCave ? 0.42 : 0.32;
     phase = 'strike'; tPhase = 0;
-    audio.play('bite');
+    audio.play(isCave ? 'legendBite' : 'bite');
     particles.splash(lurePos, isCave ? 32 : 24, isCave ? 0xffd54a : (isAbyss ? 0xd8a6ff : 0xd8f5fa), isCave ? 1.55 : 1.35);
     particles.ring(lurePos, isCave ? 2.8 : 2.2);
     spawnShock(lurePos.x, lurePos.z, areaRadius * (isCave ? 0.52 : 0.42), isCave ? 0xffe985 : (isAbyss ? 0xf6dcff : 0xfff3c4));
@@ -867,7 +868,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
         camGoal.copy(camera.position);
         quatTop.copy(camera.quaternion);
         phase = 'outro'; tPhase = 0;
-        ui.bite(false);
+        if (!struck) ui.bite(false);
         ui.setPower(null);
       }
       return true;

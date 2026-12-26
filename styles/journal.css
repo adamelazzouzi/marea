@@ -202,7 +202,6 @@
 .jr-step { display: flex; gap: 9px; font-size: 12.5px; color: #8fa8b5; }
 .jr-step span { width: 16px; flex: none; text-align: center; }
 .jr-step.ok { color: var(--sea); font-weight: 700; }
-.jr-step.soon { color: var(--violet); }
 .jr-banner {
   padding: 13px 15px; border-radius: 12px; font-size: 12.5px; line-height: 1.55; color: #fff6dd;
   border: 1px solid rgba(255,213,74,.5);

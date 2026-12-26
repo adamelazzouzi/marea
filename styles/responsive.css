@@ -11,6 +11,7 @@
   #goal { font-size: 10.5px; }
   #hud-right { gap: 10px; padding: 7px 10px; }
   #hint { font-size: 12px; max-width: 92vw; white-space: normal; text-align: center; }
+  body[data-mode="fish"] #rig-select { bottom: 66px; }
   #prompt { font-size: 12.5px; }
   .z-range { display: none; }
 
@@ -31,6 +32,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hint.bite, #fight.danger, #mission-dot.on { animation: none; }
+  #hint.bite, #fight.danger { animation: none; }
   * { transition-duration: .01ms !important; }
 }

@@ -12,7 +12,7 @@ import { bindInput } from './fishing/input.js';
 // ---------- Pesca ----------
 // idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
 export function createFishing({
-  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight, onRigChange, isTutorial, isActionAllowed,
+  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight, onRigChange, isTutorial, isActionAllowed, isRock,
 }) {
   const { camera, scene } = stage;
   const S = {
@@ -31,7 +31,7 @@ export function createFishing({
     fightTension: 0, fightProgress: 0, fightPhase: 'rest', fightPhaseT: 0,
     fightStrength: 1, fightOverload: 0, fightRelax: FIGHT.relax, fightReel: 1,
     gateMult: 1, rigParams: FIGHT.rig.bolla,
-    legendFight: false, legendStage: 1,
+    legendFight: false,
     activeGear: getGear(),
     bPos: new THREE.Vector3(), _tip: new THREE.Vector3(), _dir: new THREE.Vector3(),
   };
@@ -49,7 +49,7 @@ export function createFishing({
   const { land, startBite, startBiteFromLure, missed, scareFondo, updateWait } = createBite({ ...env, distFromCamera });
   const { beginCatch, dismissCatch, updateCatch } = createCatch(env);
   const { hook, updateFight } = createFight({ ...env, distFromCamera, beginCatch });
-  const lureView = createLureView({ scene, camera, ui, audio, particles, tackle, S });
+  const lureView = createLureView({ scene, camera, ui, audio, particles, tackle, S, isRock });
   const HINTS = {
     idle: 'Mantén clic o Espacio para cargar · 1/2/3 aparejo · L lámpara · T tienda · C cuaderno · E salir',
     charge: 'Suelta para lanzar · el tope de la zona manda',
@@ -154,9 +154,12 @@ export function createFishing({
       return;
     }
     if (g.bait.cost > g.coins) {
-      audio.play('deny');
-      ui.toast(`No tienes monedas para ${g.bait.name}: elige otro cebo en la tienda (T)`, 'bad');
-      return;
+      if (!isCave) {
+        audio.play('deny');
+        ui.toast(`No tienes monedas para ${g.bait.name}: elige otro cebo en la tienda (T)`, 'bad');
+        return;
+      }
+      ui.toast('Tomás te presta un señuelo para enfrentar al Rey', 'warn');
     }
     S.state = 'charge';
     S.power = 0;
@@ -168,6 +171,7 @@ export function createFishing({
     if (!onCast(g.bait)) { toIdle(); return; }
     S.activeGear = g;
     S.castHour = getHour();
+    if (S.rig === 'senuelo') tackle.setLure(g.bait?.id ?? 'cucharilla');
     const pr = predict(S.power, castSpeed(g));
     S.castDist = pr.dist;
     bPos.copy(_tip);
@@ -254,8 +258,9 @@ export function createFishing({
     } else if (S.state === 'fly') {
       bVel.y -= CAST.gravity * dt;
       bPos.addScaledVector(bVel, dt);
-      bobber.position.copy(bPos);
-      bobber.rotation.x += dt * 9;
+      const flyMesh = S.rig === 'fondo' ? quill : S.rig === 'senuelo' ? lure : bobber;
+      flyMesh.position.copy(bPos);
+      flyMesh.rotation.x += dt * 9;
       if (bPos.y <= waveHeight(bPos.x, bPos.z, t)) {
         land(t);
         if (S.rig === 'senuelo') startLureView();
@@ -278,6 +283,8 @@ export function createFishing({
         const sink = Math.min(1, (FIGHT.fondo.biteWindow - S.biteT) / 0.18);
         quill.position.set(bPos.x, surf + 0.02 - 0.5 * sink, bPos.z);
         quill.rotation.z = 0;
+      } else if (S.rig === 'senuelo') {
+        lure.position.set(bPos.x, surf - 0.12 + Math.sin(t * 30) * 0.04, bPos.z);
       }
       if (S.biteT <= 0) {
         if (S.rig === 'senuelo') {
@@ -300,14 +307,16 @@ export function createFishing({
       const e = 1 - (1 - k) * (1 - k);
       bPos.lerpVectors(reelFrom, reelTo, e);
       bPos.y = Math.max(bPos.y, waveHeight(bPos.x, bPos.z, t) + 0.02);
-      bobber.position.copy(bPos);
+      const reelMesh = S.rig === 'fondo' ? quill : S.rig === 'senuelo' ? lure : bobber;
+      reelMesh.position.copy(bPos);
       if (k >= 1) toIdle();
     } else if (S.state === 'catch' && S.catchMesh) {
       updateCatch(dt, t);
     }
     const inWater = S.state === 'fly' || S.state === 'wait' || S.state === 'bite' || S.state === 'fight' || S.state === 'reel';
     bobber.visible = inWater && S.rig === 'bolla';
-    quill.visible = (S.state === 'wait' || S.state === 'bite') && S.rig === 'fondo';
+    quill.visible = inWater && S.rig === 'fondo';
+    lure.visible = (inWater || S.state === 'lureView') && S.rig === 'senuelo';
     line.visible = inWater;
     if (inWater) {
       const sag = S.state === 'fight' ? 0.06 * (1 - S.fightTension) : (S.state === 'wait' && S.rig !== 'fondo') ? 0.18 : 0.06;

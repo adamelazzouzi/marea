@@ -27,7 +27,7 @@ function laneDistance(x, z, count = LANE.length) {
   return best;
 }
 
-export function createBoatController({ boat, island, audio, onTooFar, onCurrentPush }) {
+export function createBoatController({ boat, island, audio, isRock, getKeeperBoat, onTooFar, onCurrentPush }) {
   const pos = new THREE.Vector2(WORLD.mooring.x, WORLD.mooring.z);
   let heading = WORLD.mooring.heading;
   let speed = 0;
@@ -79,6 +79,9 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
     if (island.groundAt(x, z + h) > SAIL.minDepth) return false;
     if (island.groundAt(x, z - h) > SAIL.minDepth) return false;
     for (const r of ROCKS) if (Math.hypot(x - r.x, z - r.z) < r.r + h) return false;
+    if (isRock && isRock(x, z)) return false;
+    const kb = getKeeperBoat?.();
+    if (kb && Math.hypot(x - kb.x, z - kb.z) < 1.3 + h) return false;
     // En la cueva sellada sí mantenemos el límite norte de la entrada
     if (!isCaveOpen() && z < WORLD.abyssSpot.z - 22) return false;
     return true;
@@ -88,7 +91,7 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
     if (nearDockArea(x, z)) return false;
     const maxCount = isCaveOpen() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
     const dLane = laneDistance(x, z, maxCount);
-    // Permitimos explorar bastante mar abierto; si se aleja demasiado saltan las gaviotas
+    // Permitimos explorar bastante mar abierto; si se aleja demasiado sale el tiburón
     return dLane > SAIL.seagullDist || z > 32 || Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds;
   }
 
@@ -147,7 +150,10 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
     get bumped() { return bumpT > 0; },
     get inCurrent() { return currentForce > 0.15; },
     seatPose,
-    setUnlocked(v) { unlocked = !!v; },
+    setUnlocked(v) {
+      unlocked = !!v;
+      boat.visible = unlocked;
+    },
     setTarget(t) { target = t; },
     setMotorUnlocked(v) { motorUnlocked = !!v; },
     setAbyssUnlocked(v) {
@@ -226,33 +232,43 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
       currentForce = 0;
       seagullCooldown = 2.0;
       keys.clear();
+      boat.visible = unlocked;
+      applyTransform(performance.now() * 0.001);
     },
     // Volver al timón. NO borra las teclas: si vienes remando, sigues remando.
     board() {
       state = 'sailing';
       speed = 0;
       currentForce = 0;
+      boat.visible = unlocked;
     },
     anchor(spot = 'boat') {
       state = 'anchored';
+      boat.visible = unlocked;
       if (spot === 'cave' && isCaveOpen()) {
-        pos.set(WORLD.cavePool.x, WORLD.cavePool.z);
-        heading = Math.atan2(
-          -(WORLD.cavePool.x - WORLD.caveSpot.x),
-          -(WORLD.cavePool.z - WORLD.caveSpot.z)
-        );
+        if (!this.nearCave()) {
+          pos.set(WORLD.cavePool.x, WORLD.cavePool.z);
+          heading = Math.atan2(
+            -(WORLD.cavePool.x - WORLD.caveSpot.x),
+            -(WORLD.cavePool.z - WORLD.caveSpot.z)
+          );
+        }
       } else if (spot === 'abyss' && (abyssUnlocked || motorUnlocked)) {
-        pos.set(WORLD.abyssSpot.x, WORLD.abyssSpot.z);
-        heading = Math.atan2(
-          -(WORLD.abyssSpot.x - WORLD.seaSpot.x),
-          -(WORLD.abyssSpot.z - WORLD.seaSpot.z)
-        );
+        if (!this.nearAbyss()) {
+          pos.set(WORLD.abyssSpot.x, WORLD.abyssSpot.z);
+          heading = Math.atan2(
+            -(WORLD.abyssSpot.x - WORLD.seaSpot.x),
+            -(WORLD.abyssSpot.z - WORLD.seaSpot.z)
+          );
+        }
       } else {
-        pos.set(WORLD.seaSpot.x, WORLD.seaSpot.z);
-        heading = Math.atan2(
-          -(WORLD.seaSpot.x - WORLD.mooring.x),
-          -(WORLD.seaSpot.z - WORLD.mooring.z)
-        );
+        if (!this.nearCircle()) {
+          pos.set(WORLD.seaSpot.x, WORLD.seaSpot.z);
+          heading = Math.atan2(
+            -(WORLD.seaSpot.x - WORLD.mooring.x),
+            -(WORLD.seaSpot.z - WORLD.mooring.z)
+          );
+        }
       }
       speed = 0;
       keys.clear();
@@ -311,9 +327,11 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
           const depth = clamp((SAIL.currentZ - pos.y) / 14, 0, 1);
           currentForce = 0.25 + depth * 0.75;
           // Permite avanzar un poquito y luego te devuelve bruscamente hacia el sur
-          pos.y += (3.8 + depth * 12.5) * dt;
+          const pushedY = pos.y + (3.8 + depth * 12.5) * dt;
+          if (floatable(pos.x, pushedY)) pos.y = pushedY;
           if (pos.y < SAIL.currentZ - 11.5) {
-            pos.y += 6.2;
+            const kickY = pos.y + 6.2;
+            if (floatable(pos.x, kickY)) pos.y = kickY;
             speed = Math.min(speed, -2.0);
             audio?.play('splash');
           }
@@ -332,7 +350,7 @@ export function createBoatController({ boat, island, audio, onTooFar, onCurrentP
           }
         } else oarT = SAIL.oarEvery * 0.6;
 
-        // Límite de exploración abierta: al alejarse demasiado atacan las gaviotas
+        // Límite de exploración abierta: al alejarse demasiado te sorprende el tiburón
         if (seagullCooldown <= 0 && isTooFar(pos.x, pos.y)) {
           seagullCooldown = 6.0;
           onTooFar?.();

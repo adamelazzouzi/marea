@@ -28,12 +28,13 @@ export function createPanels(app) {
   });
 
   function toggleMenu() {
-    if (app.cinema.busy || app.outro?.active || app.intro?.active) return;
+    if (app.cinema.busy || app.outro?.active || app.intro?.active || app.dialogue?.isOpen || app.mode === 'shark') return;
     if (app.menu.isOpen) {
       app.menu.close();
       if (app.mode === 'walk') app.ui.setResume(true);
       return;
     }
+    app.cancelNightmare?.();
     app.player.unlock();
     app.ui.closeCollection(true);
     app.shop.close();

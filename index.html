@@ -162,15 +162,86 @@
     <button id="outro-skip" type="button">Saltar</button>
   </div>
 
-  <div id="dialogue" class="panel" role="dialog" aria-live="polite">
-    <div id="dlg-speaker">Tomás · el farero</div>
-    <div id="dlg-text"></div>
-    <div class="dlg-foot">
-      <span class="dlg-hint">Espacio / E / Clic</span>
-      <button id="dlg-btn" class="hbtn" type="button">Siguiente ▸</button>
+  <div id="dlg-scrim" aria-hidden="true"></div>
+  <div id="dialogue" class="panel" role="dialog" aria-live="polite" aria-labelledby="dlg-speaker">
+    <div class="dlg-portrait" aria-hidden="true">
+      <svg viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="dlgBg" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#2c4e6b"/>
+            <stop offset="65%" stop-color="#112437"/>
+            <stop offset="100%" stop-color="#08131f"/>
+          </radialGradient>
+          <radialGradient id="dlgGlow" cx="76%" cy="24%" r="34%">
+            <stop offset="0%" stop-color="#ffcf70" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#ffcf70" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="dlgCoat" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e7b640"/>
+            <stop offset="100%" stop-color="#b57d18"/>
+          </linearGradient>
+        </defs>
+        <circle cx="44" cy="44" r="44" fill="url(#dlgBg)"/>
+        <circle cx="44" cy="44" r="44" fill="url(#dlgGlow)"/>
+        <!-- Silueta del faro al fondo -->
+        <polygon points="65,48 68,26 72,26 75,48" fill="#182f46" opacity="0.8"/>
+        <rect x="67" y="21" width="6" height="5" fill="#ffd983" opacity="0.9"/>
+        <path d="M62 23 L70 23 L66 18 Z" fill="#a83d33" opacity="0.85"/>
+        <!-- Abrigo impermeable amarillo -->
+        <path d="M16 88 C17 69 27 59 44 59 C61 59 71 69 72 88 Z" fill="url(#dlgCoat)"/>
+        <path d="M44 59 L44 88" stroke="#8d5e12" stroke-width="2.2" opacity="0.75"/>
+        <circle cx="44" cy="68" r="1.8" fill="#fff0bd"/>
+        <circle cx="44" cy="76" r="1.8" fill="#fff0bd"/>
+        <!-- Cuello alto -->
+        <path d="M31 58 C34 54 54 54 57 58 L55 66 C50 63 38 63 33 66 Z" fill="#b8831c"/>
+        <!-- Rostro y barba -->
+        <rect x="38" y="49" width="12" height="9" rx="4" fill="#d8a886"/>
+        <ellipse cx="44" cy="42" rx="13" ry="14" fill="#e0b290"/>
+        <!-- Ojos cálidos y nariz -->
+        <circle cx="39" cy="40" r="1.6" fill="#1e242c"/>
+        <circle cx="49" cy="40" r="1.6" fill="#1e242c"/>
+        <ellipse cx="44" cy="43.8" rx="1.8" ry="2.2" fill="#cb9571"/>
+        <!-- Bigote y barba blanca esculpida -->
+        <path d="M31 44 C31 56 37 64 44 65 C51 64 57 56 57 44 C54 48 49 49 44 48 C39 49 34 48 31 44 Z" fill="#eeeae2"/>
+        <path d="M35 46 C38 43 42 44 44 46 C46 44 50 43 53 46 C50 49 46 48 44 47 C42 48 38 49 35 46 Z" fill="#f7f4ee"/>
+        <!-- Sombrero impermeable (suwester) -->
+        <path d="M29 34 C30 22 36 18 44 18 C52 18 58 22 59 34 Z" fill="#1c2c3d"/>
+        <path d="M20 35 C30 30 58 30 68 35 C63 39 54 37 44 37 C34 37 25 39 20 35 Z" fill="#223548"/>
+        <path d="M30 32.5 C38 30 50 30 58 32.5" stroke="#d8b06a" stroke-width="1.6" fill="none" opacity="0.75"/>
+      </svg>
+    </div>
+    <div class="dlg-body">
+      <div class="dlg-head">
+        <div class="dlg-id">
+          <div id="dlg-speaker">Tomás · el farero</div>
+          <span class="dlg-role">Guardián del faro</span>
+        </div>
+        <div id="dlg-dots" aria-hidden="true"></div>
+      </div>
+      <div id="dlg-text"></div>
+      <div class="dlg-foot">
+        <span class="dlg-hint"><kbd>Espacio</kbd> / <kbd>E</kbd> / Clic</span>
+        <button id="dlg-btn" class="hbtn" type="button">Siguiente ▸</button>
+      </div>
     </div>
   </div>
-  <div id="seagull-vignette"></div>
+  <div id="shark-overlay" aria-hidden="true">
+    <div id="shark-flash"></div>
+    <div id="shark-jaws">
+      <svg class="jaw jaw-top" viewBox="0 0 1000 220" preserveAspectRatio="none">
+        <path d="M0,0 L1000,0 L1000,72 L955,108 L920,68 L875,134 L840,74 L788,162 L750,82 L695,186 L652,88 L595,196 L552,92 L500,206 L448,92 L405,196 L348,88 L305,186 L250,82 L212,162 L160,74 L125,134 L80,68 L45,108 L0,72 Z" fill="#070204"/>
+        <path d="M0,0 L1000,0 L1000,52 L955,88 L920,50 L875,112 L840,56 L788,138 L750,62 L695,160 L652,66 L595,170 L552,70 L500,180 L448,70 L405,170 L348,66 L305,160 L250,62 L212,138 L160,56 L125,112 L80,50 L45,88 L0,52 Z" fill="#2c080d" opacity="0.72"/>
+      </svg>
+      <svg class="jaw jaw-bot" viewBox="0 0 1000 220" preserveAspectRatio="none">
+        <path d="M0,220 L1000,220 L1000,148 L955,112 L920,152 L875,86 L840,146 L788,58 L750,138 L695,34 L652,132 L595,24 L552,128 L500,14 L448,128 L405,24 L348,132 L305,34 L250,138 L212,58 L160,146 L125,86 L80,152 L45,112 L0,148 Z" fill="#070204"/>
+        <path d="M0,220 L1000,220 L1000,168 L955,132 L920,170 L875,108 L840,164 L788,82 L750,158 L695,60 L652,154 L595,50 L552,150 L500,40 L448,150 L405,50 L348,154 L305,60 L250,158 L212,82 L160,164 L125,108 L80,170 L45,132 L0,168 Z" fill="#2c080d" opacity="0.72"/>
+      </svg>
+    </div>
+    <div id="wake-lids">
+      <div class="lid lid-top"></div>
+      <div class="lid lid-bot"></div>
+    </div>
+  </div>
 
   <div id="cine"></div>
   <div id="fade"></div>

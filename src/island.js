@@ -114,6 +114,7 @@ function createAtmospherePoints(scene) {
 export function createIsland(scene, camera) {
   const circles = [];   // { x, z, r }
   const boxes = [];     // { x0, z0, x1, z1 }
+  const segments = [];  // { ax, az, bx, bz, r }
   const parts = [];
   const shadows = [];
   const addShadow = (x, z, r, stretch = 1) => {
@@ -123,7 +124,7 @@ export function createIsland(scene, camera) {
     g.translate(x, groundAt(x, z) + 0.02, z);
     shadows.push(g);
   };
-  const ctx = { parts, circles, boxes, addShadow };
+  const ctx = { parts, circles, boxes, segments, addShadow };
   const seat = WORLD.seat;
 
   createTerrain(scene);
@@ -202,6 +203,7 @@ export function createIsland(scene, camera) {
     surfaceAt,
     circles,
     boxes,
+    segments,
     setRodTaken(v) { chairRod.visible = !v; },
     setBeacon(v) { beacon.visible = v; },
     update(t, night, lamp) {

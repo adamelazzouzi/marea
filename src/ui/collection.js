@@ -1,5 +1,5 @@
 import {
-  RARITY, RARITY_ORDER, SPECIES, ZONES, BAITS, RODS, LINES, REELS, WINDOWS, RIGS,
+  RARITY, RARITY_ORDER, SPECIES, ZONES, CAVE_ZONE, BAITS, RODS, LINES, REELS, WINDOWS, RIGS,
   SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, AVAILABLE_SPECIES, TOTAL_SPECIES,
   speciesZone, isAvailable, zoneById, inWindow, rigById,
 } from '../config.js';
@@ -115,7 +115,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   }
   function buildChips() {
     fZone.innerHTML = [{ id: 'all', label: 'Todas', color: '#3ee6a8' },
-      ...ZONES.map((z) => ({ id: z.id, label: `${z.icon} ${z.short}`, color: z.color }))]
+      ...[...ZONES, CAVE_ZONE].map((z) => ({ id: z.id, label: `${z.icon} ${z.short}`, color: z.color }))]
       .map((c) => chip(c, c.id === zone, 'zone')).join('');
     fStatus.innerHTML = STATUS.map((c) => chip(c, c.id === status, 'status')).join('');
     fWindow.innerHTML = WINDOW_CHIPS.map((c) => chip(c, c.id === win, 'window')).join('');
@@ -235,7 +235,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
     const baitId = game?.bait ?? 'pan';
     const zid = currentZoneId();
     let list = SPECIES.filter((sp) => {
-      const sz = sp.legend ? 'abismo' : speciesZone(sp);
+      const sz = sp.legend ? 'cueva' : speciesZone(sp);
       if (zone !== 'all' && sz !== zone) return false;
       if (rig !== 'all' && sp.rig !== rig) return false;
       const got = game?.collection.has(sp.id);
@@ -251,7 +251,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       return true;
     });
     const rank = (s) => RARITY_ORDER.indexOf(s.rarity);
-    const zRank = (s) => ['orilla', 'medio', 'abismo'].indexOf(s.legend ? 'abismo' : speciesZone(s));
+    const zRank = (s) => ['orilla', 'medio', 'abismo', 'cueva'].indexOf(s.legend ? 'cueva' : speciesZone(s));
     list = list.slice().sort((a, b) => {
       if (sort === 'nombre') return a.name.localeCompare(b.name, 'es');
       if (sort === 'rareza') return rank(b) - rank(a) || a.name.localeCompare(b.name, 'es');
@@ -344,7 +344,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   }
 
   function zonesPage() {
-    return ZONES.map((z) => {
+    const baseCards = ZONES.map((z) => {
       const id = z.id;
       const max = id === 'orilla' ? SHORE_SPECIES : id === 'medio' ? SEA_SPECIES : ABYSS_SPECIES;
       const n = zoneCount(id);
@@ -369,7 +369,29 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
           <div class="jr-list">${names.map((nm) => `<span>${nm}</span>`).join('')}</div>
         </div>
       </div>`;
-    }).join('');
+    });
+    const reyGot = hasRey();
+    const caveLocked = !game?.caveOpened && !game?.completed && !reyGot;
+    const caveAccess = game?.completed || reyGot
+      ? '✓ Completada · la cueva descansa sellada'
+      : game?.caveOpened
+        ? '✓ Abierta al norte del Abismo (solo señuelo)'
+        : `🔒 Completa ${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES} y consigue el tótem`;
+    baseCards.push(`<div class="jr-card${caveLocked ? ' soon' : ''}" style="--c:${CAVE_ZONE.color}">
+      <div class="jr-card-head">
+        <span class="jr-card-icon">${CAVE_ZONE.icon}</span>
+        <div><h3>${CAVE_ZONE.name}</h3><span>${CAVE_ZONE.tag} · techo ${CAVE_ZONE.reach} m</span></div>
+        <b class="jr-card-n">${reyGot ? 1 : 0}/1</b>
+      </div>
+      <div class="jr-card-body">
+        <p>${CAVE_ZONE.mood}</p>
+        <div class="jr-kv"><i>Acceso</i><b>${caveAccess}</b></div>
+        <div class="jr-kv"><i>Límite</i><b>${CAVE_ZONE.desc}</b></div>
+        <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${reyGot ? 100 : 0}%;background:${CAVE_ZONE.color}"></div></div>
+        <div class="jr-list"><span>Rey de la Marea</span></div>
+      </div>
+    </div>`);
+    return baseCards.join('');
   }
 
   function gearPage() {
@@ -408,6 +430,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
     const reyGot = hasRey();
     const steps = [
       { ok: shore >= SHORE_SPECIES, txt: `Vaciar La Orilla · ${shore}/${SHORE_SPECIES}` },
+      { ok: !!game?.boatUnlocked || ['talk', 'gather', 'build', 'done'].includes(game?.boatQuest), txt: 'Descansar en la choza o contemplar el atardecer en el mirador' },
       { ok: !!game?.boatUnlocked, txt: 'Reunir materiales y construir la barca con Tomás' },
       { ok: sea >= SEA_SPECIES, txt: `Vaciar Mar Abierto · ${sea}/${SEA_SPECIES}` },
       { ok: !!game?.motorUnlocked || !!game?.abyssUnlocked, txt: 'Hablar con Tomás en el faro para instalar el motor' },

@@ -181,10 +181,6 @@ export function createStage(canvas) {
   }
   applyShadows();
 
-  function govern() {
-    // Evita redimensionar el swapchain del canvas en caliente (causaba borrados de 1 frame al reasignar FBOs)
-  }
-
   return {
     renderer, scene, camera, boat, isSoftwareGl,
     parts: {
@@ -231,7 +227,6 @@ export function createStage(canvas) {
       window.setTimeout(poll, 5);
     },
     update(dt, t) {
-      govern(dt);
       // En el primer frame la isla ya está montada
       if (!fakes) {
         fakes = applyDetail(scene, camera);

@@ -254,7 +254,7 @@ export function createTutorial(app) {
     hud?.classList.add('on');
     render();
     app.audio?.play('unlock');
-    app.ui.toast('Tutorial interactivo · pulsa K o Esc para saltar', 'warn');
+    app.ui.toast('Tutorial interactivo · pulsa K para saltar', 'warn');
     app.player.lock(() => app.ui.setResume(true));
   }
 
@@ -267,6 +267,7 @@ export function createTutorial(app) {
     app.player.unlock();
     app.shop?.close();
     app.ui.closeCollection(true);
+    app.dialogue?.close?.();
 
     const doReset = () => {
       const g = app.game;
@@ -288,6 +289,8 @@ export function createTutorial(app) {
       g.boatQuest = 'none';
       g.treesChopped = 0;
       g.rocksMined = 0;
+      g.choppedIdx = [];
+      g.minedIdx = [];
       g.shoreDone = false;
       g.seaDone = false;
       g.abyssUnlocked = false;
@@ -367,6 +370,7 @@ export function createTutorial(app) {
   function cancel() {
     active = false;
     finishing = false;
+    app.dialogue?.close?.();
     document.body.classList.remove('in-tutorial');
     hud?.classList.remove('on');
   }
@@ -374,7 +378,10 @@ export function createTutorial(app) {
   function allows(action) {
     if (!active) return true;
     if (finishing) return false;
-    if (action === 'lamp' || action === 'shop' || action === 'rigs' || action === 'journal') return true;
+    if (action === 'lamp') return true;
+    if (action === 'shop' && idx >= 2) return true;
+    if (action === 'rigs' && idx >= 3) return true;
+    if (action === 'journal' && idx >= 5) return true;
     const id = STEPS[idx]?.id;
     return !!STEP_ALLOWS[id]?.has(action);
   }

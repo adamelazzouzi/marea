@@ -119,33 +119,35 @@ function makeQuestRock(x, z) {
   return { kind: 'rock', x, z, y, group: g, full, stump, ring, done: false, shake: 0 };
 }
 
-export function createGathering(scene) {
+export function createGathering(scene, circles = null) {
   const root = new THREE.Group();
   root.visible = false;
   scene.add(root);
 
   const nodes = [
-    ...TREE_SPOTS.map(([x, z]) => makeQuestTree(x, z)),
-    ...ROCK_SPOTS.map(([x, z]) => makeQuestRock(x, z)),
+    ...TREE_SPOTS.map(([x, z], idx) => ({ ...makeQuestTree(x, z), idx, colCircle: { x, z, r: 0 } })),
+    ...ROCK_SPOTS.map(([x, z], idx) => ({ ...makeQuestRock(x, z), idx, colCircle: { x, z, r: 0 } })),
   ];
-  for (const n of nodes) root.add(n.group);
+  for (const n of nodes) {
+    root.add(n.group);
+    if (circles) circles.push(n.colCircle);
+  }
 
   function syncFromGame(game) {
     const active = game.boatQuest === 'gather';
     root.visible = active;
-    let tc = 0;
-    let rc = 0;
+    const chopped = Array.isArray(game.choppedIdx) ? new Set(game.choppedIdx) : null;
+    const mined = Array.isArray(game.minedIdx) ? new Set(game.minedIdx) : null;
     for (const n of nodes) {
       if (n.kind === 'tree') {
-        n.done = tc < (game.treesChopped || 0);
-        tc++;
+        n.done = chopped ? chopped.has(n.idx) : n.idx < (game.treesChopped || 0);
       } else {
-        n.done = rc < (game.rocksMined || 0);
-        rc++;
+        n.done = mined ? mined.has(n.idx) : n.idx < (game.rocksMined || 0);
       }
       n.full.visible = !n.done;
       n.stump.visible = n.done;
       n.ring.visible = active && !n.done;
+      n.colCircle.r = active && !n.done ? (n.kind === 'tree' ? 0.42 : 0.78) : 0;
     }
   }
 
@@ -168,6 +170,7 @@ export function createGathering(scene) {
     node.full.visible = false;
     node.stump.visible = true;
     node.ring.visible = false;
+    node.colCircle.r = 0;
     return true;
   }
 

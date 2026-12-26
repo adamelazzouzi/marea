@@ -120,8 +120,7 @@ body.in-intro #zone-chip,
 body.in-intro #power,
 body.in-intro #fight,
 body.in-intro #hint,
-body.in-intro #toasts,
-body.in-intro #notices,
+body.in-intro #toast,
 body.in-intro #tutorial-hud {
   opacity: 0 !important;
   pointer-events: none !important;

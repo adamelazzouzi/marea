@@ -47,6 +47,8 @@ export function serialize(game, { hour, speed, quality, seated, spot, sailing, b
     boatQuest: game.boatQuest || 'none',
     treesChopped: clamp(Math.round(game.treesChopped || 0), 0, 5),
     rocksMined: clamp(Math.round(game.rocksMined || 0), 0, 4),
+    choppedIdx: Array.isArray(game.choppedIdx) ? game.choppedIdx.filter((i) => Number.isInteger(i) && i >= 0 && i < 5) : [],
+    minedIdx: Array.isArray(game.minedIdx) ? game.minedIdx.filter((i) => Number.isInteger(i) && i >= 0 && i < 4) : [],
     shoreDone: !!game.shoreDone,
     seaDone: !!game.seaDone,
     abyssUnlocked: !!game.abyssUnlocked,
@@ -113,10 +115,21 @@ export function validate(raw) {
   let totemReceived = raw.totemReceived !== undefined ? !!raw.totemReceived : allDone;
   let caveOpened = raw.caveOpened !== undefined ? !!raw.caveOpened : allDone;
   let readyForOutro = !!raw.readyForOutro;
-  const validQuests = new Set(['none', 'talk', 'gather', 'build', 'done']);
+  const validQuests = new Set(['none', 'pending_rest_or_mirador', 'talk', 'gather', 'build', 'done']);
   let boatQuest = validQuests.has(raw.boatQuest) ? raw.boatQuest : (boatUnlocked ? 'done' : shoreDone ? 'talk' : 'none');
-  const treesChopped = clamp(Math.round(Number(raw.treesChopped) || 0), 0, 5);
-  const rocksMined = clamp(Math.round(Number(raw.rocksMined) || 0), 0, 4);
+  const cleanIdx = (arr, max) => [...new Set(
+    (Array.isArray(arr) ? arr : []).filter((v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < max)
+  )];
+  const rawTrees = clamp(Math.round(Number(raw.treesChopped) || 0), 0, 5);
+  const rawRocks = clamp(Math.round(Number(raw.rocksMined) || 0), 0, 4);
+  const choppedIdx = Array.isArray(raw.choppedIdx)
+    ? cleanIdx(raw.choppedIdx, 5)
+    : Array.from({ length: rawTrees }, (_, i) => i);
+  const minedIdx = Array.isArray(raw.minedIdx)
+    ? cleanIdx(raw.minedIdx, 4)
+    : Array.from({ length: rawRocks }, (_, i) => i);
+  const treesChopped = choppedIdx.length;
+  const rocksMined = minedIdx.length;
 
   // Compatibilidad con partidas anteriores a El Abismo:
   // reevalúa allDone hasta completarlo (seaDone sigue siendo true).
@@ -190,7 +203,7 @@ export function validate(raw) {
     earned: int(raw.earned, 0, 1e12, 'monedas ganadas'),
     completed, best, rey, collection,
     seated, spot, sailing, boat,
-    boatUnlocked, boatQuest, treesChopped, rocksMined,
+    boatUnlocked, boatQuest, treesChopped, rocksMined, choppedIdx, minedIdx,
     shoreDone, seaDone, abyssUnlocked, motorUnlocked,
     abyssDone, allDone, totemReceived, caveOpened, readyForOutro,
     player,

@@ -12,6 +12,7 @@ import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
 import { createIntro } from './src/intro.js';
 import { createOutro } from './src/outro.js';
+import { createSharkNightmare } from './src/shark.js';
 import { createTutorial } from './src/tutorial.js';
 import { DayNight } from './src/daynight.js';
 import { createLife } from './src/life.js';
@@ -65,15 +66,17 @@ app.boat = createBoatController({
   island: app.island,
   audio: app.audio,
   camera: app.stage.camera,
-  onTooFar: () => app.triggerSeagullReturn?.(),
+  isRock: (x, z) => !!app.life?.isRock(x, z),
+  getKeeperBoat: () => app.keeper?.boatWorldPos?.(),
+  onTooFar: () => app.triggerSharkNightmare?.(),
   onCurrentPush: () => {
     app.audio.play('deny');
     app.ui.toast('🌊 ¡La corriente del Abismo es demasiado fuerte! Habla con el farero para conseguir un motor', 'warn');
   },
 });
-app.keeper = createKeeperSystem(app.stage.scene, app.stage.camera, app.stage.boat);
+app.keeper = createKeeperSystem(app.stage.scene, app.stage.camera, app.stage.boat, app.island.circles);
 app.tools = createTools(app.stage.camera);
-app.gathering = createGathering(app.stage.scene);
+app.gathering = createGathering(app.stage.scene, app.island.circles);
 app.life = createLife(app.stage.scene, app.water);
 app.particles = createParticles(app.stage.scene);
 app.wildlife = createWildlife({
@@ -235,6 +238,7 @@ app.intro = createIntro({
   boatMesh: app.stage.boat,
 });
 app.outro = createOutro({ app, camera: app.stage.camera });
+app.shark = createSharkNightmare({ app, scene: app.stage.scene, camera: app.stage.camera });
 app.player = createPlayer({
   camera: app.stage.camera,
   canvas: app.canvas,
@@ -265,6 +269,7 @@ app.fishing = createFishing({
   onRigChange: (id) => app.tutorial?.onRig(id),
   isTutorial: () => !!app.tutorial?.active,
   isActionAllowed: (action) => !app.tutorial?.active || app.tutorial.allows(action),
+  isRock: (x, z) => !!app.life?.isRock(x, z),
   isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active,
 });
 app.lamp = createLampSystem(app);

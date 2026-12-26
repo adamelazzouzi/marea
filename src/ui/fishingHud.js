@@ -1,4 +1,4 @@
-import { RARITY, LEGEND } from '../config.js';
+import { RARITY } from '../config.js';
 import { $, fmt } from './format.js';
 
 // ---------- HUD de pesca: potencia, zona, lucha y tarjeta ----------
@@ -39,7 +39,7 @@ export function createFishingHud({ onContinue }) {
       fightEl.classList.toggle('on', on);
       if (!on) delete fightEl.dataset.phase;
     },
-    setLegendFight(on, stage = 1) {
+    setLegendFight(on) {
       fightEl.classList.toggle('legend', on);
       fightLegendEl.classList.toggle('on', on);
       if (on) fightLegendEl.textContent = `👑 EL REY DE LA MAREA`;

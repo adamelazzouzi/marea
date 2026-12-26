@@ -126,6 +126,10 @@ function makeQuadCollector() {
       pushV(p1, tmp); pushV(p3, tmp); pushV(p2, tmp);
     }
   };
+  const tri = (p0, p1, p2, hex) => {
+    tmp.setHex(hex);
+    pushV(p0, tmp); pushV(p1, tmp); pushV(p2, tmp);
+  };
   const toGeo = () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -133,7 +137,7 @@ function makeQuadCollector() {
     g.computeVertexNormals();
     return finalizeGeo(g);
   };
-  return { quad, toGeo };
+  return { quad, tri, toGeo };
 }
 
 function buildHull() {
@@ -145,7 +149,7 @@ function buildHull() {
   const INNER_SIDE = 0x8a6a4a;
   const RAIL = 0x5f4228;
 
-  const { quad, toGeo } = makeQuadCollector();
+  const { quad, tri, toGeo } = makeQuadCollector();
   const outerCols = [HULL_BOT, HULL_NAVY_D, STRIPE, HULL_NAVY];
   const innerCols = [INNER_BOT, INNER_SIDE, INNER_SIDE, 0x9c7b56];
 
@@ -184,7 +188,7 @@ function buildHull() {
   const f1R = [s1.halfB * 0.88, s1.sheerY - 0.05, s1.z];
   const f2L = [-s2.halfB * 0.90, s2.sheerY - 0.05, s2.z];
   const f2R = [s2.halfB * 0.90, s2.sheerY - 0.05, s2.z];
-  quad([0, s0.sheerY - 0.04, s0.z + 0.04], f1L, f1R, [0, s0.sheerY - 0.04, s0.z + 0.04], 0x8a6a4a, false);
+  tri([0, s0.sheerY - 0.04, s0.z + 0.04], f1L, f1R, 0x8a6a4a);
   quad(f1L, f2L, f2R, f1R, 0x947350, false);
 
   return toGeo();

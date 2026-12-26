@@ -82,7 +82,7 @@ function hangingLantern(parts, lampParts, circles, addShadow, x, z, armDirYaw, a
 }
 
 // Banco de madera con listones y respaldo orientado hacia (lookX, lookZ)
-function woodenBench(parts, circles, addShadow, x, z, lookX, lookZ, width = 1.45) {
+function woodenBench(parts, segments, addShadow, x, z, lookX, lookZ, width = 1.45) {
   const g = groundAt(x, z);
   const yaw = Math.atan2(x - lookX, z - lookZ);
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -107,12 +107,15 @@ function woodenBench(parts, circles, addShadow, x, z, lookX, lookZ, width = 1.45
     const p = at(0, ly, 0.23);
     rBox(parts, width, 0.085, 0.045, ly > 0.75 ? WOOD : WOOD_D, p[0], p[1], p[2], yaw, -0.14);
   }
-  circles.push({ x, z, r: width * 0.45 });
+  // cápsula ajustada al largo real del banco (evita atravesar los extremos y despeja frente/atrás)
+  const a = at(-width * 0.42, 0, 0.04);
+  const b = at(width * 0.42, 0, 0.04);
+  segments.push({ ax: a[0], az: a[2], bx: b[0], bz: b[2], r: 0.25 });
   addShadow(x, z, width * 0.52);
 }
 
 // ---------- Silla, muelle, senderos, hoguera, zona de trabajo y mirador ----------
-export function createProps(scene, { parts, circles, boxes, addShadow }) {
+export function createProps(scene, { parts, circles, boxes, segments, addShadow }) {
   const lampParts = [];
 
   // ---------- 1. El muelle: silla, cubo, aparejos, salvavidas y barandillas ----------
@@ -130,7 +133,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   box(parts, 0.50, 0.12, 0.045, WOOD, seat.x, 1.26, seat.z + 0.25);
   box(parts, 0.50, 0.12, 0.045, WOOD_D, seat.x, 1.42, seat.z + 0.25);
   box(parts, 0.50, 0.10, 0.045, WOOD, seat.x, 1.56, seat.z + 0.25);
-  circles.push({ x: seat.x, z: seat.z, r: 0.36 });
+  circles.push({ x: seat.x, z: seat.z, r: 0.30 });
   addShadow(seat.x, seat.z, 0.45);
 
   // cubo con aros metálicos
@@ -143,6 +146,12 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   box(parts, 0.38, 0.20, 0.24, TACKLE, -0.84, PIER.deck + 0.10, 9.55);
   box(parts, 0.40, 0.055, 0.26, WOOD_D, -0.84, PIER.deck + 0.22, 9.55);
   box(parts, 0.12, 0.04, 0.04, IRON, -0.84, PIER.deck + 0.27, 9.55);
+  boxes.push({ x0: -1.04, z0: 9.42, x1: -0.64, z1: 9.68 });
+
+  // colisiones de los bultos del muelle dibujados en scene/world.js (cubo azul, caja y farola)
+  circles.push({ x: 0.95, z: 10.8, r: 0.13 });
+  boxes.push({ x0: -1.10, z0: 11.35, x1: -0.60, z1: 11.85 });
+  circles.push({ x: -1.15, z: 5.2, r: 0.08 });
 
   // bolardo de amarre con cuerda enrollada junto al borde este (altura de la barandilla)
   cyl(parts, 0.095, 0.105, 0.56, POST, 1.24, PIER.deck + 0.28, 6.85, 8);
@@ -154,6 +163,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   coil2.rotateX(Math.PI / 2);
   coil2.translate(1.24, PIER.deck + 0.45, 6.85);
   parts.push(paint(coil2, ROPE));
+  circles.push({ x: 1.24, z: 6.85, r: 0.14 });
 
   // salvavidas decorativo en el exterior del muelle (no estorba al caminar)
   const buoy = new THREE.TorusGeometry(0.24, 0.068, 8, 16);
@@ -237,6 +247,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
     }
     for (let i = 0; i < tops.length - 1; i++) {
       saggingRope(parts, tops[i], tops[i + 1], 0.14);
+      segments.push({ ax: tops[i][0], az: tops[i][2], bx: tops[i + 1][0], bz: tops[i + 1][2], r: 0.06 });
     }
   };
   ropeRun([[4.15, 19.6], [3.1, 17.6], [2.05, 15.7], [1.35, 14.0]]);
@@ -392,8 +403,8 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   addShadow(fx, fz, 0.95);
 
   // dos bancos de madera alrededor de la hoguera mirando hacia el fuego y el mar
-  woodenBench(parts, circles, addShadow, -6.65, 19.05, fx, fz, 1.35);
-  woodenBench(parts, circles, addShadow, -3.85, 19.35, fx, fz, 1.35);
+  woodenBench(parts, segments, addShadow, -6.65, 19.05, fx, fz, 1.35);
+  woodenBench(parts, segments, addShadow, -3.85, 19.35, fx, fz, 1.35);
 
   // pequeña pila de leña junto al banco oeste
   const wg = groundAt(-7.35, 18.2);
@@ -420,6 +431,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   for (let i = -3; i <= 3; i++) {
     cyl(parts, 0.05, 0.05, 0.07, CORK, rx, rg + 1.72, rz + i * 0.24, 6);
   }
+  segments.push({ ax: rx, az: rz - 0.95, bx: rx, bz: rz + 0.95, r: 0.16 });
   addShadow(rx, rz, 1.15);
 
   // cajas apiladas y remo apoyado al oeste del porche
@@ -431,6 +443,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   rCyl(parts, 0.024, 0.028, 1.55, WOOD, crx + 0.32, crg + 0.72, crz + 0.16, 6, 0.24, 0, 0.34);
   rBox(parts, 0.14, 0.46, 0.03, 0x9b7955, crx + 0.05, crg + 1.38, crz - 0.02, 0.1, 0.24, 0.34);
   circles.push({ x: crx, z: crz, r: 0.56 });
+  circles.push({ x: crx - 0.46, z: crz + 0.18, r: 0.28 });
   addShadow(crx, crz, 0.72);
 
   // leña apilada tras la chimenea de piedra
@@ -441,7 +454,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
         0.22 + k * 0.17, hwg + 0.08 + row * 0.125, 26.35, 6, Math.PI / 2, 0.06);
     }
   }
-  circles.push({ x: 0.55, z: 26.35, r: 0.44 });
+  circles.push({ x: 0.55, z: 26.35, r: 0.48 });
 
   // ancla de hierro parcialmente hundida en la arena de la cala
   const ax = -3.2, az = 15.4, ag = groundAt(ax, az);
@@ -460,7 +473,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
     const pg = groundAt(px, pz);
     cyl(parts, 0.19, 0.13, 0.28, POT, px, pg + 0.14, pz, 8);
     cyl(parts, 0.21, 0.19, 0.05, 0x8a452e, px, pg + 0.29, pz, 8);
-    // hojitas verdes (oscilan levemente con la brisa)
+    // hojitas verdes
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + 0.4;
       const lf = new THREE.ConeGeometry(0.065, 0.28, 4);
@@ -473,7 +486,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
   }
 
   // ---------- 6. El Mirador: banco orientado al faro e hito de piedras ----------
-  woodenBench(parts, circles, addShadow, MIRADOR.x, MIRADOR.z, -24, -30, 1.75);
+  woodenBench(parts, segments, addShadow, MIRADOR.x, MIRADOR.z, -24, -30, 1.75);
   // hito de piedras apiladas (cairn) al oeste del mirador
   const cx = -13.7, cz = 24.0, cg = groundAt(cx, cz);
   [0.26, 0.20, 0.15, 0.10, 0.065].forEach((r, idx) => {
