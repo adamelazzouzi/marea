@@ -372,6 +372,7 @@ export function createTutorial(app) {
   function allows(action) {
     if (!active) return true;
     if (finishing) return false;
+    if (action === 'lamp' || action === 'shop' || action === 'rigs' || action === 'journal') return true;
     const id = STEPS[idx]?.id;
     return !!STEP_ALLOWS[id]?.has(action);
   }
