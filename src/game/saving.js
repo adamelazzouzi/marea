@@ -101,7 +101,7 @@ export function createSaving(app) {
 
   function applyData(d) {
     app.tutorial?.cancel?.();
-    app.cancelNightmare?.();
+    app.cancelSeagulls?.();
     app.loading = true;
     const g = app.game;
     g.coins = d.coins; g.catches = d.catches;
@@ -161,7 +161,7 @@ export function createSaving(app) {
 
   function newGame() {
     app.tutorial?.cancel?.();
-    app.cancelNightmare?.();
+    app.cancelSeagulls?.();
     app.loading = true;
     const g = app.game;
     g.coins = 0; g.catches = 0;

@@ -79,7 +79,7 @@ export const SAIL = {
   seagullDist: 38,
   currentZ: -74,
 };
-export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'shark', 'buildBoat', 'openCave']);
+export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'seagulls', 'buildBoat', 'openCave']);
 
 // ---------- Ventanas del día ----------
 export const WINDOWS = {

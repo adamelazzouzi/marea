@@ -22,14 +22,12 @@ export function startLoop(app) {
     t += dt;
     const introActive = !!app.intro?.active;
     const outroActive = !!app.outro?.active;
-    const sharkActive = !!app.shark?.active;
-    const cineActive = introActive || outroActive || sharkActive;
+    const cineActive = introActive || outroActive;
     const cineMode = CINE_MODES.has(app.mode) || cineActive;
     const frozen = !app.started || app.overlaysOpen() || cineMode;
     app.daynight.speed = frozen ? 0 : TIME.speeds.normal;
     app.daynight.update(dt);
     if (outroActive) app.outro.update(dt);
-    else if (sharkActive) app.shark.update(dt, t);
     else if (!introActive && app.cinema.busy) app.cinema.update(dt);
 
     if (!frozen) {
@@ -72,9 +70,7 @@ export function startLoop(app) {
     const camZ = app.stage.camera.position.z;
     const abyssMix = introActive
       ? (app.intro.abyssMix ?? 0)
-      : (sharkActive && app.shark.phase === 'wake')
-        ? 0
-        : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
+      : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
     app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
     const tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);

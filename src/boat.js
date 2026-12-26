@@ -91,7 +91,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     if (nearDockArea(x, z)) return false;
     const maxCount = isCaveOpen() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
     const dLane = laneDistance(x, z, maxCount);
-    // Permitimos explorar bastante mar abierto; si se aleja demasiado sale el tiburón
+    // Permitimos explorar bastante mar abierto; si se aleja demasiado saltan las gaviotas
     return dLane > SAIL.seagullDist || z > 32 || Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds;
   }
 
@@ -350,7 +350,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
           }
         } else oarT = SAIL.oarEvery * 0.6;
 
-        // Límite de exploración abierta: al alejarse demasiado te sorprende el tiburón
+        // Límite de exploración abierta: al alejarse demasiado atacan las gaviotas
         if (seagullCooldown <= 0 && isTooFar(pos.x, pos.y)) {
           seagullCooldown = 6.0;
           onTooFar?.();

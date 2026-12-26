@@ -541,12 +541,45 @@ function buildTotem(scene) {
   return { group: g, light };
 }
 
+function buildAttackGulls(scene) {
+  const gulls = [];
+  const wingShape = new THREE.Shape([
+    new THREE.Vector2(0, 0.11),
+    new THREE.Vector2(0.48, 0.02),
+    new THREE.Vector2(0.36, -0.12),
+    new THREE.Vector2(0, -0.11),
+  ]);
+  const wingGeo = new THREE.ShapeGeometry(wingShape).rotateX(Math.PI / 2);
+  const bodyGeo = new THREE.SphereGeometry(0.095, 7, 6);
+  bodyGeo.scale(0.85, 0.65, 2.4);
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.72, metalness: 0.02, side: THREE.DoubleSide });
+  const tipMat = new THREE.MeshStandardMaterial({ color: 0x2f3b48, roughness: 0.76, metalness: 0.02, side: THREE.DoubleSide });
+  whiteMat.userData.still = true;
+  tipMat.userData.still = true;
+
+  for (let i = 0; i < 12; i++) {
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(bodyGeo, whiteMat);
+    const wings = new THREE.Group();
+    const wR = new THREE.Mesh(wingGeo, i % 3 === 0 ? tipMat : whiteMat);
+    const wL = new THREE.Mesh(wingGeo, i % 3 === 0 ? tipMat : whiteMat);
+    wL.scale.x = -1;
+    wings.add(wR, wL);
+    g.add(b, wings);
+    g.visible = false;
+    scene.add(g);
+    gulls.push({ group: g, wings, wL, wR, angle: (i / 12) * Math.PI * 2, radius: 1.5 + (i % 4) * 0.9, speed: 3.4 + (i % 3) * 0.9, phase: i * 0.7 });
+  }
+  return gulls;
+}
+
 export function createKeeperSystem(scene, camera, boatMesh, islandCircles = null) {
   const { dockLampMat, dockLight } = buildLighthouseDock(scene);
   const keeper = buildCharacter({ coatHex: 0xd6a02c, pantsHex: 0x26384a, hatHex: 0x1e2c3a, beardHex: 0xeae6dc, withLantern: true });
   const keeperBoat = buildKeeperBoat(scene);
   const motor = buildBoatMotor(boatMesh);
   const totem = buildTotem(scene);
+  const attackGulls = buildAttackGulls(scene);
 
   // Figuras sentadas en los dos bancos de la hoguera SOLO para la outro final
   const outroKeeper = buildCharacter({ coatHex: 0xd6a02c, pantsHex: 0x26384a, hatHex: 0x1e2c3a, beardHex: 0xeae6dc, seated: true });
@@ -570,6 +603,8 @@ export function createKeeperSystem(scene, camera, boatMesh, islandCircles = null
   scene.add(keeper.group);
 
   let atPier = false;
+  let gullsActive = false;
+  let gullsT = 0;
   let dialogueFocus = null;
   let restYaw = DOOR_ANGLE + 0.25;
   const pierCollider = { x: 0.76, z: 5.45, r: 0 };
@@ -610,6 +645,11 @@ export function createKeeperSystem(scene, camera, boatMesh, islandCircles = null
     showTotemAt(x, y, z, visible = true) {
       totem.group.visible = visible;
       if (visible) totem.group.position.set(x, y, z);
+    },
+    setAttackGulls(active) {
+      gullsActive = active;
+      gullsT = 0;
+      for (const ag of attackGulls) ag.group.visible = active;
     },
     nearKeeperPier(p) {
       return atPier && Math.hypot(p.x - keeper.group.position.x, p.z - keeper.group.position.z) < 3.6;
@@ -657,6 +697,23 @@ export function createKeeperSystem(scene, camera, boatMesh, islandCircles = null
       if (totem.group.visible) {
         totem.group.rotation.y += dt * 1.5;
         totem.light.intensity = 3.2 + Math.sin(t * 6.0) * 1.1;
+      }
+
+      // Bandada de gaviotas atacando la cámara al alejarse demasiado
+      if (gullsActive) {
+        gullsT += dt;
+        for (const ag of attackGulls) {
+          const a = ag.angle + gullsT * ag.speed;
+          const r = THREE.MathUtils.lerp(5.5, ag.radius, Math.min(1, gullsT * 1.4));
+          const x = camera.position.x + Math.cos(a) * r;
+          const z = camera.position.z + Math.sin(a) * r;
+          const y = camera.position.y + Math.sin(gullsT * 5.2 + ag.phase) * 0.8 + 0.15;
+          ag.group.position.set(x, y, z);
+          ag.group.lookAt(camera.position);
+          const flap = Math.sin(gullsT * 19 + ag.phase) * 0.55;
+          ag.wR.rotation.z = flap;
+          ag.wL.rotation.z = -flap;
+        }
       }
     },
   };
