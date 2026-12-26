@@ -100,6 +100,21 @@ const STEPS = [
   },
 ];
 
+// Únicas acciones permitidas en cada paso del tutorial
+const STEP_ALLOWS = {
+  move_lamp: new Set(['lamp']),
+  sit: new Set(['chair']),
+  shop: new Set(['shop']),
+  rigs: new Set(['rigs']),
+  fish: new Set(['fish']),
+  journal: new Set(['journal']),
+  mirador: new Set(['stand', 'mirador']),
+  boat: new Set(['board']),
+  lighthouse: new Set(['lighthouse']),
+  return_dock: new Set(['disembark']),
+  sleep: new Set(['sleep']),
+};
+
 export function createTutorial(app) {
   const hud = document.getElementById('tutorial-hud');
   const stepEl = document.getElementById('tut-step');
@@ -148,7 +163,7 @@ export function createTutorial(app) {
       // Marca el aparejo actualmente activo solo si ya estaba en 1/2/3 al pulsar; aquí empezamos limpio
       app.ui.toast('Prueba los tres aparejos: 1 Fondo · 2 Bolla · 3 Señuelo', 'warn');
     } else if (next.id === 'fish') {
-      app.fishing?.setRig?.('bolla');
+      app.fishing?.setRig?.('bolla', true);
       app.game.bait = 'pan';
       app.syncHud();
       app.ui.toast('Lanza con clic o Espacio y pesca un pez rápido', 'warn');
@@ -354,9 +369,17 @@ export function createTutorial(app) {
     hud?.classList.remove('on');
   }
 
+  function allows(action) {
+    if (!active) return true;
+    if (finishing) return false;
+    const id = STEPS[idx]?.id;
+    return !!STEP_ALLOWS[id]?.has(action);
+  }
+
   return {
     get active() { return active; },
     get currentStepId() { return STEPS[idx]?.id ?? null; },
+    allows,
     start,
     cancel,
     skip: () => finish(true),

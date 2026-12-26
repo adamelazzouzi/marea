@@ -30,12 +30,19 @@ export function bindGlobalInput(app) {
 
     if (app.menu.isOpen) return;
 
+    const denyTut = () => {
+      app.audio.play('deny');
+      app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+    };
+    const tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);
+
     if (e.code === 'KeyC') {
       if (app.ui.collectionOpen) {
         app.ui.closeCollection();
         if (app.mode === 'walk') app.player.lock(() => app.ui.setResume(true));
       } else {
         if (app.cinema.busy) return;
+        if (!tutAllow('journal')) { denyTut(); return; }
         app.shop.close();
         if (app.mode === 'walk') app.player.unlock();
         app.ui.toggleCollection();
@@ -49,6 +56,7 @@ export function bindGlobalInput(app) {
         app.shop.close();
       } else {
         if (app.cinema.busy) return;
+        if (!tutAllow('shop')) { denyTut(); return; }
         app.ui.closeCollection(true);
         app.shop.toggle();
       }
@@ -58,6 +66,7 @@ export function bindGlobalInput(app) {
     if (app.overlaysOpen() || app.cinema.busy) return;
 
     if (e.code === 'KeyL') {
+      if (!tutAllow('lamp')) { denyTut(); return; }
       app.lamp?.toggle();
       app.tutorial?.onLamp();
       return;
@@ -65,6 +74,7 @@ export function bindGlobalInput(app) {
 
     if (e.code === 'Tab' && app.mode === 'sail') {
       e.preventDefault();
+      if (!tutAllow('tabTarget')) { denyTut(); return; }
       app.boat.cycleTarget?.();
       app.audio.play('ui');
       return;
@@ -72,15 +82,28 @@ export function bindGlobalInput(app) {
 
     if (e.code === 'KeyE') {
       if (app.mode === 'fish') {
-        if (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') app.standBoat();
-        else app.standUp();
+        if (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') {
+          if (!tutAllow('standBoat')) { denyTut(); return; }
+          app.standBoat();
+        } else {
+          if (!tutAllow('stand')) { denyTut(); return; }
+          app.standUp();
+        }
         return;
       }
       if (app.mode === 'sail') {
-        if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) app.sitBoat();
-        else if (app.boat.nearLighthouse?.()) app.talkKeeperLighthouse();
-        else if (app.boat.nearMooring()) app.disembarkBoat();
-        else {
+        if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) {
+          if (!tutAllow('sitBoat')) { denyTut(); return; }
+          app.sitBoat();
+        } else if (app.boat.nearLighthouse?.()) {
+          if (!tutAllow('lighthouse')) { denyTut(); return; }
+          app.talkKeeperLighthouse();
+        } else if (app.boat.nearMooring()) {
+          if (!tutAllow('disembark')) { denyTut(); return; }
+          app.disembarkBoat();
+        } else if (app.tutorial?.active) {
+          denyTut();
+        } else {
           app.audio.play('deny');
           app.ui.toast(
             app.game.caveOpened && !app.game.completed
@@ -96,12 +119,33 @@ export function bindGlobalInput(app) {
       if (app.mode !== 'walk') return;
       const p = app.player.pose();
       const node = app.gathering?.nearest(p.x, p.z);
-      if (node) { app.harvestNode(node); return; }
-      if (app.keeper?.nearKeeperPier(p)) { app.talkKeeperPier(); return; }
-      if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) { app.sitDown(); return; }
-      if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) { app.sleepBed(); return; }
-      if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r) { app.sitMirador(); return; }
+      if (node) {
+        if (!tutAllow('gather')) { denyTut(); return; }
+        app.harvestNode(node);
+        return;
+      }
+      if (app.keeper?.nearKeeperPier(p)) {
+        if (!tutAllow('pierKeeper')) { denyTut(); return; }
+        app.talkKeeperPier();
+        return;
+      }
+      if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) {
+        if (!tutAllow('chair')) { denyTut(); return; }
+        app.sitDown();
+        return;
+      }
+      if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) {
+        if (!tutAllow('sleep')) { denyTut(); return; }
+        app.sleepBed();
+        return;
+      }
+      if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r) {
+        if (!tutAllow('mirador')) { denyTut(); return; }
+        app.sitMirador();
+        return;
+      }
       if (app.boat.nearMooringFrom(p)) {
+        if (!tutAllow('board')) { denyTut(); return; }
         if (app.game.boatUnlocked) app.boardBoat();
         else {
           app.audio.play('deny');

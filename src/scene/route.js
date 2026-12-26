@@ -213,7 +213,7 @@ function surfaceMaterial(uTime, uNight, mode, center = WORLD.seaSpot, abyss = 0)
     `float ang = atan(vUv.y - 0.5, vUv.x - 0.5);
      float rim = smoothstep(0.055, 0.0, abs(d - 0.93));
      float innerRim = smoothstep(0.032, 0.0, abs(d - 0.81)) * step(-0.15, sin(ang * 14.0 + uTime * 1.5));
-     float pulse = pow(fract(d * 2.2 - uTime * 0.42), 5.5) * (1.0 - smoothstep(0.56, 0.82, d));
+     float pulse = pow(max(fract(d * 2.2 - uTime * 0.42), 0.0001), 5.5) * (1.0 - smoothstep(0.56, 0.82, d));
      float near = mix(0.28, 1.0, smoothstep(9.0, 18.0, distance(cameraPosition.xz, uCenter)));
      float goldF = clamp(uAbyss - 1.0, 0.0, 1.0);
      float abF = clamp(uAbyss, 0.0, 1.0);
@@ -221,12 +221,12 @@ function surfaceMaterial(uTime, uNight, mode, center = WORLD.seaSpot, abyss = 0)
      vec3 c0 = mix(mix(vec3(0.28, 0.95, 0.92), vec3(0.32, 0.88, 1.00), abF), vec3(1.00, 0.88, 0.42), goldF);
      vec3 c1 = mix(mix(vec3(1.00, 0.85, 0.45), vec3(0.88, 0.37, 0.92), abF), vec3(1.00, 0.56, 0.16), goldF);
      vec3 c = mix(c0, c1, rim * 0.9 + pulse * 0.35);`,
-    `float core = pow(max(1.0 - d, 0.0), 1.65);
+    `float core = pow(max(1.0 - d, 0.0001), 1.65);
      float a = core * uNight * (0.78 + 0.22 * n);
      vec3 c = mix(vec3(0.10, 0.58, 0.56), vec3(1.0, 0.86, 0.52), max(1.0 - d * 1.45, 0.0));`,
     `float ang = atan(vUv.y - 0.5, vUv.x - 0.5);
      float swirl = 0.5 + 0.5 * sin(ang * 3.0 + d * 7.5 - uTime * 0.65);
-     float hole = pow(max(1.0 - d, 0.0), 1.35);
+     float hole = pow(max(1.0 - d, 0.0001), 1.35);
      float ringGlow = smoothstep(0.06, 0.0, abs(d - 0.68)) * swirl;
      float a = clamp(hole * 0.62 + ringGlow * 0.28, 0.0, 0.78);
      vec3 c = mix(vec3(0.02, 0.03, 0.07), vec3(0.45, 0.18, 0.62), ringGlow * 0.8 + (1.0 - d) * 0.18);`,
@@ -573,13 +573,16 @@ export function createRoute(scene, water = null) {
             vY = uv.y;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vViewPos = -mv.xyz;
-            vNormalV = normalize(normalMatrix * normal);
+            vNormalV = normalMatrix * normal;
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
           void main(){
             float fade = smoothstep(0.0, 0.22, vY) * (1.0 - smoothstep(0.75, 1.0, vY));
-            float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.5);
+            float nl = dot(vNormalV, vNormalV); float vl = dot(vViewPos, vViewPos);
+            vec3 nD = nl > 1e-8 ? vNormalV * inversesqrt(nl) : vec3(0.0, 0.0, 1.0);
+            vec3 vD = vl > 1e-8 ? vViewPos * inversesqrt(vl) : vec3(0.0, 0.0, 1.0);
+            float edge = pow(max(abs(dot(nD, vD)), 0.0001), 1.5);
             float a = fade * edge * 0.14;
             gl_FragColor = vec4(mix(vec3(1.0, 0.84, 0.38), vec3(1.0, 0.94, 0.72), vY), a);
             #include <colorspace_fragment>
@@ -628,13 +631,16 @@ export function createRoute(scene, water = null) {
             vY = uv.y;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vViewPos = -mv.xyz;
-            vNormalV = normalize(normalMatrix * normal);
+            vNormalV = normalMatrix * normal;
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: `varying float vY; varying vec3 vNormalV; varying vec3 vViewPos;
           void main(){
-            float fade = pow(1.0 - vY, 1.7);
-            float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.35);
+            float fade = pow(max(1.0 - vY, 0.0001), 1.7);
+            float nl = dot(vNormalV, vNormalV); float vl = dot(vViewPos, vViewPos);
+            vec3 nD = nl > 1e-8 ? vNormalV * inversesqrt(nl) : vec3(0.0, 0.0, 1.0);
+            vec3 vD = vl > 1e-8 ? vViewPos * inversesqrt(vl) : vec3(0.0, 0.0, 1.0);
+            float edge = pow(max(abs(dot(nD, vD)), 0.0001), 1.35);
             float near = smoothstep(8.0, 20.0, distance(cameraPosition.xz, vec2(${cx.toFixed(1)}, ${cz.toFixed(1)})));
             float a = fade * edge * 0.46 * near;
             gl_FragColor = vec4(mix(vec3(${colorA}), vec3(${colorB}), vY * 0.45), a);

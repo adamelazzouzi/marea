@@ -73,6 +73,8 @@ export function startLoop(app) {
       : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
     app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
+    const tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);
+
     // ---------- Avisos de interacción ----------
     if (app.started && !app.overlaysOpen() && !app.cinema.busy && !cineActive) {
       if (app.mode === 'walk') {
@@ -82,18 +84,20 @@ export function startLoop(app) {
           if (node) app.tools?.setTool(node.kind === 'tree' ? 'axe' : 'pick');
           else app.tools?.stowAfterSwing?.();
         }
-        if (node) {
+        if (node && tutAllow('gather')) {
           app.ui.setPrompt(node.kind === 'tree'
             ? `Talar árbol (${app.game.treesChopped}/5)`
             : `Picar piedra (${app.game.rocksMined}/4)`);
-        } else if (app.keeper?.nearKeeperPier(p)) {
+        } else if (app.keeper?.nearKeeperPier(p) && tutAllow('pierKeeper')) {
           app.ui.setPrompt('Hablar con Tomás el farero');
-        } else if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
-        else if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) app.ui.setPrompt('Dormir hasta el amanecer');
-        else if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r) {
+        } else if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r && tutAllow('chair')) {
+          app.ui.setPrompt('Sentarte a pescar · La Orilla');
+        } else if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r && tutAllow('sleep')) {
+          app.ui.setPrompt('Dormir hasta el amanecer');
+        } else if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r && tutAllow('mirador')) {
           const isDay = app.daynight.hour >= WORLD.dawn - 0.5 && app.daynight.hour < 17.5;
           app.ui.setPrompt(isDay ? 'Mirador · esperar al atardecer' : 'Mirador · ya está atardeciendo');
-        } else if (app.boat.nearMooringFrom(p)) {
+        } else if (app.boat.nearMooringFrom(p) && tutAllow('board')) {
           app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca · habla con el farero');
         } else app.ui.setPrompt(null);
       } else if (app.mode === 'sail') {
@@ -103,15 +107,16 @@ export function startLoop(app) {
             app.triggerCaveOpening?.();
           }
         }
-        if (app.boat.nearCave?.()) app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
-        else if (app.boat.nearAbyss?.()) app.ui.setPrompt('Pescar aquí · El Abismo');
-        else if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
-        else if (app.boat.nearLighthouse?.()) app.ui.setPrompt('Hablar con Tomás el farero');
-        else if (app.boat.nearMooring()) app.ui.setPrompt('Bajar al muelle');
+        if (app.boat.nearCave?.() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
+        else if (app.boat.nearAbyss?.() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · El Abismo');
+        else if (app.boat.nearCircle() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · Mar Abierto');
+        else if (app.boat.nearLighthouse?.() && tutAllow('lighthouse')) app.ui.setPrompt('Hablar con Tomás el farero');
+        else if (app.boat.nearMooring() && tutAllow('disembark')) app.ui.setPrompt('Bajar al muelle');
         else app.ui.setPrompt(null);
       } else if (app.mode === 'fish') {
-        app.ui.setPrompt(app.fishing.state === 'idle'
-          ? ((app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
+        const standKey = (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') ? 'standBoat' : 'stand';
+        app.ui.setPrompt(app.fishing.state === 'idle' && tutAllow(standKey)
+          ? (standKey === 'standBoat' ? 'Dejar de pescar · volver al timón' : 'Levantarte de la silla')
           : null);
       }
     } else if (!app.cinema.busy) {
@@ -132,25 +137,26 @@ export function startLoop(app) {
       app.ui.setSail({
         target: nav.target,
         label: nav.label,
-        canSwitch: !!(app.game.abyssUnlocked || app.game.allDone),
+        canSwitch: !!(app.game.abyssUnlocked || app.game.allDone) && tutAllow('tabTarget'),
         speed: app.boat.speed,
         circle: nav.dist,
         pier: app.boat.distToPier(),
         bearing: nav.bearing,
-        hint: app.boat.nearCave?.() ? 'E · Pescar · La Cueva del Rey'
-          : app.boat.nearAbyss?.() ? 'E · Pescar · El Abismo'
-            : app.boat.nearCircle() ? 'E · Pescar · Mar Abierto'
-              : app.boat.nearLighthouse?.() ? 'E · Hablar con Tomás'
-                : app.boat.nearMooring() ? 'E · Bajar al muelle'
+        hint: app.boat.nearCave?.() && tutAllow('sitBoat') ? 'E · Pescar · La Cueva del Rey'
+          : app.boat.nearAbyss?.() && tutAllow('sitBoat') ? 'E · Pescar · El Abismo'
+            : app.boat.nearCircle() && tutAllow('sitBoat') ? 'E · Pescar · Mar Abierto'
+              : app.boat.nearLighthouse?.() && tutAllow('lighthouse') ? 'E · Hablar con Tomás'
+                : app.boat.nearMooring() && tutAllow('disembark') ? 'E · Bajar al muelle'
                   : app.boat.inCurrent ? '⚠ ¡Corriente fuerte! Habla con el farero'
-                    : app.boat.bumped ? '⚠ Cuidado con las rocas' : 'Tab destino · L foco',
+                    : app.boat.bumped ? '⚠ Cuidado con las rocas'
+                      : app.tutorial?.active ? 'W/S remar · A/D girar' : 'Tab destino · L foco',
       });
     } else {
       app.ui.setSail(null);
     }
 
     app.island.setRodTaken(app.mode === 'fish');
-    app.island.setBeacon(app.mode === 'walk' && app.started && !cineActive);
+    app.island.setBeacon(app.mode === 'walk' && app.started && !cineActive && tutAllow('chair'));
     app.stage.update(dt, t);
     app.water.update(t, app.boat.x, app.boat.z, app.boat.heading, app.boat.speed);
     app.life.update(dt, t, app.fishing.lure);

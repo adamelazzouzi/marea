@@ -16,7 +16,15 @@ export function createModes(app) {
     app.life.setCaveState?.(unlocked, sealed);
   }
 
+  function guardTutorial(action) {
+    if (!app.tutorial?.active || app.tutorial.allows(action)) return true;
+    app.audio.play('deny');
+    app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+    return false;
+  }
+
   function sitDown() {
+    if (!guardTutorial('chair')) return;
     app.mode = 'sit';
     app.spot = 'chair';
     app.player.unlock();
@@ -43,6 +51,7 @@ export function createModes(app) {
 
   function standUp() {
     if (app.mode !== 'fish' || app.fishing.state !== 'idle') return;
+    if (!guardTutorial('stand')) return;
     app.mode = 'stand';
     app.fishing.exit();
     app.ui.setMode('cine');
@@ -66,6 +75,7 @@ export function createModes(app) {
 
   function boardBoat() {
     if (app.mode !== 'walk' || !app.game.boatUnlocked) return;
+    if (!guardTutorial('board')) return;
     app.mode = 'board';
     app.player.unlock();
     app.ui.setMode('cine');
@@ -97,6 +107,7 @@ export function createModes(app) {
 
   function disembarkBoat() {
     if (app.mode !== 'sail' || !app.boat.nearMooring()) return;
+    if (!guardTutorial('disembark')) return;
     app.mode = 'disembark';
     app.ui.setMode('cine');
     app.audio.play('stand');
@@ -127,6 +138,7 @@ export function createModes(app) {
     const inAbyss = app.game.abyssUnlocked && !!app.boat.nearAbyss?.();
     const inSea = app.boat.nearCircle();
     if (app.mode !== 'sail' || (!inCave && !inAbyss && !inSea)) return;
+    if (!guardTutorial('sitBoat')) return;
     const target = inCave ? 'cave' : inAbyss ? 'abyss' : 'boat';
     app.mode = 'sitBoat';
     app.spot = target;
@@ -167,6 +179,7 @@ export function createModes(app) {
 
   function standBoat() {
     if (app.mode !== 'fish' || app.fishing.state !== 'idle') return;
+    if (!guardTutorial('standBoat')) return;
     app.mode = 'standBoat';
     app.fishing.exit();
     app.ui.setMode('cine');
@@ -227,6 +240,7 @@ export function createModes(app) {
 
   function sitMirador() {
     if (app.mode !== 'walk') return;
+    if (!guardTutorial('mirador')) return;
     const h = app.daynight.hour;
     const isDay = h >= WORLD.dawn - 0.5 && h < 17.5;
     if (!isDay) {
@@ -288,6 +302,7 @@ export function createModes(app) {
   // ---------- Diálogo y construcción de la barca con Tomás en el muelle ----------
   function talkKeeperPier() {
     if (app.mode !== 'walk') return;
+    if (!guardTutorial('pierKeeper')) return;
     const g = app.game;
     app.mode = 'dialogue';
     app.player.unlock();
@@ -360,6 +375,7 @@ export function createModes(app) {
   // ---------- Diálogo con Tomás en el muelle del faro ----------
   function talkKeeperLighthouse() {
     if (app.mode !== 'sail') return;
+    if (!guardTutorial('lighthouse')) return;
     const g = app.game;
     app.mode = 'dialogue';
     app.boat.freeze(true);
@@ -453,6 +469,7 @@ export function createModes(app) {
 
   function harvestNode(node) {
     if (app.mode !== 'walk' || !node) return;
+    if (!guardTutorial('gather')) return;
     const g = app.game;
     if (!app.gathering?.harvest(node)) return;
     app.tools?.setTool(node.kind === 'tree' ? 'axe' : 'pick');

@@ -153,6 +153,12 @@ function launchIntro() {
 app.launchIntro = launchIntro;
 
 app.ui = createUI({
+  canCollection: () => {
+    if (!app.tutorial?.active || app.tutorial.allows('journal')) return true;
+    app.audio.play('deny');
+    app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+    return false;
+  },
   onCollection: () => {
     app.shop.close();
     const spot = app.mode === 'sail'
@@ -163,7 +169,16 @@ app.ui = createUI({
   },
   onCollectionClose: () => { app.tutorial?.onCollectionClose(); },
   onContinue: () => app.fishing?.dismissCatch(),
-  onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(true); app.shop?.toggle(); } },
+  onShop: () => {
+    if (app.mode !== 'fish') return;
+    if (app.tutorial?.active && !app.tutorial.allows('shop') && !app.shop?.isOpen) {
+      app.audio.play('deny');
+      app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+      return;
+    }
+    app.ui.closeCollection(true);
+    app.shop?.toggle();
+  },
   onMenu: () => { if (app.started && !app.outro.active && !app.intro.active) app.toggleMenu(); },
   onRig: (id) => app.fishing?.setRig(id),
 });
@@ -249,6 +264,7 @@ app.fishing = createFishing({
   getNight: () => app.daynight.night,
   onRigChange: (id) => app.tutorial?.onRig(id),
   isTutorial: () => !!app.tutorial?.active,
+  isActionAllowed: (action) => !app.tutorial?.active || app.tutorial.allows(action),
   isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active,
 });
 app.lamp = createLampSystem(app);

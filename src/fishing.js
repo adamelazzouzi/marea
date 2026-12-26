@@ -12,7 +12,7 @@ import { bindInput } from './fishing/input.js';
 // ---------- Pesca ----------
 // idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
 export function createFishing({
-  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight, onRigChange, isTutorial,
+  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight, onRigChange, isTutorial, isActionAllowed,
 }) {
   const { camera, scene } = stage;
   const S = {
@@ -66,8 +66,13 @@ export function createFishing({
   const HINT_FONDO = 'No claves en los toquecitos: espera a que la veleta se hunda · clic recobra';
   const HINT_LANDED = '¡Pez capturado! Espera un momento…';
 
-  function setRig(id) {
+  function setRig(id, force = false) {
     if (S.state !== 'idle') return;
+    if (!force && isActionAllowed && !isActionAllowed('rigs')) {
+      audio.play('deny');
+      ui.toast('Completa primero el paso actual del tutorial', 'bad');
+      return;
+    }
     const rig = rigById(id);
     if (!rig) return;
     if (getZone().id === 'cueva' && rig.id !== 'senuelo') {
@@ -197,6 +202,12 @@ export function createFishing({
 
   function pressDown() {
     if (isBlocked()) return;
+    if (S.state === 'catch') { dismissCatch(); return; }
+    if (isActionAllowed && !isActionAllowed('fish')) {
+      audio.play('deny');
+      ui.toast('Completa primero el paso actual del tutorial', 'bad');
+      return;
+    }
     if (S.state === 'idle') startCharge();
     else if (S.state === 'wait') {
       if (S.rig === 'fondo' && S.fondoFakeT > 0) scareFondo();
@@ -205,7 +216,6 @@ export function createFishing({
     else if (S.state === 'lureView') lureView.twitch();
     else if (S.state === 'bite') hook();
     else if (S.state === 'fight') S.reeling = true;
-    else if (S.state === 'catch') dismissCatch();
   }
   function pressUp() {
     if (S.state === 'charge') { if (isBlocked()) toIdle(); else cast(); }

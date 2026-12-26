@@ -353,7 +353,7 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
         float y = vUv.y;
         float n = fn(vec2(x * 2.8, y * 4.5 - uTime * 5.2)) * 0.6
                 + fn(vec2(x * 5.6 + 2.1, y * 8.0 - uTime * 8.8)) * 0.4;
-        float taper = mix(1.0, 0.14, pow(y, 1.25));
+        float taper = mix(1.0, 0.14, pow(max(y, 0.0001), 1.25));
         float shape = (1.0 - abs(x) / max(taper, 0.05)) - (1.0 - n) * (0.28 + 0.55 * y);
         float alpha = smoothstep(0.05, 0.42, shape) * smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.75, 1.0, y));
         if (alpha <= 0.01) discard;

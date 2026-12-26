@@ -8,7 +8,7 @@ const TOAST_MS = 3400;
 
 // ---------- Interfaz ----------
 export function createUI({
-  onCollection, onCollectionClose, onContinue, onShop, onMenu, onRig,
+  onCollection, onCollectionClose, canCollection, onContinue, onShop, onMenu, onRig,
 }) {
   const coinsEl = $('coins');
   const clockEl = $('clock');
@@ -25,7 +25,7 @@ export function createUI({
   const cineEl = $('cine');
   const fadeEl = $('fade');
 
-  const collection = createCollection({ onCollection, onCollectionClose });
+  const collection = createCollection({ canOpen: canCollection, onCollection, onCollectionClose });
   const fishingHud = createFishingHud({ onContinue });
   const sailingHud = createSailingHud();
 
@@ -54,10 +54,7 @@ export function createUI({
     if (missionUnread) setMissionDot(false);
   });
 
-  $('shop-btn').addEventListener('click', () => {
-    collection.closeCollection(true);
-    onShop();
-  });
+  $('shop-btn').addEventListener('click', () => onShop());
 
   $('menu-btn').addEventListener('click', () => onMenu());
 

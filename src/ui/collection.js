@@ -70,7 +70,7 @@ function baitNames(sp) {
   return sp.baits.map((id) => BAITS.find((b) => b.id === id)?.name ?? id).join(' · ');
 }
 
-export function createCollection({ onCollection, onCollectionClose }) {
+export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   const el = $('collection');
   const grid = $('col-grid');
   const page = $('jr-page');
@@ -164,6 +164,7 @@ export function createCollection({ onCollection, onCollectionClose }) {
     if (open) {
       closeCollection();
     } else {
+      if (canOpen && !canOpen()) return;
       open = true;
       el.classList.add('on');
       onCollection?.();

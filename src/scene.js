@@ -4,16 +4,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { QUALITY, DEFAULT_QUALITY, RENDER } from './config.js';
+import { QUALITY, DEFAULT_QUALITY } from './config.js';
 import { initPBR } from './materials.js';
 import { createSky } from './scene/sky.js';
 import { createWorld } from './scene/world.js';
 import { createLights } from './scene/lights.js';
 import { createClouds, createBoat } from './scene/ambient.js';
 import { applyDetail, wind } from './scene/detail.js';
-
-// Objetivo fijo de 60 FPS, sea cual sea la frecuencia de la pantalla
-const FRAME_MS = 1000 / 60;
 
 function detectSoftwareGl() {
   try {
@@ -33,6 +30,7 @@ export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: !isSoftwareGl, stencil: false, powerPreference: 'high-performance',
   });
+  renderer.setClearColor(0x0a1626, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftwareGl;
@@ -87,8 +85,34 @@ export function createStage(canvas) {
       new THREE.Vector2(window.innerWidth, window.innerHeight),
       0.16, 0.3, 0.94,
     );
+    // Evita que un píxel NaN/Inf se propague por los 5 mips de bloom y vuelva transparente el canvas
+    const highMat = bloomPass.materialHighPassFilter;
+    highMat.fragmentShader = highMat.fragmentShader.replace(
+      'vec4 texel = texture2D( tDiffuse, vUv );',
+      `vec4 texel = texture2D( tDiffuse, vUv );
+      texel.r = (texel.r >= 0.0 && texel.r <= 64.0) ? texel.r : (texel.r > 64.0 ? 64.0 : 0.0);
+      texel.g = (texel.g >= 0.0 && texel.g <= 64.0) ? texel.g : (texel.g > 64.0 ? 64.0 : 0.0);
+      texel.b = (texel.b >= 0.0 && texel.b <= 64.0) ? texel.b : (texel.b > 64.0 ? 64.0 : 0.0);
+      texel.a = 1.0;`
+    );
+    highMat.needsUpdate = true;
+
+    const outputPass = new OutputPass();
+    // Fuerza alpha = 1.0 y valores finitos para que WebGL (alpha:true por defecto) jamás transparente el canvas
+    outputPass.material.fragmentShader = outputPass.material.fragmentShader
+      .replace(
+        'gl_FragColor = texture2D( tDiffuse, vUv );',
+        `gl_FragColor = texture2D( tDiffuse, vUv );
+        gl_FragColor.r = (gl_FragColor.r >= 0.0 && gl_FragColor.r <= 64.0) ? gl_FragColor.r : (gl_FragColor.r > 64.0 ? 64.0 : 0.0);
+        gl_FragColor.g = (gl_FragColor.g >= 0.0 && gl_FragColor.g <= 64.0) ? gl_FragColor.g : (gl_FragColor.g > 64.0 ? 64.0 : 0.0);
+        gl_FragColor.b = (gl_FragColor.b >= 0.0 && gl_FragColor.b <= 64.0) ? gl_FragColor.b : (gl_FragColor.b > 64.0 ? 64.0 : 0.0);
+        gl_FragColor.a = 1.0;`
+      )
+      .replace(/\}\s*$/, '\tgl_FragColor.a = 1.0;\n\t\t}');
+    outputPass.material.needsUpdate = true;
+
     composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
+    composer.addPass(outputPass);
   }
 
   // ---------- Calidad, tamaño y resolución adaptable ----------
@@ -99,10 +123,9 @@ export function createStage(canvas) {
   let compiled = false;
   let frame = 0;
   let scale = 1;
-  let cool = 0;
-  let accMs = 0;
-  let frames = 0;
-  let lastNow = performance.now();
+  let lastW = 0;
+  let lastH = 0;
+  let lastPr = 0;
 
   function syncPost() {
     if (!composer || !bloomPass) { postEnabled = false; return; }
@@ -123,14 +146,23 @@ export function createStage(canvas) {
   syncPost();
 
   function resize() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
     const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, current.pixelRatio) * scale;
-    renderer.setPixelRatio(pr);
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    if (composer) {
-      composer.setPixelRatio(pr);
-      composer.setSize(window.innerWidth, window.innerHeight);
+    if (w !== lastW || h !== lastH || Math.abs(pr - lastPr) > 1e-4) {
+      const prChanged = Math.abs(pr - lastPr) > 1e-4;
+      lastW = w;
+      lastH = h;
+      lastPr = pr;
+      renderer.setPixelRatio(pr);
+      renderer.setSize(w, h);
+      if (composer) {
+        if (prChanged) composer.setPixelRatio(pr);
+        composer.setSize(w, h);
+        bloomPass?.resolution?.set(Math.round(w * pr), Math.round(h * pr));
+      }
     }
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -149,28 +181,8 @@ export function createStage(canvas) {
   }
   applyShadows();
 
-  function govern(dt) {
-    if (cool > 0) cool -= dt;
-    const now = performance.now();
-    const gap = now - lastNow;
-    lastNow = now;
-    if (gap > 250) { accMs = 0; frames = 0; return; }
-    accMs += gap;
-    frames++;
-    if (accMs < RENDER.windowMs) return;
-    const avgMs = accMs / frames;
-    accMs = 0;
-    frames = 0;
-    if (cool > 0) return;
-    if (avgMs > FRAME_MS * 1.18 && scale > RENDER.minScale + 1e-3) {
-      scale = Math.max(RENDER.minScale, scale - RENDER.stepDown);
-      cool = RENDER.coolDown;
-      resize();
-    } else if (avgMs < FRAME_MS * 1.06 && scale < 1 - 1e-3) {
-      scale = Math.min(1, scale + RENDER.stepUp);
-      cool = RENDER.coolUp;
-      resize();
-    }
+  function govern() {
+    // Evita redimensionar el swapchain del canvas en caliente (causaba borrados de 1 frame al reasignar FBOs)
   }
 
   return {
@@ -189,10 +201,6 @@ export function createStage(canvas) {
       syncPost();
       applyShadows();
       scale = 1;
-      cool = 1.2;
-      accMs = 0;
-      frames = 0;
-      lastNow = performance.now();
       resize();
       return current;
     },

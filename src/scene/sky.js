@@ -80,7 +80,8 @@ const SKY_FRAG = /* glsl */ `
   }
 
   void main() {
-    vec3 dir = normalize(vDir);
+    float dLen = dot(vDir, vDir);
+    vec3 dir = dLen > 1e-8 ? vDir * inversesqrt(dLen) : vec3(0.0, 1.0, 0.0);
     float h = dir.y;
     float abyssF = clamp(uAbyss, 0.0, 1.0);
     vec3 col = mix(uFogColor, uHorizon, smoothstep(0.0, 0.065, h));
@@ -90,11 +91,11 @@ const SKY_FRAG = /* glsl */ `
 
     // Dispersión direccional Mie cerca del horizonte (atenuada en El Abismo)
     if (h > -0.02) {
-      float sunDot = max(dot(dir, uSunDir), 0.0);
+      float sunDot = max(dot(dir, uSunDir), 0.0001);
       float band = exp(-max(h, 0.0) * 6.5);
       float lowSun = smoothstep(-0.18, 0.05, uSunDir.y) * (1.0 - smoothstep(0.28, 0.65, uSunDir.y));
       col += uSunColor * pow(sunDot, 3.2) * band * (0.14 + 0.34 * lowSun) * (1.0 - abyssF * 0.72);
-      float anti = max(dot(dir, -uSunDir), 0.0);
+      float anti = max(dot(dir, -uSunDir), 0.0001);
       col = mix(col, col * vec3(0.84, 0.86, 1.05), pow(anti, 2.5) * band * 0.28 * lowSun);
     }
 
@@ -138,16 +139,18 @@ const SKY_FRAG = /* glsl */ `
       float cloud = smoothstep(0.46, 0.84, cBase * 0.72 + cWisp * 0.34);
       cloud *= smoothstep(0.03, 0.24, h) * (1.0 - smoothstep(0.82, 1.0, h) * 0.35);
 
-      float sunLit = pow(max(dot(dir, uSunDir), 0.0), 4.0);
+      float sunLit = pow(max(dot(dir, uSunDir), 0.0001), 4.0);
       vec3 cDay = mix(uHorizon * 0.65 + 0.32, uSunColor * 1.05, 0.22 + sunLit * 0.55);
-      vec3 cNight = mix(vec3(0.07, 0.11, 0.19), vec3(0.24, 0.32, 0.48), pow(max(dot(dir, normalize(uMoonDir)), 0.0), 5.0));
+      float mLen = dot(uMoonDir, uMoonDir);
+      vec3 mNorm = mLen > 1e-8 ? uMoonDir * inversesqrt(mLen) : vec3(0.0, 1.0, 0.0);
+      vec3 cNight = mix(vec3(0.07, 0.11, 0.19), vec3(0.24, 0.32, 0.48), pow(max(dot(dir, mNorm), 0.0001), 5.0));
       vec3 cColor = mix(mix(cDay, cNight, uNight), vec3(0.08, 0.09, 0.16), abyssF * 0.65);
       col = mix(col, cColor, cloud * mix(0.42, 0.28, max(uNight, abyssF * 0.6)));
     }
 
     // Disco solar con corona suave (muy apagado tras la niebla abisal)
     if (uSunDisc > 0.01) {
-      float d = max(dot(dir, uSunDir), 0.0);
+      float d = max(dot(dir, uSunDir), 0.0001);
       float sunFade = uSunDisc * (1.0 - abyssF * 0.72);
       col += uSunColor * pow(d, 10.0) * 0.30 * sunFade;
       if (d > 0.99) col += uSunColor * pow(d, 850.0) * 3.1 * sunFade;
@@ -155,14 +158,17 @@ const SKY_FRAG = /* glsl */ `
 
     // Luna con cráteres, corona plateada y ligera luz cenicienta
     if (uNight > 0.01) {
-      vec3 mdir = normalize(uMoonDir);
+      float ml = dot(uMoonDir, uMoonDir);
+      vec3 mdir = ml > 1e-8 ? uMoonDir * inversesqrt(ml) : vec3(0.0, 1.0, 0.0);
       float md = dot(dir, mdir);
       if (md > 0.68) {
         float halo = exp(-(1.0 - md) * 320.0) * 0.34 + exp(-(1.0 - md) * 24.0) * 0.068;
         col += vec3(0.64, 0.76, 0.98) * halo * uNight * (1.0 - abyssF * 0.35);
         float disc = smoothstep(0.99882, 0.99945, md);
         if (disc > 0.0) {
-          vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), mdir));
+          vec3 cr = cross(vec3(0.0, 1.0, 0.0), mdir);
+          float cl = dot(cr, cr);
+          vec3 mx = cl > 1e-8 ? cr * inversesqrt(cl) : vec3(1.0, 0.0, 0.0);
           vec3 my = cross(mdir, mx);
           vec2 mp = vec2(dot(dir, mx), dot(dir, my)) / 0.0405;
           float z = sqrt(max(0.0, 1.0 - dot(mp, mp)));
@@ -172,7 +178,7 @@ const SKY_FRAG = /* glsl */ `
           float albedo = mix(1.0, 0.50, maria) * mix(1.0, 0.85, craters);
           vec3 ldir = normalize(vec3(-0.62, 0.28, 0.74));
           float lit = smoothstep(-0.12, 0.32, dot(n, ldir));
-          float limb = pow(max(z, 0.0), 0.28);
+          float limb = pow(max(z, 0.0001), 0.28);
           vec3 earthshine = vec3(0.09, 0.13, 0.22);
           vec3 moonCol = (vec3(1.0, 0.97, 0.90) * albedo * lit * 1.4 + earthshine) * limb;
           col = mix(col, moonCol, disc * uNight * (1.0 - abyssF * 0.25));
@@ -180,6 +186,7 @@ const SKY_FRAG = /* glsl */ `
       }
     }
 
+    col = clamp(col, vec3(0.0), vec3(16.0));
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }

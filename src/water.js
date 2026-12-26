@@ -53,51 +53,63 @@ const FRAG = `
     float fineFade = 1.0 - smoothstep(10.0, 68.0, dist);
     vec2 slope = gBig + g * fineFade;
     vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
-    vec3 V = normalize(cameraPosition - vWorld);
+    vec3 toCam = cameraPosition - vWorld;
+    float camLen = dot(toCam, toCam);
+    vec3 V = camLen > 1e-8 ? toCam * inversesqrt(camLen) : vec3(0.0, 1.0, 0.0);
 
-    // Profundidad desde la altura del fondo horneada alrededor de la isla
+    // Profundidad desde la altura del fondo horneada alrededor de la isla (con borde suave sin cortes)
     vec2 uv = (p - vec2(-42.0, -10.0)) / 84.0;
-    float bed = -2.2;
-    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-      bed = texture2D(uGround, uv).r * 4.0 - 2.0;
-    }
+    float boxMask = smoothstep(0.0, 0.075, uv.x) * (1.0 - smoothstep(0.925, 1.0, uv.x))
+      * smoothstep(0.0, 0.14, uv.y) * (1.0 - smoothstep(0.92, 1.0, uv.y));
+    float bedSample = texture2D(uGround, clamp(uv, 0.002, 0.998)).r * 4.0 - 2.0;
+    float bed = mix(-2.6, bedSample, boxMask);
     float depth = swell - bed;
 
-    // Transición gradual hacia aguas más hondas y oscuras en mar abierto y la fosa
-    float openSea = smoothstep(18.0, 68.0, dist) * 0.65 + smoothstep(-8.0, -56.0, p.y) * 0.35;
-    float trench = smoothstep(-105.0, -150.0, p.y);
-    vec3 deepCol = mix(uDeep, uDeep * vec3(0.72, 0.80, 0.94), clamp(openSea, 0.0, 1.0));
+    // Degradado orgánico continuo entre La Orilla (cala turquesa) y Mar Abierto (azul profundo)
+    float cWarp = sin(p.x * 0.085 + 0.6) * 3.2 + cos(p.x * 0.19 - p.y * 0.07) * 1.6;
+    float northProg = 1.0 - smoothstep(-34.0, 8.0, p.y + cWarp);
+    float sideProg = smoothstep(22.0, 58.0, abs(p.x) + cWarp * 0.6);
+    float seaGrad = smoothstep(0.0, 1.0, clamp(max(northProg, sideProg * 0.85), 0.0, 1.0));
+    float trench = 1.0 - smoothstep(-150.0, -105.0, p.y);
+
+    vec3 coveCol = mix(uDeep * vec3(1.06, 1.24, 1.22), uShallow * 1.16, 0.36);
+    vec3 seaCol = mix(uDeep, uDeep * vec3(0.66, 0.78, 0.96), 0.72);
+    vec3 deepCol = mix(coveCol, seaCol, seaGrad);
     deepCol = mix(deepCol, vec3(0.008, 0.015, 0.038), max(abyssF * 0.55, trench * 0.72));
-    float shallowMask = 1.0 - smoothstep(0.12, 2.2, depth);
+    float shallowMask = (1.0 - smoothstep(0.10, 2.35, depth)) * (1.0 - seaGrad * 0.72);
     vec3 body = mix(deepCol, uShallow * 1.48, shallowMask);
 
     // Cáusticas animadas sutiles en aguas poco profundas alrededor de la isla
     if (shallowMask > 0.02 && dist < 56.0 && abyssF < 0.85) {
       float c1 = sin(p.x * 2.4 + uTime * 1.15 + cos(p.y * 1.9 - uTime * 0.8) * 1.4);
       float c2 = cos(p.y * 2.9 - uTime * 1.05 + sin(p.x * 2.2 + uTime * 0.7) * 1.3);
-      float caust = pow(clamp(0.5 + 0.5 * c1 * c2, 0.0, 1.0), 3.0);
+      float caust = pow(clamp(0.5 + 0.5 * c1 * c2, 0.0001, 1.0), 3.0);
       float caustFade = shallowMask * smoothstep(-0.02, 0.22, depth) * (1.0 - smoothstep(28.0, 56.0, dist));
       float caustDay = (1.0 - uNight * 0.62) * (1.0 - abyssF * 0.82);
       body += mix(uShallow, uSunColor, 0.35) * caust * caustFade * caustDay * 0.42;
     }
 
-    // Dispersión subsuperficial turquesa en crestas (apagada hacia violeta frío en El Abismo)
-    float sss = pow(clamp(dot(V, -uSunDir + vec3(0.0, 0.25, 0.0)), 0.0, 1.0), 3.0);
+    // Dispersión subsuperficial turquesa en crestas (graduada de la cala hacia mar abierto y abismo)
+    float sss = pow(clamp(dot(V, -uSunDir + vec3(0.0, 0.25, 0.0)), 0.0001, 1.0), 3.0);
     float crest = smoothstep(-0.02, 0.26, swell);
-    vec3 sssTint = mix(uShallow, vec3(0.09, 0.14, 0.28), max(abyssF * 0.75, trench * 0.8));
+    vec3 sssTint = mix(uShallow, mix(uShallow, uDeep * 1.75, 0.55), seaGrad * 0.75);
+    sssTint = mix(sssTint, vec3(0.09, 0.14, 0.28), max(abyssF * 0.75, trench * 0.8));
     body += sssTint * crest * (0.42 + sss * 0.75 * clamp(uGlint * 0.6, 0.25, 1.0)) * (1.0 - abyssF * 0.45);
 
     // Reflejo del cielo con Fresnel Schlick y calidez hacia el sol/luna en el horizonte
-    float fres = 0.035 + 0.965 * pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 4.2);
+    float fres = 0.035 + 0.965 * pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0001, 1.0), 4.2);
     vec3 R = reflect(-V, N);
-    vec3 skyRef = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.56));
-    float sunWrap = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.02), R.z)), uSunDir), 0.0), 5.0);
+    vec3 skyRef = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0001, 1.0), 0.56));
+    float sunWrap = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.02), R.z)), uSunDir), 0.0001), 5.0);
     skyRef += uSunColor * sunWrap * 0.16 * (1.0 - smoothstep(0.0, 0.45, R.y)) * (1.0 - abyssF * 0.72);
-    vec3 col = mix(body, skyRef, clamp(fres, 0.0, mix(0.92, 0.72, abyssF)));
+    float fresCap = mix(mix(0.76, 0.92, seaGrad), 0.72, abyssF);
+    vec3 col = mix(body, skyRef, clamp(fres, 0.0, fresCap));
 
     // Camino de sol / luna con doble especular (destello nítido + halo danzante)
-    vec3 H = normalize(uSunDir + V);
-    float sp = max(dot(N, H), 0.0);
+    vec3 hRaw = uSunDir + V;
+    float hLen = dot(hRaw, hRaw);
+    vec3 H = hLen > 1e-8 ? hRaw * inversesqrt(hLen) : N;
+    float sp = clamp(dot(N, H), 0.0001, 1.0);
     float spark = 0.78 + 0.22 * sin(p.x * 7.3 + uTime * 3.1) * cos(p.y * 6.7 - uTime * 2.6);
     float specTight = pow(sp, 380.0) * 1.9 * spark;
     float specRoad = pow(sp, 42.0) * 0.13;
@@ -119,7 +131,9 @@ const FRAG = `
       float spdK = clamp(uBoatSpeed / 5.5, 0.0, 1.0);
       if (behind > -2.2 && behind < 15.0 && lat < 8.5) {
         // Rompiente en proa
-        float bow = exp(-pow((behind + 1.45) * 1.6, 2.0) - pow(lat * 1.45, 2.0));
+        float bowX = (behind + 1.45) * 1.6;
+        float bowY = lat * 1.45;
+        float bow = exp(-(bowX * bowX) - (bowY * bowY));
         // Brazos Kelvin en V abriéndose hacia atrás
         float armW = 0.38 + max(behind + 1.1, 0.0) * 0.32;
         float armHalfThick = 0.22 + max(behind, 0.0) * 0.06;
@@ -147,7 +161,7 @@ const FRAG = `
       if (ad < 1.0) {
         float aang = atan(ar.y, ar.x);
         float swirl = 0.5 + 0.5 * sin(aang * 3.0 + ad * 7.5 - uTime * 0.65);
-        float hole = pow(1.0 - ad, 1.35);
+        float hole = pow(max(1.0 - ad, 0.0001), 1.35);
         float ringGlow = smoothstep(0.06, 0.0, abs(ad - 0.68)) * swirl;
         float aa = clamp(hole * 0.62 + ringGlow * 0.28, 0.0, 0.78);
         vec3 ac = mix(vec3(0.02, 0.03, 0.07), vec3(0.45, 0.18, 0.62), ringGlow * 0.8 + (1.0 - ad) * 0.18);
@@ -163,7 +177,7 @@ const FRAG = `
       if (uPool0.w > 0.5) {
         float pd = length(p - uPool0.xy) / max(uPool0.z, 0.001);
         if (pd < 1.0) {
-          float c = pow(1.0 - pd, 1.65);
+          float c = pow(max(1.0 - pd, 0.0001), 1.65);
           ng = max(ng, c);
           nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
         }
@@ -171,7 +185,7 @@ const FRAG = `
       if (uPool1.w > 0.5) {
         float pd = length(p - uPool1.xy) / max(uPool1.z, 0.001);
         if (pd < 1.0) {
-          float c = pow(1.0 - pd, 1.65);
+          float c = pow(max(1.0 - pd, 0.0001), 1.65);
           ng = max(ng, c);
           nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
         }
@@ -179,7 +193,7 @@ const FRAG = `
       if (uLurePool.w > 0.5) {
         float pd = length(p - uLurePool.xy) / max(uLurePool.z, 0.001);
         if (pd < 1.0) {
-          float c = pow(1.0 - pd, 1.65);
+          float c = pow(max(1.0 - pd, 0.0001), 1.65);
           ng = max(ng, c);
           nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
         }
@@ -204,13 +218,13 @@ const FRAG = `
           float side = abs(lat) / max(halfW, 0.001);
           float mask = (1.0 - smoothstep(0.35, 1.0, side))
             * smoothstep(0.0, 0.10, along)
-            * pow(1.0 - along, 1.2);
+            * pow(max(1.0 - along, 0.0001), 1.2);
           la = mask * uLampGeom.w * lSh;
         }
       } else {
         float ld = length(p - uLampPos) / max(uLampGeom.x, 0.001);
         if (ld < 1.0) {
-          la = pow(1.0 - ld, 1.65) * uLampGeom.w * lSh;
+          la = pow(max(1.0 - ld, 0.0001), 1.65) * uLampGeom.w * lSh;
         }
       }
       if (la > 0.002) {
@@ -221,7 +235,7 @@ const FRAG = `
     // Niebla atmosférica sincronizada con scene.fog en modo normal y abisal
     float fogN = mix(95.0, 58.0, abyssF);
     float fogF = mix(248.0, 185.0, abyssF);
-    col = mix(col, uFogColor, smoothstep(fogN, fogF, dist));
+    col = clamp(mix(col, uFogColor, smoothstep(fogN, fogF, dist)), vec3(0.0), vec3(12.0));
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;

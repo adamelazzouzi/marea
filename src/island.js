@@ -79,7 +79,7 @@ function createAtmospherePoints(scene) {
           p.x += sin(uTime * aSpeed * 0.6 + aPhase) * aRadius;
           p.z += cos(uTime * aSpeed * 0.5 + aPhase * 1.3) * aRadius;
           p.y += sin(uTime * aSpeed * 0.9 + aPhase * 0.7) * 0.35;
-          float blink = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aSpeed) + aPhase * 2.0), 2.0);
+          float blink = 0.35 + 0.65 * pow(clamp(0.5 + 0.5 * sin(uTime * (1.2 + aSpeed) + aPhase * 2.0), 0.0001, 1.0), 2.0);
           vAlpha = smoothstep(0.08, 0.55, uNight) * blink;
         }
         vec4 mv = modelViewMatrix * vec4(p, 1.0);

@@ -17,7 +17,7 @@ function makeGlow(colorHex, size) {
         if (d >= 1.0) discard;
         // Núcleo cálido con corona suave (evita sensación de círculo plano)
         float core = exp(-d * d * 9.0) * 0.65;
-        float halo = pow(max(1.0 - d, 0.0), 2.3) * 0.65;
+        float halo = pow(max(1.0 - d, 0.0001), 2.3) * 0.65;
         float a = (core + halo) * uStrength;
         gl_FragColor = vec4(uColor * (1.0 + core * 0.5), a);
         #include <colorspace_fragment>
@@ -50,7 +50,7 @@ function makeBeam() {
         vAlong = clamp((-position.y - 0.32) / ${BEAM_LEN.toFixed(1)}, 0.0, 1.0);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vViewPos = -mv.xyz;
-        vNormalV = normalize(normalMatrix * normal);
+        vNormalV = normalMatrix * normal;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -58,11 +58,15 @@ function makeBeam() {
       varying float vAlong; varying vec3 vNormalV; varying vec3 vViewPos;
       void main(){
         // Atenuación longitudinal + borde suave Fresnel para ocultar la silueta del cono
-        float along = pow(max(1.0 - vAlong, 0.0), 1.65) * smoothstep(0.0, 0.035, vAlong);
-        float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.75);
+        float along = pow(max(1.0 - vAlong, 0.0001), 1.65) * smoothstep(0.0, 0.035, vAlong);
+        float nLen = dot(vNormalV, vNormalV);
+        float vLen = dot(vViewPos, vViewPos);
+        vec3 nDir = nLen > 1e-8 ? vNormalV * inversesqrt(nLen) : vec3(0.0, 0.0, 1.0);
+        vec3 vDir = vLen > 1e-8 ? vViewPos * inversesqrt(vLen) : vec3(0.0, 0.0, 1.0);
+        float edge = pow(max(abs(dot(nDir, vDir)), 0.0001), 1.75);
         float a = along * edge * uOpacity * 2.35;
         if (a <= 0.001) discard;
-        vec3 col = mix(vec3(0.95, 0.78, 0.50), vec3(1.0, 0.95, 0.82), pow(1.0 - vAlong, 2.4));
+        vec3 col = mix(vec3(0.95, 0.78, 0.50), vec3(1.0, 0.95, 0.82), pow(max(1.0 - vAlong, 0.0001), 2.4));
         gl_FragColor = vec4(col * uColor * a, a);
         #include <colorspace_fragment>
       }`,

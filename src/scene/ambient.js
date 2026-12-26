@@ -240,7 +240,7 @@ function makeBowBeam() {
       uniform float uOpacity;
       varying float vAlong;
       void main() {
-        float fade = pow(1.0 - vAlong, 1.65) * smoothstep(0.0, 0.06, vAlong);
+        float fade = pow(max(1.0 - vAlong, 0.0001), 1.65) * smoothstep(0.0, 0.06, vAlong);
         float a = fade * uOpacity;
         if (a <= 0.002) discard;
         gl_FragColor = vec4(uColor * a, a);
