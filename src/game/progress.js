@@ -38,6 +38,9 @@ export function createProgress(app) {
     if (g.boatUnlocked) {
       return `🚤 Barca lista: <b>E</b> para subir y pesca el <b>Mar Abierto</b> (${zoneCount('medio')}/${SEA_SPECIES}).`;
     }
+    if (g.boatQuest === 'pending_rest_or_mirador') {
+      return '🏖 ¡La Orilla completada! Visita el <b>mirador</b> (loma oeste) o duerme en la <b>cama</b> para asimilarlo.';
+    }
     if (g.boatQuest === 'build') {
       return '🔨 ¡Materiales reunidos! Habla con <b>Tomás</b> en el muelle para construir tu barca.';
     }
@@ -185,10 +188,9 @@ export function createProgress(app) {
 
     if (!app.game.shoreDone && zoneCount('orilla') >= SHORE_SPECIES) {
       app.game.shoreDone = true;
-      if (app.game.boatQuest === 'none') app.game.boatQuest = 'talk';
-      app.keeper?.setAtPier(true);
+      if (app.game.boatQuest === 'none') app.game.boatQuest = 'pending_rest_or_mirador';
       app.audio.play('unlock');
-      app.ui.notice('🏮 ¡Orilla completada! Tomás el farero ha llegado al muelle con su barco');
+      app.ui.notice('🏖 ¡Orilla completada! Visita el mirador (loma oeste) o duerme en la choza para asimilarlo');
     }
     if (!app.game.seaDone && zoneCount('medio') >= SEA_SPECIES) {
       app.game.seaDone = true;

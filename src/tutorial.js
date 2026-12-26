@@ -235,6 +235,7 @@ export function createTutorial(app) {
     app.lampOn = false;
     app.fishing?.exit();
     app.boat.setUnlocked(true);
+    if (app.stage?.boat) app.stage.boat.visible = true;
     app.boat.setMotorUnlocked?.(false);
     app.boat.setAbyssUnlocked?.(false);
     app.boat.moor();
@@ -308,6 +309,7 @@ export function createTutorial(app) {
       app.fishing?.exit();
       app.boat.freeze(false);
       app.boat.setUnlocked(false);
+      if (app.stage?.boat) app.stage.boat.visible = false;
       app.boat.setMotorUnlocked?.(false);
       app.boat.setAbyssUnlocked?.(false);
       app.boat.moor();

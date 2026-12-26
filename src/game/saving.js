@@ -179,6 +179,7 @@ export function createSaving(app) {
     app.spot = 'chair';
     app.fishing.exit();
     app.boat.setUnlocked(false);
+    if (app.stage?.boat) app.stage.boat.visible = false;
     app.boat.setMotorUnlocked?.(false);
     app.boat.setAbyssUnlocked?.(false);
     app.keeper?.setMotorVisible(false);

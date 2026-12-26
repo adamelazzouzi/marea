@@ -365,6 +365,7 @@ export function createBoat(scene) {
   const boat = new THREE.Mesh(mergeGeometries(bp, false), boatMat);
   boat.position.set(WORLD.mooring.x, 0, WORLD.mooring.z);
   boat.rotation.order = 'YXZ';
+  boat.visible = false;
   scene.add(boat);
 
   // Farol de popa (mantenido en boat.userData.lamp para boat.js)

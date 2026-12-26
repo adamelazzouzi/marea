@@ -234,6 +234,12 @@ export function createModes(app) {
         app.syncHud();
         app.saveNow();
         app.ui.toast(`Has dormido hasta el amanecer · Día ${app.game.day}`, 'warn');
+        if (app.game.shoreDone && app.game.boatQuest === 'pending_rest_or_mirador') {
+          app.game.boatQuest = 'talk';
+          app.keeper?.setAtPier(true);
+          app.audio.play('unlock');
+          app.ui.notice('🏮 ¡Has descansado en la choza! Tomás el farero ha llegado al muelle con su barco');
+        }
       },
     });
   }
@@ -283,6 +289,12 @@ export function createModes(app) {
                 app.ui.setResume(true);
                 app.saveNow();
                 app.tutorial?.onMirador();
+                if (app.game.shoreDone && app.game.boatQuest === 'pending_rest_or_mirador') {
+                  app.game.boatQuest = 'talk';
+                  app.keeper?.setAtPier(true);
+                  app.audio.play('unlock');
+                  app.ui.notice('🏮 ¡Has contemplado el atardecer en el mirador! Tomás el farero ha llegado al muelle con su barco');
+                }
               },
             });
           },
@@ -341,6 +353,7 @@ export function createModes(app) {
             g.boatQuest = 'done';
             g.boatUnlocked = true;
             app.boat.setUnlocked(true);
+            if (app.stage?.boat) app.stage.boat.visible = true;
             app.boat.moor();
             app.gathering?.syncFromGame(g);
             app.audio.play('unlock');
