@@ -8,7 +8,7 @@ export function createPanels(app) {
   function applyQuality(name) {
     app.quality = QUALITY[name] ? name : DEFAULT_QUALITY;
     const cfg = app.stage.setQuality(app.quality);
-    app.water.setQuality(cfg);
+    app.water.setQuality(cfg, app.stage.isSoftwareGl);
     app.particles.setQuality(cfg);
     app.wildlife.setQuality(cfg);
   }

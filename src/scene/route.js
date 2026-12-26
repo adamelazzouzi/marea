@@ -520,16 +520,32 @@ export function createRoute(scene, water = null) {
     scene.add(mouthPool);
 
     const yawArch = Math.atan2(-fx, -fz);
-    const [vx, vz] = atCave(3.5, 0);
-    const veil = new THREE.Mesh(
-      new THREE.PlaneGeometry(28, 16),
-      new THREE.MeshBasicMaterial({
-        color: 0x070a14, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide,
-      })
-    );
-    veil.position.set(vx, 7.0, vz);
-    veil.rotation.y = yawArch;
-    caveSealMist.add(veil);
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = mistCanvas.height = 128;
+    const mctx = mistCanvas.getContext('2d');
+    const mg = mctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+    mg.addColorStop(0, 'rgba(10, 14, 28, 0.92)');
+    mg.addColorStop(0.55, 'rgba(20, 26, 48, 0.62)');
+    mg.addColorStop(1, 'rgba(14, 18, 36, 0)');
+    mctx.fillStyle = mg;
+    mctx.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    const mistMat = new THREE.MeshBasicMaterial({
+      map: mistTex, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mistLayers = [
+      { ahead: 3.0, side: 0, w: 32, h: 18, y: 7.2 },
+      { ahead: 5.5, side: -2.2, w: 28, h: 16, y: 6.4 },
+      { ahead: 7.2, side: 2.0, w: 28, h: 16, y: 7.8 },
+    ];
+    for (const ml of mistLayers) {
+      const [vx, vz] = atCave(ml.ahead, ml.side);
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(ml.w, ml.h), mistMat);
+      veil.position.set(vx, ml.y, vz);
+      veil.rotation.y = yawArch;
+      veil.renderOrder = 3;
+      caveSealMist.add(veil);
+    }
 
     const sealParts = [];
     for (const [off, sx, sy, sz] of [
@@ -579,7 +595,12 @@ export function createRoute(scene, water = null) {
   scene.add(new THREE.Mesh(mergeGeometries(rocks, false), lambert()));
   scene.add(new THREE.Mesh(mergeGeometries(trees, false), lambert()));
   if (crystals.length) {
-    scene.add(new THREE.Mesh(mergeGeometries(crystals, false), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    const crysMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.22, metalness: 0.16,
+      emissive: 0x452f72, emissiveIntensity: 0.72,
+    });
+    crysMat.userData.still = true;
+    scene.add(new THREE.Mesh(mergeGeometries(crystals, false), crysMat));
   }
   const foamMesh = new THREE.Mesh(mergeGeometries(foam, false), surfaceMaterial(uTime, uNight, 0));
   foamMesh.renderOrder = 1;

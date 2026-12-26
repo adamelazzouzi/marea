@@ -4,6 +4,7 @@ import {
   speciesZone, isAvailable, zoneById, inWindow, rigById,
 } from '../config.js';
 import { canBite } from '../fish.js';
+import { getFishPortrait } from './fishPortrait.js';
 import { $, hhmm, fmt } from './format.js';
 
 // ---------- Cuaderno de campo ----------
@@ -205,8 +206,8 @@ export function createCollection({ onCollection, onCollectionClose }) {
         : game?.abyssUnlocked
           ? '«En la fosa negra mandan el calamar abisal, el jig y tu lámpara. Refuerza tu equipo al nivel 7 y 8.»'
           : game?.boatUnlocked
-            ? '«La barca ya es tuya. Vacía el mar abierto y duerme de noche para que el farero te marque la fosa.»'
-            : '«Cada pez tiene su hora, su cebo y su aparejo. Conoce tu cala entera y el farero te dejará su barca.»';
+            ? '«La barca ya es tuya. Vacía el mar abierto y habla con Tomás en el faro para conseguir el motor.»'
+            : '«Cada pez tiene su hora, su cebo y su aparejo. Completa la orilla y Tomás vendrá al muelle.»';
   }
 
   function paintNow() {
@@ -292,10 +293,14 @@ export function createCollection({ onCollection, onCollectionClose }) {
         : got
           ? `<span class="jr-rec-ok">Mejor ${got.bestCm} cm · ×${got.count}</span>`
           : '<span class="jr-rec-no">🔒 Sin capturar</span>';
+    const portrait = getFishPortrait(sp.id, !!got);
+    const fishArt = portrait
+      ? `<img src="${portrait}" alt="" class="jr-fish jr-portrait${got ? '' : ' sil'}" decoding="async" />${got ? '' : '<span class="jr-q-badge" aria-hidden="true">?</span>'}`
+      : fishSVG(sp, !!got);
     return `<button type="button" class="jr-plate${got ? ' got' : ''}${avail ? '' : ' soon'}${isOpen ? ' open' : ''}"
         data-id="${sp.id}" style="--z:${z.color}">
       <span class="jr-vit">
-        ${fishSVG(sp, !!got)}
+        ${fishArt}
         <span class="jr-lam">Lám. ${lam}</span>
         ${last ? '<em class="jr-last">última</em>' : ''}
       </span>
@@ -346,8 +351,8 @@ export function createCollection({ onCollection, onCollectionClose }) {
       const access = id === 'orilla'
         ? '✓ Desde la silla del muelle'
         : id === 'medio'
-          ? (game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y duerme de noche')
-          : (game?.abyssUnlocked ? '✓ Con tu barca, más allá del arco (Tab destino)' : '🔒 Vacía Mar Abierto y duerme de noche');
+          ? (game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y construye la barca con Tomás')
+          : (game?.abyssUnlocked ? '✓ Con tu barca, más allá del arco (Tab destino)' : '🔒 Vacía Mar Abierto y pide el motor a Tomás en el faro');
       const locked = (id === 'medio' && !game?.boatUnlocked) || (id === 'abismo' && !game?.abyssUnlocked);
       return `<div class="jr-card${locked ? ' soon' : ''}" style="--c:${z.color}">
         <div class="jr-card-head">

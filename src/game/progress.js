@@ -10,7 +10,6 @@ export function createProgress(app) {
     (s) => !s.legend && speciesZone(s) === zone && app.game.collection.has(s.id)
   ).length;
   const registered = () => SPECIES.filter((s) => isAvailable(s) && app.game.collection.has(s.id)).length;
-  const displayRegistered = () => registered() + (app.game.collection.has('rey') ? 1 : 0);
   const displayTotal = () => (app.game.allDone || app.game.collection.has('rey') ? TOTAL_SPECIES : AVAILABLE_SPECIES);
 
   function walkObjective() {

@@ -35,7 +35,8 @@ const VERT = `
 const FRAG = `
   uniform float uTime, uGlint, uAbyss, uNight;
   uniform vec3 uDeep, uShallow, uSkyHorizon, uSkyZenith, uSunDir, uSunColor, uFogColor, uLampColor;
-  uniform vec2 uLampPos, uLampDir;
+  uniform vec2 uLampPos, uLampDir, uBoatPos, uBoatDir;
+  uniform float uBoatSpeed;
   uniform vec4 uLampGeom, uPool0, uPool1, uLurePool, uAbyssHole;
   uniform sampler2D uGround;
   varying vec3 vWorld;
@@ -70,6 +71,16 @@ const FRAG = `
     float shallowMask = 1.0 - smoothstep(0.12, 2.2, depth);
     vec3 body = mix(deepCol, uShallow * 1.48, shallowMask);
 
+    // Cáusticas animadas sutiles en aguas poco profundas alrededor de la isla
+    if (shallowMask > 0.02 && dist < 56.0 && abyssF < 0.85) {
+      float c1 = sin(p.x * 2.4 + uTime * 1.15 + cos(p.y * 1.9 - uTime * 0.8) * 1.4);
+      float c2 = cos(p.y * 2.9 - uTime * 1.05 + sin(p.x * 2.2 + uTime * 0.7) * 1.3);
+      float caust = pow(clamp(0.5 + 0.5 * c1 * c2, 0.0, 1.0), 3.0);
+      float caustFade = shallowMask * smoothstep(-0.02, 0.22, depth) * (1.0 - smoothstep(28.0, 56.0, dist));
+      float caustDay = (1.0 - uNight * 0.62) * (1.0 - abyssF * 0.82);
+      body += mix(uShallow, uSunColor, 0.35) * caust * caustFade * caustDay * 0.42;
+    }
+
     // Dispersión subsuperficial turquesa en crestas (apagada hacia violeta frío en El Abismo)
     float sss = pow(clamp(dot(V, -uSunDir + vec3(0.0, 0.25, 0.0)), 0.0, 1.0), 3.0);
     float crest = smoothstep(-0.02, 0.26, swell);
@@ -99,10 +110,35 @@ const FRAG = `
     float lace = smoothstep(0.18, 0.88, sin(depth * 20.0 - uTime * 2.1 + n1 * 1.35 + n2 * 0.85));
     float shoreLip = (1.0 - smoothstep(-0.02, 0.14, depth)) * (0.72 + 0.28 * n2);
     float whitecap = smoothstep(0.22, 0.36, swell) * smoothstep(0.2, 0.82, n1 * 0.55 + n2 * 0.55) * 0.36;
-    float foam = clamp(edge * lace * 0.95 + shoreLip + whitecap * smoothstep(10.0, 26.0, dist), 0.0, 1.0);
+    // Estela en V y espuma de proa/hélice detrás de la barca en movimiento
+    float wakeFoam = 0.0;
+    if (uBoatSpeed > 0.06 && dist < 90.0) {
+      vec2 rel = p - uBoatPos;
+      float behind = -dot(rel, uBoatDir);
+      float lat = abs(rel.x * (-uBoatDir.y) + rel.y * uBoatDir.x);
+      float spdK = clamp(uBoatSpeed / 5.5, 0.0, 1.0);
+      if (behind > -2.2 && behind < 15.0 && lat < 8.5) {
+        // Rompiente en proa
+        float bow = exp(-pow((behind + 1.45) * 1.6, 2.0) - pow(lat * 1.45, 2.0));
+        // Brazos Kelvin en V abriéndose hacia atrás
+        float armW = 0.38 + max(behind + 1.1, 0.0) * 0.32;
+        float armHalfThick = 0.22 + max(behind, 0.0) * 0.06;
+        float vArm = smoothstep(armHalfThick, 0.0, abs(lat - armW))
+          * smoothstep(-1.45, -0.4, behind)
+          * (1.0 - smoothstep(2.0, 13.5, behind));
+        // Estela central agitada por la popa/hélice
+        float prop = smoothstep(0.55 + max(behind, 0.0) * 0.11, 0.0, lat)
+          * smoothstep(0.6, 1.5, behind)
+          * (1.0 - smoothstep(2.5, 11.5, behind));
+        float wNoise = 0.55 + 0.45 * smoothstep(-0.3, 0.8, n1 * 0.6 + n2 * 0.4);
+        wakeFoam = (bow * 0.85 + vArm * 0.68 + prop * 0.46) * wNoise * spdK;
+      }
+    }
+
+    float foam = clamp(edge * lace * 0.95 + shoreLip + whitecap * smoothstep(10.0, 26.0, dist) + wakeFoam, 0.0, 1.0);
     vec3 foamCol = mix(vec3(0.76, 0.86, 0.90), uSkyHorizon * 0.45 + 0.52, 0.55);
     foamCol = mix(foamCol, vec3(0.30, 0.36, 0.52), abyssF * 0.68);
-    col = mix(col, foamCol, foam * mix(0.78, 0.48, abyssF));
+    col = mix(col, foamCol, foam * mix(0.80, 0.50, abyssF));
 
     // Fosa abisal integrada en el agua (sin cortes por triángulos de ola)
     if (uAbyssHole.w > 0.5) {
@@ -226,6 +262,9 @@ export function createWater(scene) {
     uLampDir: { value: new THREE.Vector2(0, -1) },
     uLampGeom: { value: new THREE.Vector4(1, 1, 0, 0) },
     uLampColor: color(0xffdfa0),
+    uBoatPos: { value: new THREE.Vector2(0, 0) },
+    uBoatDir: { value: new THREE.Vector2(0, -1) },
+    uBoatSpeed: { value: 0 },
     uPool0: { value: new THREE.Vector4(0, 0, 0, 0) },
     uPool1: { value: new THREE.Vector4(0, 0, 0, 0) },
     uLurePool: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -251,7 +290,14 @@ export function createWater(scene) {
     mesh,
     uniforms,
     heightAt: waveHeight,
-    setQuality(q) { setSegments(Math.round(q.waterSeg * 1.5)); },
-    update(t) { uniforms.uTime.value = t; },
+    setQuality(q, softwareGl = false) {
+      setSegments(softwareGl ? 54 : Math.round(q.waterSeg * 1.5));
+    },
+    update(t, boatX = 0, boatZ = 0, boatHeading = 0, boatSpeed = 0) {
+      uniforms.uTime.value = t;
+      uniforms.uBoatPos.value.set(boatX, boatZ);
+      uniforms.uBoatDir.value.set(-Math.sin(boatHeading), -Math.cos(boatHeading));
+      uniforms.uBoatSpeed.value = Math.abs(boatSpeed);
+    },
   };
 }

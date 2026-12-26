@@ -225,7 +225,7 @@ export function createTutorial(app) {
     app.boat.moor();
     app.keeper?.setMotorVisible(false);
     app.keeper?.setAtPier(false);
-    app.keeper?.setTool(null);
+    app.tools?.setTool(null);
     app.gathering?.syncFromGame(g);
     app.daynight.setHour(11.5); // De día para poder probar el mirador hacia el atardecer
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
@@ -298,7 +298,7 @@ export function createTutorial(app) {
       app.boat.moor();
       app.keeper?.setMotorVisible(false);
       app.keeper?.setAtPier(false);
-      app.keeper?.setTool(null);
+      app.tools?.setTool(null);
       app.keeper?.setOutroSeated(false);
       app.gathering?.syncFromGame(g);
       app.daynight.setHour(TIME.startHour);
@@ -356,6 +356,7 @@ export function createTutorial(app) {
 
   return {
     get active() { return active; },
+    get currentStepId() { return STEPS[idx]?.id ?? null; },
     start,
     cancel,
     skip: () => finish(true),
@@ -382,6 +383,6 @@ export function createTutorial(app) {
     },
     onKeeperGreet: () => mark('greeted'),
     onDisembark: () => mark('disembarked'),
-    onSleep: () => finish(false),
+    onSleep: () => { if (STEPS[idx]?.id === 'sleep') finish(false); },
   };
 }

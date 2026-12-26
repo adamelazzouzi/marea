@@ -13,8 +13,7 @@ const CSS = `
   position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; padding: 20px;
   background:
     radial-gradient(110% 70% at 50% 0%, rgba(62,230,168,.10), transparent 60%),
-    rgba(4, 9, 16, .70);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    rgba(4, 9, 16, .82);
 }
 #menu-overlay.postgame {
   background:

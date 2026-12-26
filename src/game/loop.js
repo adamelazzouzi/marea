@@ -11,8 +11,12 @@ export function startLoop(app) {
   let saveTimer = 0;
   const vistaTarget = new THREE.Vector3();
 
+  function scheduleNext() {
+    if (app.stage.isSoftwareGl) app.stage.afterDraw(loop);
+    else requestAnimationFrame(loop);
+  }
+
   function loop() {
-    requestAnimationFrame(loop);
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     t += dt;
@@ -75,7 +79,7 @@ export function startLoop(app) {
         const p = app.player.pose();
         const node = app.gathering?.nearest(p.x, p.z);
         if (app.game.boatQuest === 'gather' && !app.cinema.busy) {
-          app.keeper?.setTool(node ? (node.kind === 'tree' ? 'axe' : 'pick') : null);
+          app.tools?.setTool(node ? (node.kind === 'tree' ? 'axe' : 'pick') : null);
         }
         if (node) {
           app.ui.setPrompt(node.kind === 'tree'
@@ -147,12 +151,13 @@ export function startLoop(app) {
     app.island.setRodTaken(app.mode === 'fish');
     app.island.setBeacon(app.mode === 'walk' && app.started && !cineActive);
     app.stage.update(dt, t);
-    app.water.update(t);
+    app.water.update(t, app.boat.x, app.boat.z, app.boat.heading, app.boat.speed);
     app.life.update(dt, t, app.fishing.lure);
     app.wildlife.update(dt, t, app.daynight.night);
     app.particles.update(dt);
     app.island.update(t, app.daynight.night, app.stage.parts.lampLevel.value);
     app.keeper?.update(dt, t, app.daynight.night, app.mode === 'sail', app.game.motorUnlocked, app.boat.speed);
+    app.tools?.update(dt, t);
     app.gathering?.update(dt, t);
     app.tutorial?.update();
     app.lamp?.update(dt, t, app.daynight.night);
@@ -172,7 +177,8 @@ export function startLoop(app) {
       gullTimer = 8 + Math.random() * 10;
       if ((app.started || cineActive) && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
     }
-    app.stage.renderer.render(app.stage.scene, app.stage.camera);
+    app.stage.render();
+    scheduleNext();
   }
-  loop();
+  requestAnimationFrame(loop);
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPBR } from '../materials.js';
 
 // ---------- Terreno: la forma de la isla ----------
 // Colores de madera que comparten la choza y el muelle
@@ -217,8 +218,8 @@ export function createTerrain(scene) {
   }
   geo.attributes.color.needsUpdate = true;
 
-  // OPTIMIZACIÓN: Lambert en vez de Standard. El terreno es mate y sin texturas:
-  // mismo aspecto, una fracción del coste por píxel.
-  const terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // Material PBR compartido: conserva los colores de vértice y añade relieve/rugosidad de grano fino
+  const terrain = new THREE.Mesh(geo, getPBR().materials.ground);
+  terrain.receiveShadow = true;
   scene.add(terrain);
 }

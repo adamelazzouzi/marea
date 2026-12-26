@@ -13,7 +13,8 @@ function makeGullWing(tipColor, mantleColor) {
   ]);
   const innerGeo = new THREE.ShapeGeometry(innerShape);
   innerGeo.rotateX(Math.PI / 2);
-  const innerMat = new THREE.MeshBasicMaterial({ color: mantleColor, side: THREE.DoubleSide });
+  const innerMat = new THREE.MeshStandardMaterial({ color: mantleColor, roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide });
+  innerMat.userData.still = true;
 
   // Ala exterior afinada con punta oscura (codo -> punta)
   const outerShape = new THREE.Shape([
@@ -24,7 +25,8 @@ function makeGullWing(tipColor, mantleColor) {
   ]);
   const outerGeo = new THREE.ShapeGeometry(outerShape);
   outerGeo.rotateX(Math.PI / 2);
-  const outerMat = new THREE.MeshBasicMaterial({ color: tipColor, side: THREE.DoubleSide });
+  const outerMat = new THREE.MeshStandardMaterial({ color: tipColor, roughness: 0.8, metalness: 0.0, side: THREE.DoubleSide });
+  outerMat.userData.still = true;
 
   return { innerGeo, innerMat, outerGeo, outerMat };
 }
@@ -55,7 +57,8 @@ export function createLife(scene, water = null) {
   const wingAssets = makeGullWing(0x2d3846, 0xd8e0e6);
   const bodyGeo = new THREE.SphereGeometry(0.11, 8, 6);
   bodyGeo.scale(0.9, 0.65, 2.5);
-  const bodyMat = new THREE.MeshBasicMaterial({ color: 0xf4f7fa });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.74, metalness: 0.0 });
+  bodyMat.userData.still = true;
   const tailGeo = new THREE.ShapeGeometry(new THREE.Shape([
     new THREE.Vector2(-0.11, 0),
     new THREE.Vector2(0.11, 0),
@@ -64,7 +67,8 @@ export function createLife(scene, water = null) {
   ])).rotateX(Math.PI / 2);
   const beakGeo = new THREE.ConeGeometry(0.025, 0.14, 5);
   beakGeo.rotateX(Math.PI / 2);
-  const beakMat = new THREE.MeshBasicMaterial({ color: 0xe6a83a });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xe6a83a, roughness: 0.55, metalness: 0.05 });
+  beakMat.userData.still = true;
 
   for (let i = 0; i < 6; i++) {
     const g = new THREE.Group();

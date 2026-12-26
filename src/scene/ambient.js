@@ -25,9 +25,11 @@ function cloudGeometry() {
 
 export function createClouds(scene) {
   const clouds = [];
-  const cloudMat = new THREE.MeshBasicMaterial({
-    color: 0xe89a6a, vertexColors: true, transparent: true, opacity: 0.8, fog: false,
+  const cloudMat = new THREE.MeshLambertMaterial({
+    color: 0xe89a6a, vertexColors: true, transparent: true, opacity: 0.84, fog: false,
+    emissive: 0xffffff, emissiveIntensity: 0.42,
   });
+  cloudMat.userData.still = true;
   const places = [
     [-95, 34, -155, 1.2], [-45, 30, -125, 1], [5, 44, -205, 1.5], [65, 38, -165, 1.1],
     [82, 28, -115, 0.85], [125, 46, -230, 1.3], [-135, 42, -210, 1.0], [-30, 40, -265, 1.35],
@@ -206,10 +208,9 @@ function makeOar(side) {
   tip.translate(0, 0, 1.42);
   parts.push(paint(tip, OAR));
 
-  const mesh = new THREE.Mesh(
-    mergeGeometries(parts, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
+  const oarMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.04 });
+  oarMat.userData.still = true;
+  const mesh = new THREE.Mesh(mergeGeometries(parts, false), oarMat);
   g.add(mesh);
   g.position.set(side * 0.57, 0.57, -0.18);
   g.rotation.y = side * 0.24;
@@ -359,10 +360,9 @@ export function createBoat(scene) {
   rCyl(bp, 0.018, 0.022, 0.22, IRON, -0.52, 0.52, -0.72, 6, 0, 0, 0.62);
   box(bp, 0.11, 0.04, 0.11, IRON, -0.60, 0.56, -0.72);
 
-  const boat = new THREE.Mesh(
-    mergeGeometries(bp, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
+  const boatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.06 });
+  boatMat.userData.still = true;
+  const boat = new THREE.Mesh(mergeGeometries(bp, false), boatMat);
   boat.position.set(WORLD.mooring.x, 0, WORLD.mooring.z);
   boat.rotation.order = 'YXZ';
   scene.add(boat);

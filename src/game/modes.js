@@ -191,6 +191,11 @@ export function createModes(app) {
   function sleepBed() {
     if (app.mode !== 'walk') return;
     if (app.tutorial?.active) {
+      if (app.tutorial.currentStepId !== 'sleep') {
+        app.audio.play('deny');
+        app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+        return;
+      }
       app.audio.play('sleep');
       app.tutorial.onSleep();
       return;
@@ -313,7 +318,7 @@ export function createModes(app) {
       app.dialogue.show([
         { text: '¡Menudo trabajo! Tienes todo lo que hace falta. Me quedo el hacha y el pico y te armo la barca en un abrir y cerrar de ojos.' },
       ], () => {
-        app.keeper?.setTool(null);
+        app.tools?.setTool(null);
         app.mode = 'buildBoat';
         app.ui.setMode('cine');
         app.cinema.fade({
@@ -450,8 +455,8 @@ export function createModes(app) {
     if (app.mode !== 'walk' || !node) return;
     const g = app.game;
     if (!app.gathering?.harvest(node)) return;
-    app.keeper?.setTool(node.kind === 'tree' ? 'axe' : 'pick');
-    app.keeper?.swingTool();
+    app.tools?.setTool(node.kind === 'tree' ? 'axe' : 'pick');
+    app.tools?.swing();
     app.audio.play(node.kind === 'tree' ? 'sit' : 'ui');
     if (node.kind === 'tree') {
       g.treesChopped = Math.min(5, (g.treesChopped || 0) + 1);
@@ -462,7 +467,7 @@ export function createModes(app) {
     }
     if (g.treesChopped >= 5 && g.rocksMined >= 4) {
       g.boatQuest = 'build';
-      app.keeper?.setTool(null);
+      app.tools?.setTool(null);
       app.gathering?.syncFromGame(g);
       app.audio.play('unlock');
       app.ui.toast('🔨 ¡Materiales completos! Vuelve al muelle con Tomás', 'warn');

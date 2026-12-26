@@ -191,6 +191,7 @@ export class DayNight {
 
     blendColor(parts.cloudMat.color, 'cloud', dayF, duskF);
     if (ab > 0.001) parts.cloudMat.color.lerp(ABYSS.cloud, abTint);
+    parts.cloudMat.emissive.copy(parts.cloudMat.color);
     parts.cloudMat.opacity = blendNum('cloudA', dayF, duskF) * (1 - ab * 0.45);
 
     parts.lampLevel.value = blendNum('lamp', dayF, duskF);

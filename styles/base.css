@@ -30,9 +30,7 @@ body[data-mode="walk"] canvas { cursor: default; }
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 13px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .06);
 }
 /* ---------- Deslizadores ---------- */
 input[type=range] {

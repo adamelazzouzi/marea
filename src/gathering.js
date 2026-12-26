@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paint, cyl } from './geometry.js';
+import { paint } from './geometry.js';
 import { groundAt } from './island/terrain.js';
 
 // ---------- Recursos de la misión de la barca: 5 árboles y 4 piedras ----------
@@ -18,29 +18,53 @@ const ROCK_SPOTS = [
   [-8.6, 20.6],
 ];
 
+function canopyPuff(parts, x, y, z, rx, ry, rz, seed, colDark, colLight) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const c = new THREE.Color();
+  const data = new Float32Array(p.count * 3);
+  const c0 = new THREE.Color(colDark);
+  const c1 = new THREE.Color(colLight);
+  for (let i = 0; i < p.count; i++) {
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+    const bump = 1 + 0.14 * Math.sin(vx * 3.0 + seed) * Math.cos(vz * 2.8 + seed);
+    p.setXYZ(i, x + vx * rx * bump, y + vy * ry * bump, z + vz * rz * bump);
+    c.copy(c0).lerp(c1, THREE.MathUtils.clamp(vy * 0.55 + 0.52, 0, 1));
+    data.set([c.r, c.g, c.b], i * 3);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
+  if (!g.index) {
+    const idx = [];
+    for (let i = 0; i < p.count; i++) idx.push(i);
+    g.setIndex(idx);
+  }
+  parts.push(g);
+}
+
 function makeQuestTree(x, z) {
   const g = new THREE.Group();
   const y = groundAt(x, z);
   const fullParts = [];
-  const trunk = new THREE.CylinderGeometry(0.14, 0.22, 1.35, 7);
-  trunk.translate(0, 0.62, 0);
-  fullParts.push(paint(trunk, 0x6c4c30));
-  for (const [r, h, oy, col] of [
-    [1.15, 1.3, 1.65, 0x2e6b3a],
-    [0.88, 1.15, 2.35, 0x3b8046],
-    [0.56, 0.95, 2.95, 0x4b9452],
-  ]) {
-    const c = new THREE.ConeGeometry(r, h, 8);
-    c.translate(0, oy, 0);
-    fullParts.push(paint(c, col));
-  }
-  const full = new THREE.Mesh(
-    mergeGeometries(fullParts, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
+  const trunk = new THREE.CylinderGeometry(0.14, 0.22, 1.45, 8);
+  trunk.translate(0, 0.68, 0);
+  fullParts.push(paint(trunk, 0x62442c));
+  const trunkTop = new THREE.CylinderGeometry(0.09, 0.14, 0.85, 7);
+  trunkTop.rotateZ(0.12);
+  trunkTop.translate(-0.05, 1.65, 0);
+  fullParts.push(paint(trunkTop, 0x563c27));
+  canopyPuff(fullParts, 0.0, 2.15, 0.0, 1.18, 0.48, 1.12, x + z, 0x244f2c, 0x4b8e4c);
+  canopyPuff(fullParts, -0.58, 1.98, 0.35, 0.72, 0.38, 0.68, x * 2.1, 0x224a2a, 0x448247);
+  canopyPuff(fullParts, 0.52, 2.02, -0.32, 0.68, 0.36, 0.66, z * 1.9, 0x224a2a, 0x478a49);
+  canopyPuff(fullParts, -0.08, 2.55, 0.06, 0.82, 0.42, 0.78, x - z, 0x295831, 0x589c56);
+
+  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0 });
+  treeMat.userData.still = true;
+  const full = new THREE.Mesh(mergeGeometries(fullParts, false), treeMat);
   const stump = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.24, 0.34, 7),
-    new THREE.MeshPhongMaterial({ color: 0x6c4c30, shininess: 0 })
+    new THREE.CylinderGeometry(0.18, 0.24, 0.34, 8),
+    new THREE.MeshStandardMaterial({ color: 0x6c4c30, roughness: 0.88, metalness: 0.0 })
   );
   stump.position.y = 0.14;
   stump.visible = false;
@@ -60,28 +84,27 @@ function makeQuestRock(x, z) {
   const g = new THREE.Group();
   const y = groundAt(x, z);
   const parts = [];
-  const base = new THREE.DodecahedronGeometry(0.72, 1);
-  base.scale(1.1, 0.8, 0.95);
-  base.translate(0, 0.36, 0);
-  parts.push(paint(base, 0x7a7874));
-  const vein = new THREE.DodecahedronGeometry(0.32, 0);
-  vein.translate(0.35, 0.45, 0.22);
-  parts.push(paint(vein, 0xa89b84));
-  const full = new THREE.Mesh(
-    mergeGeometries(parts, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
+  const base = new THREE.IcosahedronGeometry(0.72, 1);
+  base.scale(1.12, 0.76, 0.96);
+  base.translate(0, 0.34, 0);
+  parts.push(paint(base, 0x726e6a));
+  const vein = new THREE.IcosahedronGeometry(0.32, 0);
+  vein.translate(0.32, 0.44, 0.22);
+  parts.push(paint(vein, 0xb8a378));
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.05 });
+  rockMat.userData.still = true;
+  const full = new THREE.Mesh(mergeGeometries(parts, false), rockMat);
 
   const rubbleParts = [];
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.3;
-    const s = new THREE.DodecahedronGeometry(0.18, 0);
+    const s = new THREE.IcosahedronGeometry(0.18, 0);
     s.translate(Math.cos(a) * 0.28, 0.08, Math.sin(a) * 0.28);
-    rubbleParts.push(paint(s, 0x62605d));
+    rubbleParts.push(paint(s, 0x5f5d5a));
   }
   const stump = new THREE.Mesh(
     mergeGeometries(rubbleParts, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0 })
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02 })
   );
   stump.visible = false;
 

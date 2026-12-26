@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { paint, cyl, cone } from '../geometry.js';
+import { paint } from '../geometry.js';
 import { HUT, CAMPFIRE, MIRADOR, heightAt, pathInfo, sidePathInfo } from './terrain.js';
 
 // Generador con semilla FIJA: el bosque es "aleatorio" pero siempre el mismo
@@ -26,7 +26,6 @@ function finalizeGeo(g) {
   return g;
 }
 
-// Colores de roca idénticos a la cala (route.js); liquen elegido para NO oscilar con el viento
 const C_WET = new THREE.Color(0x2b3036);
 const C_STONE = new THREE.Color(0x6e6862);
 const C_BAND = new THREE.Color(0x94836f);
@@ -43,7 +42,6 @@ function sculptedRock(parts, x, y, z, sx, sy, sz, seed, detail = 1, mossOnTop = 
       + 0.25 * Math.sin(v.x * 2.6 + seed) * Math.sin(v.y * 3.7 + seed * 1.7) * Math.sin(v.z * 2.9 + seed)
       + 0.11 * Math.sin(v.x * 6.3 + v.z * 4.8 + seed) * Math.sin(v.y * 7.5);
     let vy = v.y * sy * k;
-    // base ligeramente achatada para que asiente firme en la arena o ladera
     if (vy < -sy * 0.45) vy = -sy * 0.45 + (vy + sy * 0.45) * 0.35;
     p.setXYZ(i, v.x * sx * k + x, vy + y, v.z * sz * k + z);
   }
@@ -63,63 +61,131 @@ function sculptedRock(parts, x, y, z, sx, sy, sz, seed, detail = 1, mossOnTop = 
   parts.push(finalizeGeo(g));
 }
 
-// Pino costero con tronco curvado y 4 copas asimétricas
-function coastalPine(parts, x, y, z, s, lean, yaw, tone) {
-  const greens = [
-    [0x254f2d, 0x2b5d34, 0x35703e, 0x428149],
-    [0x2b5d34, 0x35703e, 0x428149, 0x4e8e50],
-  ][tone % 2];
+// Copa orgánica facetada con degradado vertical (sombra interior abajo, sol arriba)
+function canopyPuff(parts, x, y, z, rx, ry, rz, seed, colDark, colLight) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const c = new THREE.Color();
+  const data = new Float32Array(p.count * 3);
+  const c0 = new THREE.Color(colDark);
+  const c1 = new THREE.Color(colLight);
+  for (let i = 0; i < p.count; i++) {
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+    const bump = 1 + 0.16 * Math.sin(vx * 3.1 + seed) * Math.cos(vz * 2.7 + seed * 0.8)
+      + 0.08 * Math.sin(vy * 4.2 + seed * 1.4);
+    p.setXYZ(i, x + vx * rx * bump, y + vy * ry * bump, z + vz * rz * bump);
+    const topMix = THREE.MathUtils.clamp(vy * 0.55 + 0.52, 0, 1);
+    c.copy(c0).lerp(c1, topMix);
+    data.set([c.r, c.g, c.b], i * 3);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  parts.push(finalizeGeo(g));
+}
+
+// Pino mediterráneo orgánico (coherente con los de route.js): tronco curvado, ramas y copa en nubes
+function coastalPine(parts, x, y, z, s, lean, yaw, tone, rand) {
+  const palettes = [
+    [0x224929, 0x3f7d43],
+    [0x26522e, 0x4b8a4b],
+    [0x204426, 0x38703d],
+  ];
+  const [dark, light] = palettes[tone % palettes.length];
   const lx = Math.cos(yaw), lz = Math.sin(yaw);
 
-  // raíz enterrada bajo el terreno para que nunca flote en pendientes
-  const t1 = new THREE.CylinderGeometry(0.11 * s, 0.19 * s, 0.95 * s, 7);
-  t1.rotateZ(lean * 0.6);
-  t1.rotateY(yaw);
-  t1.translate(x, y + 0.32 * s, z);
-  parts.push(paint(t1, 0x6a4a30));
+  // Tronco de 3 segmentos ligeramente curvado con raíz anclada
+  let tx = x, ty = y - 0.16 * s, tz = z;
+  const segs = 3;
+  for (let k = 0; k < segs; k++) {
+    const h = (0.85 - k * 0.08) * s;
+    const rB = (0.19 - k * 0.04) * s;
+    const rT = (0.15 - k * 0.038) * s;
+    const tilt = lean * (0.5 + k * 0.55);
+    const tr = new THREE.CylinderGeometry(rT, rB, h * 1.12, 7);
+    tr.rotateZ(-tilt);
+    tr.rotateY(-yaw);
+    const dx = Math.sin(tilt) * h;
+    const dy = Math.cos(tilt) * h;
+    tr.translate(tx + lx * dx * 0.5, ty + dy * 0.5, tz + lz * dx * 0.5);
+    parts.push(paint(tr, k % 2 ? 0x62452d : 0x523926));
+    tx += lx * dx;
+    ty += dy;
+    tz += lz * dx;
+  }
 
-  const tx1 = x + lx * Math.sin(lean * 0.6) * 0.45 * s;
-  const tz1 = z + lz * Math.sin(lean * 0.6) * 0.45 * s;
-  const t2 = new THREE.CylinderGeometry(0.065 * s, 0.11 * s, 1.3 * s, 7);
-  t2.rotateZ(lean);
-  t2.rotateY(yaw);
-  t2.translate(tx1 + lx * 0.08 * s, y + 1.25 * s, tz1 + lz * 0.08 * s);
-  parts.push(paint(t2, 0x5f4a34));
+  // Ramas secundarias hacia los laterales de la copa
+  for (let b = 0; b < 3; b++) {
+    const ba = yaw + (b / 3) * Math.PI * 2 + (rand() - 0.5) * 0.5;
+    const bl = (0.65 + rand() * 0.3) * s;
+    const br = new THREE.CylinderGeometry(0.035 * s, 0.07 * s, bl, 5);
+    br.rotateZ(-0.85);
+    br.rotateY(-ba);
+    const bx = tx + Math.cos(ba) * bl * 0.36;
+    const bz = tz + Math.sin(ba) * bl * 0.36;
+    br.translate(bx, ty - 0.08 * s + bl * 0.22, bz);
+    parts.push(paint(br, 0x5a402a));
+    // Lóbulo lateral de copa
+    canopyPuff(
+      parts,
+      tx + Math.cos(ba) * (0.72 + rand() * 0.28) * s,
+      ty + (0.28 + rand() * 0.25) * s,
+      tz + Math.sin(ba) * (0.72 + rand() * 0.28) * s,
+      (0.9 + rand() * 0.25) * s,
+      (0.42 + rand() * 0.14) * s,
+      (0.84 + rand() * 0.22) * s,
+      b * 3.7 + tone,
+      dark,
+      light,
+    );
+  }
 
-  const tiers = [
-    [1.22, 1.35, 1.55, 0.0],
-    [0.98, 1.22, 2.28, 0.08],
-    [0.72, 1.10, 2.96, 0.14],
-    [0.44, 0.92, 3.55, 0.19],
-  ];
-  tiers.forEach(([r, h, oy, off], idx) => {
-    const cg = new THREE.ConeGeometry(r * s, h * s, 8);
-    cg.rotateZ(lean * 0.45 + (idx % 2 === 0 ? 0.04 : -0.04));
-    cg.rotateY(yaw + idx * 0.65);
-    cg.translate(x + lx * off * s, y + oy * s, z + lz * off * s);
-    parts.push(paint(cg, greens[idx]));
-  });
+  // Dos copas centrales amplias (efecto sombrilla mediterránea)
+  canopyPuff(parts, tx, ty + 0.45 * s, tz, 1.32 * s, 0.52 * s, 1.24 * s, tone * 2.3, dark, light);
+  canopyPuff(
+    parts,
+    tx + lx * 0.14 * s,
+    ty + 0.86 * s,
+    tz + lz * 0.14 * s,
+    0.96 * s,
+    0.44 * s,
+    0.92 * s,
+    tone * 4.1 + 1.2,
+    dark,
+    light,
+  );
 }
 
-// Ciprés mediterráneo esbelto para dar silueta al fondo y junto a la choza
+// Ciprés mediterráneo esbelto con silueta orgánica en lóbulos (sin conos rígidos)
 function cypress(parts, x, y, z, s, lean, yaw) {
-  const greens = [0x254f2d, 0x2b5d34, 0x35703e, 0x2b5d34, 0x428149];
-  const trunk = new THREE.CylinderGeometry(0.06 * s, 0.12 * s, 1.1 * s, 6);
-  trunk.translate(x, y + 0.42 * s, z);
-  parts.push(paint(trunk, 0x5f4a34));
-  const tiers = [
-    [0.54, 1.35, 1.45], [0.58, 1.45, 2.20], [0.46, 1.40, 3.00], [0.34, 1.25, 3.78], [0.21, 1.10, 4.45],
+  const trunk = new THREE.CylinderGeometry(0.06 * s, 0.12 * s, 1.0 * s, 6);
+  trunk.translate(x, y + 0.38 * s, z);
+  parts.push(paint(trunk, 0x523c28));
+
+  const lx = Math.cos(yaw), lz = Math.sin(yaw);
+  const lobes = [
+    [0.50, 0.62, 1.28],
+    [0.56, 0.72, 2.02],
+    [0.48, 0.70, 2.82],
+    [0.36, 0.64, 3.58],
+    [0.22, 0.54, 4.22],
   ];
-  tiers.forEach(([r, h, oy], idx) => {
-    const cg = new THREE.ConeGeometry(r * s, h * s, 7);
-    cg.rotateZ(lean * 0.35);
-    cg.rotateY(yaw + idx * 0.5);
-    cg.translate(x + Math.cos(yaw) * lean * oy * 0.25, y + oy * s, z + Math.sin(yaw) * lean * oy * 0.25);
-    parts.push(paint(cg, greens[idx]));
+  lobes.forEach(([r, ry, oy], idx) => {
+    canopyPuff(
+      parts,
+      x + lx * lean * oy * 0.26,
+      y + oy * s,
+      z + lz * lean * oy * 0.26,
+      r * s,
+      ry * s,
+      r * s * (0.94 + (idx % 2) * 0.1),
+      idx * 1.9 + yaw,
+      0x1e4427,
+      0x3d7640,
+    );
   });
 }
 
-// Palmera curva con tronco anillado, cocos y pencas arqueadas de dos tramos
+// Palmera curva con tronco anillado, cocos y pencas arqueadas orgánicas
 function palm(parts, x, y, z, leanAngle, leanDir, hScale = 1, rand) {
   const dx = Math.cos(leanDir), dz = Math.sin(leanDir);
   let tx = x, ty = y - 0.14, tz = z;
@@ -130,110 +196,69 @@ function palm(parts, x, y, z, leanAngle, leanDir, hScale = 1, rand) {
     const segLen = 0.62 * hScale;
     const rB = (0.17 - k * 0.015) * hScale;
     const rT = (0.155 - k * 0.015) * hScale;
-    const sg = new THREE.CylinderGeometry(rT, rB, segLen * 1.12, 7);
-    // inclinar hacia (dx, dz)
+    const sg = new THREE.CylinderGeometry(rT, rB, segLen * 1.14, 7);
     sg.rotateZ(-tilt);
     sg.rotateY(-leanDir);
     const stepX = Math.sin(tilt) * segLen;
     const stepY = Math.cos(tilt) * segLen;
     sg.translate(tx + dx * stepX * 0.5, ty + stepY * 0.5, tz + dz * stepX * 0.5);
-    parts.push(paint(sg, k % 2 ? 0x8a6a4a : 0x76573b));
+    parts.push(paint(sg, k % 2 ? 0x866547 : 0x705136));
     tx += dx * stepX;
     ty += stepY;
     tz += dz * stepX;
   }
 
-  // pequeños cocos bajo la corona
   for (let c = 0; c < 3; c++) {
     const ca = (c / 3) * Math.PI * 2 + rand() * 0.5;
-    const coco = new THREE.IcosahedronGeometry(0.11 * hScale, 0);
-    coco.translate(tx + Math.cos(ca) * 0.16 * hScale, ty - 0.08 * hScale, tz + Math.sin(ca) * 0.16 * hScale);
-    parts.push(paint(coco, 0x5c3e26));
+    const coco = new THREE.IcosahedronGeometry(0.105 * hScale, 1);
+    coco.translate(tx + Math.cos(ca) * 0.15 * hScale, ty - 0.08 * hScale, tz + Math.sin(ca) * 0.15 * hScale);
+    parts.push(paint(coco, 0x563922));
   }
 
-  // 8 pencas arqueadas: tramo interior ascendente + punta colgante
+  // 8 pencas arqueadas suavemente en 3 tramos planos afilados
   const fronds = 8;
   for (let f = 0; f < fronds; f++) {
     const a = (f / fronds) * Math.PI * 2 + (rand() - 0.5) * 0.25;
-    const len = (1.1 + rand() * 0.25) * hScale;
+    const basePitch = 0.28 + (f % 2) * 0.18;
     const colA = f % 2 ? 0x3b8646 : 0x4a954f;
-    const pitchA = 0.22 + (f % 2) * 0.2;
-
-    const inner = new THREE.BoxGeometry(len, 0.045 * hScale, 0.34 * hScale);
-    inner.translate(len * 0.5, 0, 0);
-    inner.rotateZ(pitchA);
-    inner.rotateY(a);
-    inner.translate(tx, ty + 0.05 * hScale, tz);
-    parts.push(paint(inner, colA));
-
-    const tipX = Math.cos(a) * Math.cos(pitchA) * len * 0.96;
-    const tipY = Math.sin(pitchA) * len * 0.96;
-    const tipZ = -Math.sin(a) * Math.cos(pitchA) * len * 0.96;
-    const tipLen = 1.05 * hScale;
-    const outer = new THREE.ConeGeometry(0.22 * hScale, tipLen, 4);
-    outer.scale(1, 1, 0.22);
-    outer.rotateZ(-Math.PI / 2 - 0.42);
-    outer.translate(tipLen * 0.48, -0.18 * hScale, 0);
-    outer.rotateY(a);
-    outer.translate(tx + tipX, ty + 0.05 * hScale + tipY, tz + tipZ);
-    parts.push(paint(outer, f % 2 ? 0x4a954f : 0x35703e));
+    const colB = f % 2 ? 0x33753d : 0x428647;
+    let fx = 0, fy = 0.04 * hScale;
+    let curP = basePitch;
+    for (let s = 0; s < 3; s++) {
+      const segL = (s === 0 ? 0.88 : s === 1 ? 0.78 : 0.62) * hScale;
+      const w = (s === 0 ? 0.32 : s === 1 ? 0.27 : 0.16) * hScale;
+      const leaf = new THREE.BoxGeometry(segL, 0.032 * hScale, w);
+      leaf.translate(segL * 0.5, 0, 0);
+      leaf.rotateZ(curP);
+      leaf.translate(fx, fy, 0);
+      leaf.rotateY(a);
+      leaf.translate(tx, ty, tz);
+      parts.push(paint(leaf, s === 2 ? colB : colA));
+      fx += Math.cos(curP) * segL * 0.94;
+      fy += Math.sin(curP) * segL * 0.94;
+      curP -= s === 0 ? 0.42 : 0.52;
+    }
   }
 }
 
 function bushCluster(parts, x, y, z, s, rand, flowering) {
   const lobes = 3 + Math.floor(rand() * 2);
-  const palettes = [0x3a7a42, 0x4a7b3f, 0x35703e, 0x4e8e50];
   const flowerCols = [0xf2ead6, 0xe8c44a, 0xc97b84, 0x9a88c4];
   for (let i = 0; i < lobes; i++) {
-    const r = s * (0.55 + rand() * 0.42);
-    const ox = (i === 0 ? 0 : (rand() - 0.5) * s * 1.15);
-    const oz = (i === 0 ? 0 : (rand() - 0.5) * s * 1.15);
-    const g = new THREE.IcosahedronGeometry(r, 1);
-    g.scale(1 + rand() * 0.2, 0.62 + rand() * 0.2, 1 + rand() * 0.2);
-    g.rotateY(rand() * 6);
-    g.translate(x + ox, y + r * 0.34, z + oz);
-    parts.push(paint(g, palettes[Math.floor(rand() * palettes.length)]));
+    const r = s * (0.55 + rand() * 0.38);
+    const ox = i === 0 ? 0 : (rand() - 0.5) * s * 1.1;
+    const oz = i === 0 ? 0 : (rand() - 0.5) * s * 1.1;
+    canopyPuff(parts, x + ox, y + r * 0.32, z + oz, r * 1.08, r * 0.66, r * 1.02, rand() * 10, 0x26582f, 0x4b8e4c);
   }
   if (flowering) {
     const fc = flowerCols[Math.floor(rand() * flowerCols.length)];
     for (let i = 0; i < 4; i++) {
       const fa = rand() * Math.PI * 2;
-      const fr = s * (0.2 + rand() * 0.65);
-      const fl = new THREE.IcosahedronGeometry(0.065 + rand() * 0.03, 0);
-      fl.translate(x + Math.cos(fa) * fr, y + s * (0.48 + rand() * 0.24), z + Math.sin(fa) * fr);
+      const fr = s * (0.2 + rand() * 0.62);
+      const fl = new THREE.IcosahedronGeometry(0.062 + rand() * 0.025, 0);
+      fl.translate(x + Math.cos(fa) * fr, y + s * (0.46 + rand() * 0.22), z + Math.sin(fa) * fr);
       parts.push(paint(fl, fc));
     }
-  }
-}
-
-function flowerPatch(parts, x, y, z, rand) {
-  const cols = [0xf2ead6, 0xe8c44a, 0xc97b84, 0x9a88c4];
-  const fc = cols[Math.floor(rand() * cols.length)];
-  const count = 3 + Math.floor(rand() * 3);
-  for (let i = 0; i < count; i++) {
-    const ox = (rand() - 0.5) * 0.7;
-    const oz = (rand() - 0.5) * 0.7;
-    const h = 0.22 + rand() * 0.14;
-    const st = new THREE.ConeGeometry(0.025, h, 4);
-    st.rotateZ((rand() - 0.5) * 0.25);
-    st.translate(x + ox, y + h * 0.45, z + oz);
-    parts.push(paint(st, 0x5d994e));
-    const bl = new THREE.IcosahedronGeometry(0.055 + rand() * 0.02, 0);
-    bl.scale(1, 0.7, 1);
-    bl.translate(x + ox, y + h * 0.92, z + oz);
-    parts.push(paint(bl, fc));
-  }
-}
-
-function grassClump(parts, x, y, z, s, rand) {
-  const blades = 4;
-  for (let k = 0; k < blades; k++) {
-    const h = (0.34 + rand() * 0.22) * s;
-    const t = new THREE.ConeGeometry(0.048 * s, h, 4);
-    t.rotateZ((rand() - 0.5) * 0.55);
-    t.rotateY(rand() * Math.PI * 2);
-    t.translate(x + (rand() - 0.5) * 0.28, y + h * 0.42, z + (rand() - 0.5) * 0.28);
-    parts.push(paint(t, rand() > 0.45 ? 0x5d994e : 0x6faa58));
   }
 }
 
@@ -251,12 +276,10 @@ function driftwood(parts, x, y, z, len, yaw, rand) {
   parts.push(paint(br, 0x7d7263));
 }
 
-// Zona despejada de la cámara de inicio: (6, 3.2, 15.5) mirando a (0, 1.2, -20)
 function blocksTitleView(x, z) {
   return x > 2.6 && x < 9.5 && z > 8.0 && z < 18.2;
 }
 
-// Zona de visión del mirador hacia el faro (-24, -30)
 function blocksMiradorView(x, z) {
   if (Math.hypot(x - MIRADOR.x, z - MIRADOR.z) < 3.4) return true;
   if (z < MIRADOR.z && z > 10 && x < -9.5 && x > -21.0) {
@@ -267,8 +290,30 @@ function blocksMiradorView(x, z) {
   return false;
 }
 
+// Crea una geometría compacta de mata de 3 briznas para InstancedMesh
+function makeGrassTuftGeo() {
+  const pos = [];
+  const norm = [];
+  const addBlade = (ox, oz, h, w, yaw, tilt) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const p = (x, y, z) => [ox + x * c - z * s, y, oz + x * s + z * c];
+    const a = p(-w, 0, 0);
+    const b = p(w, 0, 0);
+    const tip = p(0, h, tilt);
+    pos.push(...a, ...b, ...tip, ...b, ...a, ...tip);
+    for (let i = 0; i < 6; i++) norm.push(0, 0.85, i < 3 ? 0.5 : -0.5);
+  };
+  addBlade(0, 0, 0.44, 0.055, 0.0, 0.08);
+  addBlade(-0.08, 0.05, 0.34, 0.048, 2.1, 0.11);
+  addBlade(0.08, -0.04, 0.38, 0.048, -1.9, 0.09);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  return g;
+}
+
 // Todo sale del mismo generador fijo para que el mapa sea idéntico para todos
-export function createVegetation({ parts, circles, addShadow }) {
+export function createVegetation({ parts, circles, addShadow }, scene) {
   const rand = rng(20261223);
   const treeSpots = [];
 
@@ -286,16 +331,12 @@ export function createVegetation({ parts, circles, addShadow }) {
 
   // ---------- 1. Grandes rocas de cabecera flanqueando la cala y los acantilados ----------
   const heroRocks = [
-    // espolón oeste que protege la cala
     [-11.8, 13.8, 2.3, 1.35, 1.9, 2], [-14.2, 16.0, 2.8, 1.9, 2.2, 2],
     [-15.8, 19.6, 2.5, 1.75, 2.1, 2], [-9.2, 13.1, 1.25, 0.7, 1.05, 1],
-    // saliente rocoso este
     [12.5, 14.0, 2.0, 1.1, 1.7, 2], [15.4, 16.2, 2.7, 1.65, 2.1, 2],
     [19.2, 20.4, 2.4, 1.5, 1.9, 1], [10.4, 13.6, 1.1, 0.6, 0.95, 1],
-    // peñascos altos del acantilado oeste detrás del mirador y pico NO
     [-19.8, 28.0, 2.9, 2.0, 2.3, 2], [-21.5, 31.8, 2.2, 1.45, 1.8, 1],
     [-15.5, 50.8, 2.8, 1.9, 2.2, 1], [-12.2, 47.0, 1.9, 1.2, 1.7, 1],
-    // acento rocoso junto a la loma este
     [17.5, 45.8, 2.2, 1.4, 1.8, 1],
   ];
   heroRocks.forEach(([x, z, sx, sy, sz, det], idx) => {
@@ -340,25 +381,25 @@ export function createVegetation({ parts, circles, addShadow }) {
     treeSpots.push({ x: cx, z: cz });
   }
 
-  // ---------- 4. Bosque de pinos costeros sobre las lomas ----------
+  // ---------- 4. Bosque de pinos mediterráneos sobre las lomas ----------
   for (let i = 0; i < 520 && treeSpots.length < 36; i++) {
     const x = -28 + rand() * 56, z = 18 + rand() * 40;
     if (!clearOfTrees(x, z)) continue;
     const g = heightAt(x, z);
-    const s = 0.85 + rand() * 0.65;
+    const s = 0.85 + rand() * 0.62;
     const lean = (rand() - 0.5) * 0.16;
     const yaw = rand() * Math.PI * 2;
     treeSpots.push({ x, z });
     if (rand() < 0.18) {
-      cypress(parts, x, g, z, s * 0.98, lean, yaw);
+      cypress(parts, x, g, z, s * 0.96, lean, yaw);
     } else {
-      coastalPine(parts, x, g, z, s, lean, yaw, i);
+      coastalPine(parts, x, g, z, s, lean, yaw, i, rand);
     }
     circles.push({ x, z, r: 0.34 * s });
-    addShadow(x, czSafe(z), 0.95 * s);
+    addShadow(x, z, 0.95 * s);
   }
 
-  // ---------- 5. Arbustos orgánicos y flores silvestres ----------
+  // ---------- 5. Arbustos orgánicos ----------
   for (let i = 0; i < 24; i++) {
     const x = -26 + rand() * 52, z = 16 + rand() * 40;
     const g = heightAt(x, z);
@@ -373,24 +414,7 @@ export function createVegetation({ parts, circles, addShadow }) {
     addShadow(x, z, s * 0.95);
   }
 
-  // flores silvestres alrededor de la casa, el sendero y el mirador
-  const flowerHints = [
-    [5.8, 19.2], [6.6, 20.0], [7.2, 22.8], [0.4, 18.8], [-1.6, 20.0],
-    [-9.6, 23.6], [-11.0, 26.2], [-14.2, 23.0], [2.4, 16.5], [-3.2, 19.8],
-  ];
-  for (const [fx, fz] of flowerHints) {
-    const g = heightAt(fx, fz);
-    if (g > 0.7) flowerPatch(parts, fx, g, fz, rand);
-  }
-  for (let i = 0; i < 12; i++) {
-    const x = -22 + rand() * 44, z = 17 + rand() * 34;
-    const g = heightAt(x, z);
-    if (g < 0.75 || pathInfo(x, z).d < 1.4 || sidePathInfo(x, z).d < 1.0) continue;
-    if (Math.hypot(x - HUT.cx, z - HUT.cz) < 4.9) continue;
-    flowerPatch(parts, x, g, z, rand);
-  }
-
-  // ---------- 6. Rocas pequeñas, guijarros y troncos a la deriva ----------
+  // ---------- 6. Rocas medianas y troncos a la deriva ----------
   for (let i = 0; i < 14; i++) {
     const x = -26 + rand() * 52, z = 14 + rand() * 42;
     const g = heightAt(x, z);
@@ -404,7 +428,6 @@ export function createVegetation({ parts, circles, addShadow }) {
     if (s > 0.6) { circles.push({ x, z, r: s * 0.72 }); addShadow(x, z, s); }
   }
 
-  // troncos a la deriva en las curvas de la playa
   const logs = [
     [-8.6, 15.2, 2.2, 0.35],
     [-2.8, 13.9, 1.5, -0.25],
@@ -416,17 +439,116 @@ export function createVegetation({ parts, circles, addShadow }) {
     if (g > 0.15) driftwood(parts, lx, g, lz, len, yaw, rand);
   }
 
-  // ---------- 7. Matas de hierba costera y de pradera ----------
-  for (let i = 0; i < 115; i++) {
-    const x = -28 + rand() * 56, z = 15 + rand() * 44;
-    const g = heightAt(x, z);
-    if (g < 0.66 || pathInfo(x, z).d < 1.15 || sidePathInfo(x, z).d < 0.85) continue;
-    if (Math.hypot(x - HUT.cx, z - HUT.cz) < 4.5) continue;
-    if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 2.2) continue;
-    grassClump(parts, x, g, z, 0.85 + rand() * 0.55, rand);
-  }
-}
+  // ---------- 7. InstancedMesh: hierba costera, flores silvestres y guijarros ----------
+  if (!scene) return;
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
 
-function czSafe(z) {
-  return z;
+  // 7a. Hierba costera con viento explícito (userData.sway = true)
+  const grassPts = [];
+  for (let i = 0; i < 420 && grassPts.length < 220; i++) {
+    const x = -28 + rand() * 56, z = 14.5 + rand() * 44;
+    const g = heightAt(x, z);
+    if (g < 0.66 || pathInfo(x, z).d < 1.1 || sidePathInfo(x, z).d < 0.85) continue;
+    if (Math.hypot(x - HUT.cx, z - HUT.cz) < 4.5) continue;
+    if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 2.15) continue;
+    grassPts.push([x, g, z, 0.85 + rand() * 0.65, rand() * Math.PI * 2]);
+  }
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.92,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  grassMat.userData.sway = true;
+  grassMat.userData.noShadowCast = true;
+  const grassInst = new THREE.InstancedMesh(makeGrassTuftGeo(), grassMat, grassPts.length);
+  const grassPalette = [0x4c8543, 0x5c9a4d, 0x6ba655, 0x45753c];
+  grassPts.forEach(([x, g, z, sc, ry], i) => {
+    dummy.position.set(x, g - 0.02, z);
+    dummy.rotation.set(0, ry, 0);
+    dummy.scale.set(sc, sc * (0.9 + (i % 3) * 0.08), sc);
+    dummy.updateMatrix();
+    grassInst.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(grassPalette[i % grassPalette.length]);
+    grassInst.setColorAt(i, cTmp);
+  });
+  grassInst.instanceMatrix.needsUpdate = true;
+  if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
+  grassInst.computeBoundingSphere();
+  scene.add(grassInst);
+
+  // 7b. Flores silvestres instanciadas
+  const flowerHints = [
+    [5.8, 19.2], [6.6, 20.0], [7.2, 22.8], [0.4, 18.8], [-1.6, 20.0],
+    [-9.6, 23.6], [-11.0, 26.2], [-14.2, 23.0], [2.4, 16.5], [-3.2, 19.8],
+  ];
+  const flowerPts = [];
+  for (const [fx, fz] of flowerHints) {
+    const g = heightAt(fx, fz);
+    if (g > 0.7) {
+      for (let k = 0; k < 4; k++) {
+        const ox = (rand() - 0.5) * 0.9, oz = (rand() - 0.5) * 0.9;
+        flowerPts.push([fx + ox, heightAt(fx + ox, fz + oz), fz + oz]);
+      }
+    }
+  }
+  for (let i = 0; i < 42; i++) {
+    const x = -24 + rand() * 48, z = 16 + rand() * 36;
+    const g = heightAt(x, z);
+    if (g < 0.74 || pathInfo(x, z).d < 1.3 || sidePathInfo(x, z).d < 0.95) continue;
+    if (Math.hypot(x - HUT.cx, z - HUT.cz) < 4.9) continue;
+    flowerPts.push([x, g, z]);
+  }
+  const flMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.0 });
+  flMat.userData.sway = true;
+  flMat.userData.noShadowCast = true;
+  const flGeo = new THREE.IcosahedronGeometry(0.068, 0);
+  flGeo.scale(1.05, 0.72, 1.05);
+  const flInst = new THREE.InstancedMesh(flGeo, flMat, flowerPts.length);
+  const flPalette = [0xf2ead6, 0xe8c44a, 0xc97b84, 0x9a88c4];
+  flowerPts.forEach(([x, g, z], i) => {
+    const sc = 0.85 + rand() * 0.45;
+    dummy.position.set(x, g + 0.14 + rand() * 0.08, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(sc);
+    dummy.updateMatrix();
+    flInst.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(flPalette[Math.floor(rand() * flPalette.length)]);
+    flInst.setColorAt(i, cTmp);
+  });
+  flInst.instanceMatrix.needsUpdate = true;
+  if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
+  flInst.computeBoundingSphere();
+  scene.add(flInst);
+
+  // 7c. Guijarros de orilla y sendero instanciados
+  const pebblePts = [];
+  for (let i = 0; i < 180 && pebblePts.length < 95; i++) {
+    const x = -22 + rand() * 44, z = 12 + rand() * 28;
+    const g = heightAt(x, z);
+    if (g < 0.08 || g > 1.2) continue;
+    if (Math.hypot(x - HUT.cx, z - HUT.cz) < 4.8) continue;
+    pebblePts.push([x, g, z]);
+  }
+  const pebGeo = new THREE.IcosahedronGeometry(0.11, 0);
+  pebGeo.scale(1.25, 0.48, 0.96);
+  const pebMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 });
+  pebMat.userData.noShadowCast = true;
+  const pebInst = new THREE.InstancedMesh(pebGeo, pebMat, pebblePts.length);
+  const pebPalette = [0x8e867c, 0x6f6a66, 0xa29682, 0x5c5b5d];
+  pebblePts.forEach(([x, g, z], i) => {
+    const sc = 0.65 + rand() * 0.95;
+    dummy.position.set(x, g + 0.015, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(sc, sc, sc * (0.85 + rand() * 0.3));
+    dummy.updateMatrix();
+    pebInst.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(pebPalette[i % pebPalette.length]);
+    pebInst.setColorAt(i, cTmp);
+  });
+  pebInst.instanceMatrix.needsUpdate = true;
+  if (pebInst.instanceColor) pebInst.instanceColor.needsUpdate = true;
+  pebInst.computeBoundingSphere();
+  scene.add(pebInst);
 }

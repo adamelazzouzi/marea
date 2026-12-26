@@ -47,7 +47,7 @@ export function createSaving(app) {
       app.applyData(data);
       app.started = true;
       app.menu.close();
-      app.music.set('game');
+      app.music.set('none');
       app.saveNow();
       app.audio.play('unlock');
       app.ui.toast('Partida importada');
@@ -137,7 +137,7 @@ export function createSaving(app) {
     app.boat.setAbyssUnlocked?.(g.abyssUnlocked);
     app.keeper?.setMotorVisible(g.motorUnlocked);
     app.keeper?.setAtPier(!g.boatUnlocked && (g.boatQuest === 'talk' || g.boatQuest === 'gather' || g.boatQuest === 'build'));
-    app.keeper?.setTool(null);
+    app.tools?.setTool(null);
     app.gathering?.syncFromGame(g);
     syncCaveState(g);
     app.boat.moor();
@@ -188,7 +188,7 @@ export function createSaving(app) {
     app.boat.setAbyssUnlocked?.(false);
     app.keeper?.setMotorVisible(false);
     app.keeper?.setAtPier(false);
-    app.keeper?.setTool(null);
+    app.tools?.setTool(null);
     app.keeper?.setOutroSeated(false);
     app.gathering?.syncFromGame(g);
     syncCaveState(g);
@@ -214,7 +214,7 @@ export function createSaving(app) {
     }
 
     app.menu.close();
-    app.music.set('game');
+    app.music.set('none');
     app.audio.play('unlock');
     app.ui.toast('Despiertas en tu choza. El muelle te espera al sur.', 'warn');
     app.player.lock(() => app.ui.setResume(true));

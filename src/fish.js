@@ -123,34 +123,22 @@ function flat(points, color) {
   return finalizeGeo(paint(new THREE.ShapeGeometry(shape), color));
 }
 
-// ---------- Perfiles de las 60 especies ----------
+// ---------- Perfiles de las 36 especies ----------
 const PROFILE = {
-  // Orilla (24)
+  // Orilla (12)
   anchoa:    { silverBand: true, eyeTone: 'silver' },
   sargo:     { deep: true, bars: 6, tailBand: true },
   lubina:    { doubleDorsal: true, eyeTone: 'gold', blueBack: 0.14 },
   caballa:   { stripes: true, finlets: true, tail: 'luna', blueBack: 0.25 },
   salmonete: { barbels: 2, blunt: true, doubleDorsal: true, redFlush: 0.22 },
-  sardina:   { silverBand: true, blueBack: 0.2, eyeTone: 'silver' },
-  boga:      { silverBand: true, sideStripes: true },
   platija:   { flatfish: true },
   faneca:    { barbels: 3, shoulderSpot: true, tailBand: true, deep: true },
   aguja:     { bill: 0.92, silverBand: true, blueBack: 0.22 },
   corvina:   { hump: 0.36, doubleDorsal: true, eyeTone: 'gold' },
   escorpion: { tail: 'fan', spines: true, bigPec: true, spots: true, redFlush: 0.2 },
-  pezarana:  { tail: 'fan', spines: true, jaw: true, eyeTone: 'gold' },
   raya:      { ray: true },
-  mujol:     { blunt: true, doubleDorsal: true, sideStripes: true },
-  chopa:     { sideStripes: true, deep: true, goldStripes: true },
-  doncella:  { tail: 'fan', ribbonDorsal: true, redFlush: 0.2, blueBack: 0.24 },
-  herrera:   { bars: 7, tailSpot: 0xf2c84b },
-  pejerrey:  { silverBand: true, doubleDorsal: true, blueBack: 0.18 },
-  ballesta:  { tail: 'fan', trigger: true, deep: true, eyeTone: 'gold' },
-  palometa:  { deep: true, tail: 'luna', silverBand: true },
-  anjova:    { jaw: true, doubleDorsal: true, eyeTone: 'gold' },
-  espoton:   { jaw: true, silverBand: true, doubleDorsal: true, eyeTone: 'gold' },
   denton:    { hump: 0.34, jaw: true, deep: true, eyeTone: 'gold', blueBack: 0.16 },
-  // Mar Abierto (24)
+  // Mar Abierto (12)
   melva:     { tail: 'luna', finlets: true, stripes: true, blueBack: 0.24 },
   lampuga:   { crest: true, ribbonDorsal: true, ribbonAnal: true, blueBack: 0.32, eyeTone: 'gold' },
   jurel:     { doubleDorsal: true, finlets: true, shoulderSpot: true, scutes: true },
@@ -160,21 +148,9 @@ const PROFILE = {
   congrio:   { eel: true },
   calamar:   { squid: true },
   bacalao:   { barbels: 1, blunt: true, doubleDorsal: true, spots: true },
-  sierra:    { shark: true, saw: true },
   barracuda: { jaw: true, bars: 7, doubleDorsal: true, eyeTone: 'gold' },
-  serviola:  { hump: 0.32, eyeStripe: true, yellowTail: true, tail: 'luna' },
   emperador: { eel: true, crestFin: true, silverBand: true },
   pezvela:   { tail: 'luna', sail: 1.75, spear: true, blueBack: 0.38, finlets: true },
-  pampano:   { deep: true, tail: 'luna', silverBand: true },
-  breca:     { deep: true, redFlush: 0.22, bigEye: true },
-  besugo:    { deep: true, shoulderSpot: true, redFlush: 0.18, bigEye: true },
-  chicharro: { doubleDorsal: true, finlets: true, shoulderSpot: true, scutes: true },
-  pargo:     { deep: true, hump: 0.3, redFlush: 0.26, eyeTone: 'gold' },
-  sama:      { deep: true, hump: 0.28, redFlush: 0.2 },
-  gallineta: { tail: 'round', spines: true, bigPec: true, spots: true, redFlush: 0.25 },
-  alfonsino: { bigEye: true, deep: true, redFlush: 0.3, eyeTone: 'crystal' },
-  morena:    { eel: true, spots: true, noPecs: true, fangs: true, eyeTone: 'gold' },
-  gatuzo:    { shark: true, spots: true },
   // Abismo (11)
   abadejo:   { doubleDorsal: true, blunt: true, jaw: true },
   granadero: { rattail: true, bigEye: true, blunt: true, noTail: true, eyeTone: 'crystal' },

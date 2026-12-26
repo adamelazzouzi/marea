@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD } from '../config.js';
 import { paint, box, cyl } from '../geometry.js';
+import { getPBR } from '../materials.js';
 import { PIER, CAMPFIRE, MIRADOR, WOOD, WOOD_D, POST, groundAt } from './terrain.js';
 
 const IRON = 0x34383d;
@@ -302,28 +303,85 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
     parts.push(paint(leg, IRON));
   }
   cyl(parts, 0.012, 0.012, 0.55, IRON, fx, fg + 0.98, fz, 4);
-  const kettle = new THREE.SphereGeometry(0.16, 8, 6);
-  kettle.scale(1, 0.82, 1);
-  kettle.translate(fx, fg + 0.64, fz);
-  parts.push(paint(kettle, IRON));
+  // Caldero con hierro PBR para reflejar la luz del fuego
+  const pbr = getPBR().materials;
+  const kettleMesh = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 8), pbr.iron);
+  kettleMesh.scale.set(1, 0.84, 1);
+  kettleMesh.position.set(fx, fg + 0.64, fz);
+  kettleMesh.castShadow = true;
+  scene.add(kettleMesh);
 
-  // ascuas y llamas animadas (island.update las hace palpitar)
-  const emberMat = new THREE.MeshLambertMaterial({ color: 0x3b1c10, emissive: 0xff5a1f, emissiveIntensity: 1.4 });
-  const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 9), emberMat);
+  // Ascuas y llamas volumétricas con shader animado (sin conos rígidos)
+  const emberMat = new THREE.MeshStandardMaterial({
+    color: 0x3b1c10,
+    emissive: 0xff5a1f,
+    emissiveIntensity: 1.4,
+    roughness: 0.9,
+    metalness: 0.0,
+  });
+  emberMat.userData.still = true;
+  const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.065, 12), emberMat);
   embers.position.set(fx, fg + 0.075, fz);
   scene.add(embers);
 
+  const flameUniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
+  const flameMat = new THREE.ShaderMaterial({
+    uniforms: flameUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float sway = sin(uTime * 7.2 + position.y * 6.5) * 0.05 * uv.y * uv.y;
+        p.x += sway;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uNight;
+      varying vec2 vUv;
+      float fh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float fn(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x),
+                   mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        float x = (vUv.x - 0.5) * 2.0;
+        float y = vUv.y;
+        float n = fn(vec2(x * 2.8, y * 4.5 - uTime * 5.2)) * 0.6
+                + fn(vec2(x * 5.6 + 2.1, y * 8.0 - uTime * 8.8)) * 0.4;
+        float taper = mix(1.0, 0.14, pow(y, 1.25));
+        float shape = (1.0 - abs(x) / max(taper, 0.05)) - (1.0 - n) * (0.28 + 0.55 * y);
+        float alpha = smoothstep(0.05, 0.42, shape) * smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.75, 1.0, y));
+        if (alpha <= 0.01) discard;
+        vec3 base = vec3(1.0, 0.28, 0.06);
+        vec3 mid = vec3(1.0, 0.66, 0.14);
+        vec3 core = vec3(1.0, 0.96, 0.72);
+        vec3 col = mix(base, mid, smoothstep(0.0, 0.45, shape + (1.0 - y) * 0.25));
+        col = mix(col, core, smoothstep(0.45, 0.85, shape * (1.0 - y * 0.5)));
+        float boost = 0.85 + 0.55 * uNight;
+        gl_FragColor = vec4(col * boost, alpha * 0.92);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
   const flameGroup = new THREE.Group();
-  flameGroup.position.set(fx, fg + 0.12, fz);
-  const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 6), new THREE.MeshBasicMaterial({ color: 0xff6b22 }));
-  f1.position.set(0, 0.28, 0);
-  const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.44, 5), new THREE.MeshBasicMaterial({ color: 0xffa630 }));
-  f2.position.set(0.05, 0.22, -0.04);
-  f2.rotation.z = -0.18;
-  const f3 = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.30, 5), new THREE.MeshBasicMaterial({ color: 0xffe885 }));
-  f3.position.set(-0.04, 0.16, 0.03);
-  f3.rotation.z = 0.14;
-  flameGroup.add(f1, f2, f3);
+  flameGroup.position.set(fx, fg + 0.09, fz);
+  const fGeo = new THREE.PlaneGeometry(0.68, 0.78, 4, 8);
+  fGeo.translate(0, 0.36, 0);
+  for (let i = 0; i < 3; i++) {
+    const plane = new THREE.Mesh(fGeo, flameMat);
+    plane.rotation.y = (i / 3) * Math.PI;
+    plane.renderOrder = 4;
+    flameGroup.add(plane);
+  }
   scene.add(flameGroup);
 
   const campfireLight = new THREE.PointLight(0xff8e3c, 0, 12, 2);
@@ -433,5 +491,5 @@ export function createProps(scene, { parts, circles, boxes, addShadow }) {
     { x: fx, y: fg + 0.92, z: fz, scale: 0.72, phase: 0.45 },
   ];
 
-  return { chairRod, pathLampMat, campfireLight, flameGroup, emberMat, smokeOrigins };
+  return { chairRod, pathLampMat, campfireLight, flameGroup, flameUniforms, emberMat, smokeOrigins };
 }

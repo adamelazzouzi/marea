@@ -161,9 +161,7 @@
   background:
     radial-gradient(120% 80% at 50% 0%, rgba(216, 176, 106, .18), transparent 60%),
     radial-gradient(100% 70% at 20% 100%, rgba(62, 230, 168, .12), transparent 60%),
-    rgba(4, 9, 16, .88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+    rgba(4, 9, 16, .94);
 }
 #ending.on { display: flex; }
 .end-card {
@@ -228,9 +226,7 @@
   color: var(--ink);
   padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 500;
   max-width: 90vw; text-align: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 14px 38px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 245, 214, .08);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .54), inset 0 1px 0 rgba(255, 245, 214, .09);
   opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }

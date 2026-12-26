@@ -128,7 +128,7 @@ export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
   function buy(arr, key, label, stat) {
     const next = arr[game[key]];
     if (!next) return;
-    if (next.level >= ABYSS_TIER && !game.abyssUnlocked) { audio.play('deny'); toast('Ese nivel es del Abismo: duerme tras completar Mar Abierto', 'bad'); return; }
+    if (next.level >= ABYSS_TIER && !game.abyssUnlocked) { audio.play('deny'); toast('Ese nivel es del Abismo: habla con Tomás en el faro tras completar Mar Abierto', 'bad'); return; }
     if (next.level >= MAR_TIER && !game.boatUnlocked) { audio.play('deny'); toast('Ese nivel es del Mar: primero la barca', 'bad'); return; }
     if (game.coins < next.price) { audio.play('deny'); toast(`No tienes monedas para mejorar: ${label}`, 'bad'); return; }
     game.coins -= next.price;

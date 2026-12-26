@@ -128,14 +128,13 @@ export function createIsland(scene, camera) {
 
   createTerrain(scene);
   const { windowMat, lanternMat, hutLight } = createHut(scene, ctx);
-  const { chairRod, pathLampMat, campfireLight, flameGroup, emberMat, smokeOrigins } = createProps(scene, ctx);
-  createVegetation(ctx);
+  const { chairRod, pathLampMat, campfireLight, flameGroup, flameUniforms, emberMat, smokeOrigins } = createProps(scene, ctx);
+  createVegetation(ctx, scene);
 
-  // OPTIMIZACIÓN: Phong mate en vez de Standard para toda la isla fusionada.
-  const staticMesh = new THREE.Mesh(
-    mergeGeometries(parts, false),
-    new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 })
-  );
+  // OPTIMIZACIÓN: Phong mate con grano procedural (sin balanceo por viento) para madera, piedra y corteza.
+  const staticMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 });
+  staticMat.userData.grain = true;
+  const staticMesh = new THREE.Mesh(mergeGeometries(parts, false), staticMat);
   scene.add(staticMesh);
 
   // Color 0x081420 requerido por scene/detail.js para ocultar sombras falsas cuando hay sombra real
@@ -146,22 +145,33 @@ export function createIsland(scene, camera) {
   shadowMesh.renderOrder = 1;
   scene.add(shadowMesh);
 
-  // ---------- Humo suave de la chimenea y la hoguera ----------
-  const smokeGeo = new THREE.CircleGeometry(0.32, 8);
+  // ---------- Humo suave radial de la chimenea y la hoguera ----------
+  const smokeCanvas = document.createElement('canvas');
+  smokeCanvas.width = 64; smokeCanvas.height = 64;
+  const sCtx = smokeCanvas.getContext('2d');
+  const sGrad = sCtx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  sGrad.addColorStop(0.0, 'rgba(225,228,234,0.85)');
+  sGrad.addColorStop(0.5, 'rgba(210,215,224,0.38)');
+  sGrad.addColorStop(1.0, 'rgba(200,206,216,0)');
+  sCtx.fillStyle = sGrad;
+  sCtx.fillRect(0, 0, 64, 64);
+  const smokeTex = new THREE.CanvasTexture(smokeCanvas);
+  smokeTex.colorSpace = THREE.SRGBColorSpace;
+  const smokeGeo = new THREE.PlaneGeometry(0.95, 0.95);
   const smokePuffs = [];
   for (const origin of smokeOrigins) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xd8dde4,
+        map: smokeTex,
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.24,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(smokeGeo, mat);
       mesh.renderOrder = 3;
       scene.add(mesh);
-      smokePuffs.push({ mesh, mat, origin, offset: i / 3 });
+      smokePuffs.push({ mesh, mat, origin, offset: i / 4 });
     }
   }
 
@@ -203,15 +213,16 @@ export function createIsland(scene, camera) {
       pathLampMat.emissiveIntensity = lamp * 0.85 * flicker;
       hutLight.intensity = (0.12 + night * 1.5) * flicker;
 
-      // animación de la hoguera
+      // animación de la hoguera volumétrica
       emberMat.emissiveIntensity = (0.95 + night * 1.1) * fireFlick;
       campfireLight.intensity = (0.45 + night * 2.4) * fireFlick;
+      flameUniforms.uTime.value = t;
+      flameUniforms.uNight.value = night;
       flameGroup.scale.set(
-        0.92 + Math.sin(t * 10.3) * 0.08,
-        0.88 + Math.sin(t * 13.7) * 0.18 + Math.sin(t * 29.0) * 0.06,
-        0.92 + Math.cos(t * 9.4) * 0.08
+        0.95 + Math.sin(t * 9.3) * 0.05,
+        0.92 + Math.sin(t * 11.7) * 0.1 + Math.sin(t * 23.0) * 0.04,
+        0.95 + Math.cos(t * 8.4) * 0.05
       );
-      flameGroup.rotation.y = Math.sin(t * 2.1) * 0.25;
 
       // humo ascendente con deriva de brisa
       for (const s of smokePuffs) {

@@ -744,6 +744,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
 
       let maxInterest = 0;
       let struckNow = false;
+      if (isCave) orbitAngle += dt * 0.42;
       for (const f of fish) {
         if (!f.mesh.visible) continue;
         _prev.copy(f.pos);
@@ -760,7 +761,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S 
           if (d < (isCave ? 0.95 : 0.65) || f.dartT > 0.72) struckNow = true;
         } else {
           if (isCave && f.interest <= 0.35) {
-            orbitAngle += dt * 0.42;
             const orbitR = areaRadius * 0.56;
             _back.set(
               center.x + Math.cos(orbitAngle) * orbitR - f.pos.x,

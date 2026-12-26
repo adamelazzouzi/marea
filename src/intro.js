@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const INTRO_DURATION = 38.4;   // Duración total de la intro (segundos)
 const INTRO_START_SEC = 0;     // Segundo inicial de audio/musica-intro.ogg
 const MUSIC_FADE_IN = 2.4;     // Fade-in de musica-intro.ogg
-const MUSIC_FADE_OUT = 3.5;    // Fade-out hacia musica-juego.ogg antes de acabar
+const MUSIC_FADE_OUT = 3.5;    // Fade-out hacia el ambiente costero procedural antes de acabar
 const SKIP_SHOW_AT = 1.4;      // Cuándo aparece el botón discreto "Saltar"
 
 const CSS = `
@@ -277,9 +277,9 @@ export function createIntro({ camera, music }) {
     let last = performance.now();
     let alpha = 1;
     const step = (now) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
+      const dt = Math.min((now - last) / 1000, 0.12);
       last = now;
-      alpha -= dt / 0.85;
+      alpha -= dt / 0.7;
       if (alpha <= 0) {
         fadeEl.style.opacity = '0';
         root.classList.remove('open');
@@ -304,7 +304,7 @@ export function createIntro({ camera, music }) {
     fadeEl.style.opacity = '1';
     if (!musicHandedOff) {
       musicHandedOff = true;
-      music?.set('game', 2.4, 2.2);
+      music?.set('none', 0, 2.2);
     }
     const cb = onDoneCb;
     onDoneCb = null;
@@ -313,14 +313,15 @@ export function createIntro({ camera, music }) {
   }
 
   function skip() {
-    if (!active || skipping) return;
+    if (!active) return;
+    if (skipping) { finish(); return; }
     skipping = true;
     skipT = 0;
     skipFromFade = parseFloat(fadeEl.style.opacity) || 0;
     skipBtn.classList.remove('show');
     if (!musicHandedOff) {
       musicHandedOff = true;
-      music?.set('game', 2.2, 1.4);
+      music?.set('none', 0, 1.4);
     }
   }
 
@@ -359,7 +360,7 @@ export function createIntro({ camera, music }) {
 
     if (skipping) {
       skipT += dt;
-      const k = clamp01(skipT / 0.45);
+      const k = clamp01(skipT / 0.25);
       fadeEl.style.opacity = String(skipFromFade + (1 - skipFromFade) * smoother(k));
       stageEl.style.opacity = String(1 - k);
       abyssFactor *= (1 - k);
@@ -372,7 +373,7 @@ export function createIntro({ camera, music }) {
 
     if (!musicHandedOff && elapsed >= INTRO_DURATION - MUSIC_FADE_OUT) {
       musicHandedOff = true;
-      music?.set?.('game', 3.0, MUSIC_FADE_OUT);
+      music?.set?.('none', 0, MUSIC_FADE_OUT);
     }
 
     let idx = SHOTS.length - 1;

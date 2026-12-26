@@ -137,7 +137,7 @@ export const RIGS = [
       como: 'Lanza y deja que el plomo baje el cebo hasta el lecho. En el agua verás una veleta oscura que flota muy baja: es tu único aviso.',
       senal: 'Los peces dan toquecitos: la veleta tiembla suavemente. Cuando pican DE VERDAD, la veleta se hunde del todo.',
       consejo: 'Aguanta los temblores. Si clavas en un toque falso, espantas al pez. Espera el hundimiento y entonces clava.',
-      peces: 'Los que viven en el lecho: platija, herrera, congrio, raya, calamar, morena…'
+      peces: 'Los que viven en el lecho: platija, salmonete, faneca, congrio, raya, calamar…'
     } },
   { id: 'bolla', name: 'Bolla', icon: '🔴', key: '2',
     desc: 'Corcho flotando. Cuando se hunda, clava.',
@@ -145,7 +145,7 @@ export const RIGS = [
       como: 'Lanza y vigila el corcho rojo y blanco flotando sobre la ola. Es el aparejo de toda la vida.',
       senal: 'El corcho da toquecitos falsos y se hunde del todo cuando el pez se lo lleva.',
       consejo: 'Clava en cuanto el corcho se hunda con decisión. Si dudas, el pez lo suelta.',
-      peces: 'Media agua y superficie: anchoa, sargo, lubina, dorada, jurel, pargo…'
+      peces: 'Media agua y superficie: anchoa, sargo, lubina, caballa, dorada, jurel…'
     } },
   { id: 'senuelo', name: 'Señuelo', icon: '🥄', key: '3',
     desc: 'Vista cenital: mueve la cucharilla, acércala a las sombras y sacude.',
@@ -153,7 +153,7 @@ export const RIGS = [
       como: 'Lanza y la cámara sube a una vista casi cenital de la zona. El puntero mueve la cucharilla por el agua; las sombras de los peces deambulan.',
       senal: 'Si te acercas MOVIDO a una sombra, se interesa y la barra sube. Un clic sacude el señuelo y dispara el interés.',
       consejo: 'Nada cerca de una sombra, sacude con clic, y cuando se lance a por él la cámara vuelve: clava rápido.',
-      peces: 'Depredadores y cazadores: aguja, espetón, barracuda, pez vela, marlín, tiburón…'
+      peces: 'Depredadores y cazadores: aguja, dentón, barracuda, pez vela, marlín, tiburón…'
     } },
 ];
 export const rigById = (id) => RIGS.find((r) => r.id === id) ?? RIGS[1];
@@ -196,34 +196,34 @@ export const ABYSS_TIER = 7;
 // ---------- Cebos ----------
 export const BAITS = [
   { id: 'pan',         name: 'Pan',              icon: '🍞', cost: 0,  reqRod: 1, biteMul: 1.00, rareMul: 1.0, rigs: ['bolla'],
-    favours: ['anchoa', 'sargo', 'sardina', 'caballa', 'mujol', 'chopa'],
+    favours: ['anchoa', 'sargo', 'caballa'],
     desc: 'Gratis y siempre disponible. Lo básico de la orilla.' },
   { id: 'lombriz',     name: 'Lombriz',          icon: '🪱', cost: 3,  reqRod: 1, biteMul: 0.82, rareMul: 1.4, rigs: ['bolla', 'fondo'],
-    favours: ['lubina', 'platija', 'escorpion', 'faneca', 'boga', 'herrera', 'doncella'],
+    favours: ['lubina', 'platija', 'escorpion', 'faneca'],
     desc: 'El clásico de la cala. Con ella se cierra casi toda la orilla.' },
   { id: 'mejillon',    name: 'Mejillón',         icon: '🐚', cost: 4,  reqRod: 1, biteMul: 0.90, rareMul: 1.2, rigs: ['fondo'],
-    favours: ['salmonete', 'faneca', 'herrera'],
+    favours: ['salmonete', 'faneca'],
     desc: 'Carne de roca para los que hozcan en el lecho.' },
   { id: 'cangrejo',    name: 'Cangrejo',         icon: '🦀', cost: 7,  reqRod: 2, biteMul: 0.85, rareMul: 1.5, rigs: ['fondo'],
     favours: ['platija', 'corvina', 'escorpion', 'raya'],
     desc: 'Caparazón duro: los planos y las rayas no se resisten.' },
   { id: 'gamba',       name: 'Gamba',            icon: '🦐', cost: 10, reqRod: 2, biteMul: 0.75, rareMul: 1.9, rigs: ['bolla', 'fondo'],
-    favours: ['congrio', 'jurel', 'dorada', 'pampano', 'breca', 'besugo', 'chicharro', 'pargo', 'sama', 'gallineta'],
+    favours: ['congrio', 'jurel', 'dorada'],
     desc: 'La llave de los medianos del mar abierto.' },
   { id: 'sardina',     name: 'Trozo de sardina', icon: '🐟', cost: 8,  reqRod: 2, biteMul: 0.80, rareMul: 1.7, rigs: ['fondo'],
-    favours: ['congrio', 'corvina', 'pezarana', 'raya', 'bacalao', 'alfonsino', 'morena', 'gatuzo'],
+    favours: ['congrio', 'corvina', 'raya', 'bacalao', 'calamar', 'emperador'],
     desc: 'Sangre y escama: lo que huele en el fondo atrae a los grandes.' },
   { id: 'cucharilla',  name: 'Cucharilla',       icon: '🥄', cost: 9,  reqRod: 2, biteMul: 0.70, rareMul: 1.8, rigs: ['senuelo'],
-    favours: ['melva', 'lampuga', 'aguja', 'sierra', 'pejerrey', 'ballesta', 'palometa', 'anjova', 'espoton'],
+    favours: ['melva', 'lampuga', 'aguja', 'pezvuelo'],
     desc: 'Brilla y vibra al moverla. Los cazadores la confunden con presa.' },
   { id: 'vinilo',      name: 'Pez vinilo',       icon: '🪝', cost: 14, reqRod: 3, biteMul: 0.65, rareMul: 2.2, rigs: ['senuelo'],
-    favours: ['barracuda', 'serviola', 'bonito', 'atun', 'espoton', 'denton'],
+    favours: ['barracuda', 'bonito', 'atun', 'denton'],
     desc: 'Imita un pez herido. Irresistible para los depredadores.' },
   { id: 'popper',      name: 'Popper',           icon: '🐦', cost: 16, reqRod: 3, biteMul: 0.60, rareMul: 2.4, rigs: ['senuelo'],
     favours: ['pezvuelo', 'pezvela', 'lampuga'],
     desc: 'Golpea la superficie y escupe agua. Solo lo atacan los que cazan arriba.' },
   { id: 'luminoso',    name: 'Señuelo luminoso', icon: '💡', cost: 20, reqRod: 3, biteMul: 0.60, rareMul: 2.6, rigs: ['senuelo', 'fondo'],
-    favours: ['calamar', 'emperador', 'rape', 'granadero', 'quimera', 'gatuzo', 'abadejo', 'mero'],
+    favours: ['calamar', 'emperador', 'rape', 'granadero', 'quimera', 'abadejo', 'mero'],
     legend: true,
     desc: 'Brilla en la oscuridad. Abre paso a las especies del fondo… y al Abismo.' },
   { id: 'calamar_lum', name: 'Calamar biolum.',  icon: '🦑', cost: 30, reqRod: 6, reqZone: 'abismo', biteMul: 0.56, rareMul: 2.9, rigs: ['fondo'],

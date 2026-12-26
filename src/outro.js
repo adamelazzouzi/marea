@@ -19,12 +19,16 @@ function fmtTime(sec) {
 }
 
 const SHOTS = [
-  // El jugador y Tomás el farero sentados juntos junto a la hoguera mirando al atardecer
-  { start: 0,  end: 6,  from: [-5.1, 2.45, 22.6], to: [-5.3, 2.30, 21.8], lookFrom: [-5.2, 1.35, 14.0], lookTo: [-5.2, 1.40, 12.0], fadeIn: 1.0, fadeOut: 0.45 },
-  { start: 6,  end: 12, from: [-8.2, 2.35, 20.6], to: [-7.0, 2.15, 21.6], lookFrom: [-5.2, 1.35, 17.2], lookTo: [-5.2, 1.35, 16.0], fadeIn: 0.45, fadeOut: 0.45 },
-  { start: 12, end: 18, from: [-2.4, 2.40, 21.2], to: [-3.8, 2.25, 22.4], lookFrom: [-5.5, 1.35, 17.6], lookTo: [-5.2, 1.40, 15.0], fadeIn: 0.45, fadeOut: 0.45 },
-  { start: 18, end: 24, from: [-5.2, 2.65, 23.4], to: [-5.2, 4.20, 26.8], lookFrom: [-5.2, 1.45, 15.5], lookTo: [-5.0, 1.55, 8.0],  fadeIn: 0.45, fadeOut: 0.55 },
-  { start: 24, end: 30, from: [-5.2, 4.20, 26.8], to: [-2.0, 6.20, 31.0], lookFrom: [-5.0, 1.55, 8.0],  lookTo: [-4.0, 1.80, -8.0], fadeIn: 0.55, fadeOut: 1.2 },
+  // 1. La choza, el muelle y la barca amarrada bajo el sol dorado
+  { start: 0,  end: 6,  from: [14.5, 5.2, 22.0],  to: [6.0, 3.6, 15.5],    lookFrom: [0.0, 1.6, 4.0],    lookTo: [-2.0, 1.2, -3.0],   fadeIn: 1.0, fadeOut: 0.5 },
+  // 2. El faro de Tomás y su pesquero junto al muelle de piedra
+  { start: 6,  end: 12, from: [-10.5, 5.6, -11.5], to: [-20.0, 4.2, -14.5], lookFrom: [-24.0, 4.4, -30.0], lookTo: [-22.5, 2.2, -25.0], fadeIn: 0.5, fadeOut: 0.5 },
+  // 3. El canal de farolillos hacia el Gran Arco y mar abierto
+  { start: 12, end: 18, from: [-4.0, 8.2, -46.0], to: [0.0, 9.8, -88.0],   lookFrom: [0.0, 2.6, -108.0], lookTo: [0.0, 2.8, -142.0],  fadeIn: 0.5, fadeOut: 0.5 },
+  // 4. Panorámica sobre la cuenca abisal regresando hacia la silueta de la isla
+  { start: 18, end: 24, from: [-19.0, 13.5, -118.0], to: [17.0, 15.5, -72.0], lookFrom: [0.0, 2.0, -10.0], lookTo: [-4.0, 2.0, 12.0],   fadeIn: 0.5, fadeOut: 0.55 },
+  // 5. Final íntimo junto a la hoguera con Tomás mirando al atardecer
+  { start: 24, end: 30, from: [-5.1, 2.45, 22.6], to: [-4.8, 3.4, 25.6],   lookFrom: [-5.2, 1.35, 16.8], lookTo: [-5.2, 1.45, 12.0],  fadeIn: 0.55, fadeOut: 1.2 },
 ];
 
 export function createOutro({ app, camera, onDone }) {

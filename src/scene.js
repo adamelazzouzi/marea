@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { QUALITY, DEFAULT_QUALITY, RENDER } from './config.js';
+import { initPBR } from './materials.js';
 import { createSky } from './scene/sky.js';
 import { createWorld } from './scene/world.js';
 import { createLights } from './scene/lights.js';
@@ -9,18 +15,42 @@ import { applyDetail, wind } from './scene/detail.js';
 // Objetivo fijo de 60 FPS, sea cual sea la frecuencia de la pantalla
 const FRAME_MS = 1000 / 60;
 
+function detectSoftwareGl() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const str = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /(swiftshader|llvmpipe|softpipe|software|basic render)/i.test(str);
+  } catch {
+    return false;
+  }
+}
+
 export function createStage(canvas) {
+  const isSoftwareGl = detectSoftwareGl();
   const renderer = new THREE.WebGLRenderer({
-    canvas, antialias: true, stencil: false, powerPreference: 'high-performance',
+    canvas, antialias: !isSoftwareGl, stencil: false, powerPreference: 'high-performance',
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = !isSoftwareGl;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;   // se refresca cada 3 frames
+
+  // Inicializa la biblioteca PBR compartida usando el anisotrópico real del hardware
+  initPBR(renderer, isSoftwareGl);
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xc97a6a, 95, 250);
+
+  // Entorno IBL real (RoomEnvironment) para reflejos naturales en latón, hierro y cristal
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.55;
+  pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 750);
   camera.rotation.order = 'YXZ';
@@ -29,14 +59,13 @@ export function createStage(canvas) {
   scene.add(camera);
 
   // ---------- Luces ----------
-  const hemi = new THREE.HemisphereLight(0x7a9ac8, 0x16222e, 1.0);
+  const hemi = new THREE.HemisphereLight(0x7a9ac8, 0x16222e, 0.95);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb070, 2.4);
+  const sun = new THREE.DirectionalLight(0xffb070, 2.35);
   sun.position.set(-32, 14, -90);
-  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 180 });
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.05;
-  // El área de sombras se centra entre el muelle y el fondo de la isla
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 185 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
   sun.target.position.set(0, 0, 18);
   scene.add(sun, sun.target);
 
@@ -47,10 +76,27 @@ export function createStage(canvas) {
   const boat = createBoat(scene);
   const lampLevel = { value: 1.8 };
 
+  // ---------- Post-procesado selectivo (solo GPU real y calidad media/alta) ----------
+  let composer = null;
+  let bloomPass = null;
+  let postEnabled = false;
+  if (!isSoftwareGl) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.16, 0.3, 0.94,
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
+
   // ---------- Calidad, tamaño y resolución adaptable ----------
   let current = QUALITY[DEFAULT_QUALITY];
-  let shadowSize = 1024;
+  let qualityName = DEFAULT_QUALITY;
+  let shadowSize = isSoftwareGl ? 0 : 1024;
   let fakes = null;
+  let compiled = false;
   let frame = 0;
   let scale = 1;
   let cool = 0;
@@ -58,10 +104,32 @@ export function createStage(canvas) {
   let frames = 0;
   let lastNow = performance.now();
 
+  function syncPost() {
+    if (!composer || !bloomPass) { postEnabled = false; return; }
+    if (qualityName === 'high') {
+      postEnabled = true;
+      bloomPass.strength = 0.24;
+      bloomPass.radius = 0.36;
+      bloomPass.threshold = 0.92;
+    } else if (qualityName === 'medium') {
+      postEnabled = true;
+      bloomPass.strength = 0.14;
+      bloomPass.radius = 0.28;
+      bloomPass.threshold = 0.95;
+    } else {
+      postEnabled = false;
+    }
+  }
+  syncPost();
+
   function resize() {
-    const pr = Math.min(window.devicePixelRatio || 1, current.pixelRatio) * scale;
+    const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, current.pixelRatio) * scale;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
+    if (composer) {
+      composer.setPixelRatio(pr);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    }
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -106,7 +174,7 @@ export function createStage(canvas) {
   }
 
   return {
-    renderer, scene, camera, boat,
+    renderer, scene, camera, boat, isSoftwareGl,
     parts: {
       skyUniforms, sun, hemi, lampMat, lightLampMat, lampLevel,
       glowPierMat: glowPier.material,
@@ -115,8 +183,10 @@ export function createStage(canvas) {
     },
     getScale() { return scale; },
     setQuality(name) {
-      current = QUALITY[name] ?? QUALITY[DEFAULT_QUALITY];
-      shadowSize = { low: 0, high: 2048 }[name] ?? 1024;
+      qualityName = QUALITY[name] ? name : DEFAULT_QUALITY;
+      current = QUALITY[qualityName];
+      shadowSize = isSoftwareGl ? 0 : ({ low: 0, high: 2048 }[qualityName] ?? 1024);
+      syncPost();
       applyShadows();
       scale = 1;
       cool = 1.2;
@@ -126,10 +196,43 @@ export function createStage(canvas) {
       resize();
       return current;
     },
+    render() {
+      if (postEnabled && composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
+    },
+    afterDraw(cb) {
+      const gl = renderer.getContext();
+      if (!gl?.fenceSync) {
+        window.setTimeout(() => requestAnimationFrame(cb), 80);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          window.setTimeout(cb, 80);
+        }
+      };
+      window.setTimeout(poll, 5);
+    },
     update(dt, t) {
       govern(dt);
       // En el primer frame la isla ya está montada
-      if (!fakes) { fakes = applyDetail(scene, camera); applyShadows(); }
+      if (!fakes) {
+        fakes = applyDetail(scene, camera);
+        applyShadows();
+        if (!compiled && !isSoftwareGl) {
+          compiled = true;
+          renderer.compile(scene, camera);
+        }
+      }
       wind.value = t;
       if (frame++ % 3 === 0) renderer.shadowMap.needsUpdate = true;
       for (const c of clouds) {

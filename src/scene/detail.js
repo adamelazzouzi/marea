@@ -1,4 +1,4 @@
-// ---------- Sombras, grano procedural y viento ----------
+// ---------- Sombras, grano procedural y viento explícito ----------
 export const wind = { value: 0 };
 
 const NOISE = `
@@ -11,31 +11,33 @@ float dn(vec3 p){
 }
 `;
 
-function patch(mat, sway) {
+function patch(mat, { sway, grain }) {
   const prev = mat.onBeforeCompile.bind(mat);
-  const key = `detail-${sway}-${mat.onBeforeCompile.toString()}`;
+  const key = `detail-${sway}-${grain}-${mat.onBeforeCompile.toString()}`;
   mat.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
     shader.uniforms.uWind = wind;
     const move = sway ? `
-      #ifdef USE_COLOR
-      if (color.g > color.r * 1.2 && color.g > color.b * 1.2) {
-        transformed.x += sin(uWind * 1.7 + position.x * 0.9 + position.z * 0.7) * 0.035;
-        transformed.z += cos(uWind * 1.3 + position.z * 1.1) * 0.025;
-      }
-      #endif` : '';
+      {
+        float h = clamp(position.y, 0.0, 1.5);
+        float w = sin(uWind * 1.65 + position.x * 0.9 + position.z * 0.7) * 0.035;
+        transformed.x += w * (0.35 + h * 0.65);
+        transformed.z += cos(uWind * 1.25 + position.z * 1.1) * 0.025 * (0.35 + h * 0.65);
+      }` : '';
     shader.vertexShader = 'uniform float uWind;\nvarying vec3 vDet;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vDet = position;${move}`);
-    shader.fragmentShader = NOISE + shader.fragmentShader.replace('#include <color_fragment>', `
-      #include <color_fragment>
-      {
-        float near = 1.0 - smoothstep(8.0, 35.0, length(vViewPosition));
-        vec3 c = diffuseColor.rgb;
-        float grain = (dn(vDet * 2.2) - 0.5) * 0.24 + (dn(vDet * 14.0) - 0.5) * 0.22 * near;
-        if (c.r < 0.35 && c.r > c.g * 1.3 && c.g > c.b * 1.2)
-          grain += (dn(vDet * vec3(1.5, 22.0, 22.0)) - 0.5) * 0.45 * near;
-        diffuseColor.rgb *= 1.0 + grain;
-      }`);
+    if (grain) {
+      shader.fragmentShader = NOISE + shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        {
+          float near = 1.0 - smoothstep(8.0, 35.0, length(vViewPosition));
+          vec3 c = diffuseColor.rgb;
+          float g = (dn(vDet * 2.2) - 0.5) * 0.18 + (dn(vDet * 14.0) - 0.5) * 0.16 * near;
+          if (c.r < 0.35 && c.r > c.g * 1.3 && c.g > c.b * 1.2)
+            g += (dn(vDet * vec3(1.5, 22.0, 22.0)) - 0.5) * 0.32 * near;
+          diffuseColor.rgb *= 1.0 + g;
+        }`);
+    }
   };
   mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
@@ -49,16 +51,27 @@ export function applyDetail(scene, camera) {
     if (!o.isMesh) return;
     for (let p = o; p; p = p.parent) if (p === camera) return;
     const m = o.material;
+    if (!m) return;
     if (m.transparent) {
       if (m.color?.getHex() === 0x081420) fakes.push(o);
       return;
     }
-    if (!m.isMeshLambertMaterial && !m.isMeshPhongMaterial) return;
-    o.castShadow = m.emissive.getHex() === 0;
+    const isLegacy = m.isMeshLambertMaterial || m.isMeshPhongMaterial;
+    const isPbr = m.isMeshStandardMaterial || m.isMeshPhysicalMaterial;
+    if (!isLegacy && !isPbr) return;
+
+    const emissiveHex = m.emissive?.getHex?.() ?? 0;
+    if (!m.userData.noShadowCast) o.castShadow = emissiveHex === 0;
     o.receiveShadow = true;
-    if (o.isInstancedMesh || done.has(m)) return;
+
+    if (done.has(m)) return;
     done.add(m);
-    patch(m, m.isMeshPhongMaterial && m.vertexColors && !m.userData.still);
+
+    const sway = m.userData.sway === true;
+    const wantsGrain = isLegacy && !m.userData.pbr && !m.map && (m.userData.grain === true || !m.userData.still);
+    if (sway || wantsGrain) {
+      patch(m, { sway, grain: wantsGrain });
+    }
   });
   return fakes;
 }

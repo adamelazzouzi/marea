@@ -6,6 +6,7 @@ import { createBoatController } from './src/boat.js';
 import { createLampSystem } from './src/lamp.js';
 import { createDialogue } from './src/dialogue.js';
 import { createKeeperSystem } from './src/keeper.js';
+import { createTools } from './src/tools.js';
 import { createGathering } from './src/gathering.js';
 import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
@@ -72,6 +73,7 @@ app.boat = createBoatController({
   },
 });
 app.keeper = createKeeperSystem(app.stage.scene, app.stage.camera, app.stage.boat);
+app.tools = createTools(app.stage.camera);
 app.gathering = createGathering(app.stage.scene);
 app.life = createLife(app.stage.scene, app.water);
 app.particles = createParticles(app.stage.scene);
@@ -181,7 +183,7 @@ window.addEventListener('keydown', (e) => {
 }, true);
 app.ending = createEnding({
   onContinue: () => {
-    app.music.set('game');
+    app.music.set('none');
     app.ui.toast('Pesca libre: la cala sigue siendo tuya');
   },
   onRestart: () => app.newGame(),
@@ -189,12 +191,12 @@ app.ending = createEnding({
 app.menu = createMenu({
   sound: app.audio,
   onOpen: () => { app.music.set(app.started ? 'none' : 'menu'); },
-  onClose: () => { if (app.started && !app.intro?.active) app.music.set('game'); },
+  onClose: () => { if (app.started && !app.intro?.active) app.music.set('none'); },
   onContinue: () => {
     app.audio.unlock();
     app.started = true;
     app.menu.close();
-    app.music.set('game');
+    app.music.set('none');
     const lureCam = app.mode === 'fish' && app.fishing.cameraOverride;
     if (app.mode === 'sail' || (app.mode === 'fish' && (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave'))) {
       if (!lureCam) {

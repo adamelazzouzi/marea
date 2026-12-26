@@ -5,17 +5,13 @@ const CSS = `
   padding: clamp(28px, 6vh, 64px) 24px clamp(28px, 5vh, 52px);
   color: var(--ink, #eaf4f6);
   background:
-    radial-gradient(62% 52% at 50% 44%, rgba(6, 15, 25, .06) 0%, rgba(5, 13, 22, .48) 68%, rgba(3, 8, 15, .86) 100%),
-    linear-gradient(180deg, rgba(4, 10, 18, .66) 0%, rgba(4, 10, 18, .12) 40%, rgba(4, 10, 18, .18) 62%, rgba(3, 8, 15, .82) 100%);
-  backdrop-filter: blur(5px) saturate(1.08);
-  -webkit-backdrop-filter: blur(5px) saturate(1.08);
-  transition: opacity .65s cubic-bezier(.4, 0, .2, 1), backdrop-filter .9s ease, -webkit-backdrop-filter .9s ease;
+    radial-gradient(62% 52% at 50% 44%, rgba(6, 15, 25, .14) 0%, rgba(5, 13, 22, .56) 68%, rgba(3, 8, 15, .88) 100%),
+    linear-gradient(180deg, rgba(4, 10, 18, .70) 0%, rgba(4, 10, 18, .18) 40%, rgba(4, 10, 18, .22) 62%, rgba(3, 8, 15, .84) 100%);
+  transition: opacity .65s cubic-bezier(.4, 0, .2, 1);
   user-select: none;
 }
 #splash.ready {
   cursor: pointer;
-  backdrop-filter: blur(0px) saturate(1.12);
-  -webkit-backdrop-filter: blur(0px) saturate(1.12);
 }
 #splash.out {
   opacity: 0;
@@ -273,7 +269,6 @@ export function showSplash(waitFor) {
         if (finished) return;
         overlay.classList.add('ready');
         whisper.textContent = 'Haz clic o pulsa Enter · el audio se activa al entrar';
-        cta.focus?.({ preventScroll: true });
       }, 160);
     };
 
