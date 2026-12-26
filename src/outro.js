@@ -19,12 +19,12 @@ function fmtTime(sec) {
 }
 
 const SHOTS = [
-  { start: 0,  end: 5,  from: [14, 7.2, 34],    to: [8, 5.2, 26],     lookFrom: [2.5, 2.0, 14],  lookTo: [1.5, 1.8, 8],   fadeIn: 0.9, fadeOut: 0.45 },
-  { start: 5,  end: 10, from: [-10, 4.4, 14],   to: [8, 3.6, 5],      lookFrom: [1.5, 0.8, 3],   lookTo: [4, 0.8, -12],   fadeIn: 0.45, fadeOut: 0.45 },
-  { start: 10, end: 15, from: [-14, 11.5, 10],  to: [2, 8.8, -14],    lookFrom: [12, 1.5, -42],  lookTo: [12, 1.2, -56],  fadeIn: 0.45, fadeOut: 0.45 },
-  { start: 15, end: 20, from: [-4, 10.0, -34],  to: [24, 8.5, -72],   lookFrom: [14, 1.2, -108], lookTo: [22, 1.0, -148], fadeIn: 0.45, fadeOut: 0.55 },
-  { start: 20, end: 25, from: [12, 11.0, -142], to: [26, 9.5, -184],  lookFrom: [31, 2.2, -222], lookTo: [31, 2.5, -230], fadeIn: 0.55, fadeOut: 0.65 },
-  { start: 25, end: 30, from: [22, 13.0, 32],   to: [36, 26.0, 56],   lookFrom: [4, 2.5, -26],   lookTo: [2, 2.2, -20],   fadeIn: 0.65, fadeOut: 1.15 },
+  // El jugador y Tomás el farero sentados juntos junto a la hoguera mirando al atardecer
+  { start: 0,  end: 6,  from: [-5.1, 2.45, 22.6], to: [-5.3, 2.30, 21.8], lookFrom: [-5.2, 1.35, 14.0], lookTo: [-5.2, 1.40, 12.0], fadeIn: 1.0, fadeOut: 0.45 },
+  { start: 6,  end: 12, from: [-8.2, 2.35, 20.6], to: [-7.0, 2.15, 21.6], lookFrom: [-5.2, 1.35, 17.2], lookTo: [-5.2, 1.35, 16.0], fadeIn: 0.45, fadeOut: 0.45 },
+  { start: 12, end: 18, from: [-2.4, 2.40, 21.2], to: [-3.8, 2.25, 22.4], lookFrom: [-5.5, 1.35, 17.6], lookTo: [-5.2, 1.40, 15.0], fadeIn: 0.45, fadeOut: 0.45 },
+  { start: 18, end: 24, from: [-5.2, 2.65, 23.4], to: [-5.2, 4.20, 26.8], lookFrom: [-5.2, 1.45, 15.5], lookTo: [-5.0, 1.55, 8.0],  fadeIn: 0.45, fadeOut: 0.55 },
+  { start: 24, end: 30, from: [-5.2, 4.20, 26.8], to: [-2.0, 6.20, 31.0], lookFrom: [-5.0, 1.55, 8.0],  lookTo: [-4.0, 1.80, -8.0], fadeIn: 0.55, fadeOut: 1.2 },
 ];
 
 export function createOutro({ app, camera, onDone }) {
@@ -51,7 +51,7 @@ export function createOutro({ app, camera, onDone }) {
       ? `${stats.best.name} · ${stats.best.cm} cm`
       : '—';
     return [
-      `<div class="ot-eyebrow">La leyenda del farero se ha cumplido</div>
+      `<div class="ot-eyebrow">Junto al fuego y al farero</div>
        <h1 class="ot-title">MAREA</h1>`,
       `<div class="ot-rule"></div>
        <div class="ot-role">Un juego de pesca</div>
@@ -67,14 +67,9 @@ export function createOutro({ app, camera, onDone }) {
          <div><span>Rey de la Marea</span><b>${rey}</b></div>
          <div><span>Mayor captura</span><b>${best}</b></div>
        </div>`,
-      `<div class="ot-kicker">El peso de la marea</div>
-       <div class="ot-stats">
-         <div><span>Monedas reunidas</span><b>${fmt.format(stats.earned)}</b></div>
-         <div><span>Tiempo de pesca</span><b>${fmtTime(stats.playtime)}</b></div>
-       </div>`,
-      `<div class="ot-eyebrow">La cueva descansa sellada</div>
+      `<div class="ot-eyebrow">El sol cae sobre la cala</div>
        <div class="ot-final">Gracias por pescar</div>
-       <div class="ot-sign">MAREA · 60/60</div>`,
+       <div class="ot-sign">MAREA · ${stats.total}/${stats.total} · ${fmt.format(stats.earned)} monedas · ${fmtTime(stats.playtime)}</div>`,
     ];
   }
 
@@ -94,6 +89,7 @@ export function createOutro({ app, camera, onDone }) {
     stageEl.style.opacity = '0';
     fadeEl.style.opacity = '0';
     skipBtn?.classList.remove('on');
+    app.keeper?.setOutroSeated(false);
     app.daynight.setHour(savedHour);
     window.removeEventListener('keydown', onKey);
     doneCb?.();
@@ -121,10 +117,9 @@ export function createOutro({ app, camera, onDone }) {
     app.player.unlock();
     app.fishing.exit();
     app.ui.closeCollection(true);
-    app.ui.closeAudio();
-    app.ui.closeGuide();
     app.shop.close();
     app.ui.setMode('outro');
+    app.keeper?.setOutroSeated(true);
     app.music.restart('intro', 0);
     app.music.set('intro');
     app.daynight.setHour(GOLDEN_HOUR);

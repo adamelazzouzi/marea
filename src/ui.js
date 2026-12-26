@@ -1,27 +1,21 @@
-import { QUALITY, CATCHABLE_SPECIES, SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES } from './config.js';
+import { SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, TOTAL_SPECIES } from './config.js';
 import { $, fmt, pad2 } from './ui/format.js';
 import { createCollection } from './ui/collection.js';
-import { createAudioPanel } from './ui/audioPanel.js';
 import { createFishingHud } from './ui/fishingHud.js';
 import { createSailingHud } from './ui/sailingHud.js';
-import { createGuide } from './ui/guide.js';
 
 const TOAST_MS = 3400;
 
 // ---------- Interfaz ----------
 export function createUI({
-  onQuality, onSound, onCollection, onCollectionClose, onContinue, onShop, onSpeed, onMenu,
-  onMusicVolume, onSfxVolume, onRig,
+  onCollection, onCollectionClose, onContinue, onShop, onMenu, onRig,
 }) {
   const coinsEl = $('coins');
-  const statEl = $('stat-line');
-  const gearEl = $('gear-line');
   const clockEl = $('clock');
-  const speedEl = $('speed');
   const goalEl = $('goal');
+  const missionsBox = $('missions-box');
+  const missionDot = $('mission-dot');
   const saveTag = $('saveTag');
-  const fpsEl = $('fps');
-  const qualityEl = $('quality');
   const hintEl = $('hint');
   const toastEl = $('toast');
   const crosshairEl = $('crosshair');
@@ -32,39 +26,36 @@ export function createUI({
   const fadeEl = $('fade');
 
   const collection = createCollection({ onCollection, onCollectionClose });
-  const audio = createAudioPanel({ onSound, onMusicVolume, onSfxVolume });
   const fishingHud = createFishingHud({ onContinue });
   const sailingHud = createSailingHud();
-  const guide = createGuide();
 
-  qualityEl.innerHTML = Object.entries(QUALITY)
-    .map(([key, q]) => `<option value="${key}">${q.label}</option>`)
-    .join('');
-  qualityEl.addEventListener('change', () => { onQuality(qualityEl.value); qualityEl.blur(); });
-  speedEl.addEventListener('change', () => { onSpeed(speedEl.value); speedEl.blur(); });
+  let lastMissionText = '';
+  let missionInitialized = false;
+  let missionUnread = false;
 
-  const guideBtn = $('guide-btn');
-  if (guideBtn) {
-    guideBtn.addEventListener('click', () => {
-      if (guide.isOpen) {
-        guide.close();
-      } else {
-        collection.closeCollection(true);
-        audio.closeAudio();
-        guide.toggle();
-      }
-    });
+  function setMissionDot(on) {
+    missionUnread = on;
+    missionDot?.classList.toggle('on', on);
+    missionsBox?.classList.toggle('has-new', on);
   }
 
-  $('collection-btn').addEventListener('click', () => {
-    guide.close();
-    audio.closeAudio();
+  function applyMission(html, done = false, notifyKey = null) {
+    const plain = notifyKey ?? html.replace(/<[^>]+>/g, '').trim();
+    if (missionInitialized && plain !== lastMissionText) {
+      setMissionDot(true);
+    }
+    lastMissionText = plain;
+    missionInitialized = true;
+    goalEl.innerHTML = html;
+    goalEl.classList.toggle('done', done);
+  }
+
+  missionsBox?.addEventListener('click', () => {
+    if (missionUnread) setMissionDot(false);
   });
 
   $('shop-btn').addEventListener('click', () => {
     collection.closeCollection(true);
-    audio.closeAudio();
-    guide.close();
     onShop();
   });
 
@@ -125,9 +116,8 @@ export function createUI({
     fadeEl.classList.toggle('on', a > 0.01);
   }
 
-  function setObjective(html) {
-    goalEl.innerHTML = html;
-    goalEl.classList.remove('done');
+  function setObjective(html, notifyKey = null) {
+    applyMission(html, false, notifyKey);
   }
 
   function setRig(rigId) {
@@ -138,48 +128,22 @@ export function createUI({
 
   return {
     get collectionOpen() { return collection.isOpen; },
-    get audioOpen() { return audio.isOpen; },
-    get guideOpen() { return guide.isOpen; },
 
     closeCollection: collection.closeCollection,
     toggleCollection: collection.toggleCollection,
     renderCollection: collection.renderCollection,
     updateLegendChecks: collection.updateLegendChecks,
 
-    closeAudio: audio.closeAudio,
-    setSound: audio.setSound,
-    setVolumes: audio.setVolumes,
-
-    toggleGuide: guide.toggle,
-    closeGuide: guide.close,
-
     ...fishingHud,
     setSail: sailingHud.setSail,
 
     setMode, setPrompt, setResume, setCrosshair, setCine, setFade,
     setObjective, setRig,
-
-    setQualityValue(q) { qualityEl.value = q; },
-    setSpeedValue(s) { speedEl.value = s; },
-
-    setFps(n, scale = 1) {
-      fpsEl.textContent = scale < 0.999 ? `${n} FPS · ${Math.round(scale * 100)}%` : `${n} FPS`;
-    },
+    flagMissionNew() { setMissionDot(true); },
+    clearMissionNew() { setMissionDot(false); },
+    resetMissionTracker() { missionInitialized = false; lastMissionText = ''; setMissionDot(false); },
 
     setCoins(n) { coinsEl.textContent = `🪙 ${fmt.format(n)}`; },
-
-    setStats(catches, species, total = CATCHABLE_SPECIES) {
-      const hunted = Math.min(species, total);
-      statEl.innerHTML = `<b>${catches}</b> capturas · <b>${hunted}/${total}</b> especies`;
-    },
-
-    setGear({ rod, reel, line, bait }) {
-      gearEl.innerHTML =
-        `<span title="${rod.name}">🎣 Nv${rod.level}</span>` +
-        `<span title="${reel.name}">🌀 Nv${reel.level}</span>` +
-        `<span title="${line.name}">🧵 Nv${line.level}</span>` +
-        `<span title="${bait.name}">${bait.icon} ${bait.name}</span>`;
-    },
 
     setTime(hour, day, night) {
       const hh = Math.floor(hour);
@@ -191,35 +155,63 @@ export function createUI({
     },
 
     setZoneProgress(shore, sea, abyss, game, spot = 'chair') {
+      if (game.readyForOutro) {
+        applyMission(
+          '👑 <b>¡Rey de la Marea capturado!</b> Vuelve al muelle del farero y habla con <b>Tomás</b>.',
+          true,
+          'readyOutro'
+        );
+        return;
+      }
       if (game.completed) {
-        goalEl.innerHTML = '👑 <b>60/60 completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.';
-        goalEl.classList.add('done');
+        applyMission(
+          `👑 <b>${TOTAL_SPECIES}/${TOTAL_SPECIES} completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.`,
+          true,
+          'completed'
+        );
         return;
       }
       if (spot === 'cave') {
-        goalEl.innerHTML = '👑 <b>La Cueva del Rey</b> · solo señuelo';
-        goalEl.classList.remove('done');
+        applyMission('👑 <b>La Cueva del Rey</b> · solo señuelo', false, 'zone:cave');
         return;
       }
-      if (game.allDone) {
-        goalEl.innerHTML = '👑 <b>59/59 completado.</b> La Cueva del Rey está abierta al norte del Abismo.';
-        goalEl.classList.add('done');
+      if (game.caveOpened) {
+        applyMission('👑 <b>La Cueva del Rey</b> está abierta al norte del Abismo.', true, 'caveOpened');
         return;
       }
-      if (spot === 'abyss' || game.abyssUnlocked) {
-        goalEl.innerHTML = `🕳 El Abismo: <b>${abyss}/${ABYSS_SPECIES}</b> · Mar ${sea}/${SEA_SPECIES}`;
-        goalEl.classList.toggle('done', abyss >= ABYSS_SPECIES);
+      if (game.totemReceived) {
+        applyMission('✨ Llevas el <b>tótem dorado</b> · acércate a La Cueva del Rey.', true, 'totemReceived');
+        return;
+      }
+      if (game.abyssDone) {
+        applyMission(`🏮 Abismo completo (${abyss}/${ABYSS_SPECIES}) · habla con <b>Tomás</b> en el faro`, true, 'abyssDone');
+        return;
+      }
+      if (spot === 'abyss' || game.motorUnlocked || game.abyssUnlocked) {
+        applyMission(`🕳 El Abismo: <b>${abyss}/${ABYSS_SPECIES}</b> · Mar ${sea}/${SEA_SPECIES}`, abyss >= ABYSS_SPECIES, `zone:abyss:${abyss >= ABYSS_SPECIES}`);
         return;
       }
       if (game.seaDone) {
-        goalEl.innerHTML = `🌙 Mar Abierto completo (${sea}/${SEA_SPECIES}) · duerme de noche para abrir El Abismo`;
-        goalEl.classList.add('done');
+        applyMission(`🔧 Mar Abierto completo (${sea}/${SEA_SPECIES}) · ve al farero para el <b>motor</b>`, true, 'seaDone');
         return;
       }
-      goalEl.innerHTML = game.boatUnlocked
-        ? `🌊 Mar Abierto: <b>${sea}/${SEA_SPECIES}</b> · Orilla ${shore}/${SHORE_SPECIES}`
-        : `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · ${shore >= SHORE_SPECIES ? 'duerme de noche para conseguir la barca' : 'vacíala para conseguir la barca'}`;
-      goalEl.classList.toggle('done', shore >= SHORE_SPECIES && sea >= SEA_SPECIES);
+      if (game.boatUnlocked) {
+        applyMission(`🌊 Mar Abierto: <b>${sea}/${SEA_SPECIES}</b> · Orilla ${shore}/${SHORE_SPECIES}`, sea >= SEA_SPECIES, `zone:sea:${sea >= SEA_SPECIES}`);
+        return;
+      }
+      if (game.boatQuest === 'build') {
+        applyMission('🔨 ¡Materiales completos! Habla con <b>Tomás</b> en el muelle', true, 'boatBuild');
+        return;
+      }
+      if (game.boatQuest === 'gather') {
+        applyMission(`🪓 Materiales: árboles <b>${game.treesChopped}/5</b> · piedras <b>${game.rocksMined}/4</b>`, false, `boatGather:${game.treesChopped}:${game.rocksMined}`);
+        return;
+      }
+      applyMission(
+        `🏖 La Orilla: <b>${shore}/${SHORE_SPECIES}</b> · ${shore >= SHORE_SPECIES ? 'habla con Tomás en el muelle' : 'vacíala para conocer al farero'}`,
+        shore >= SHORE_SPECIES,
+        `zone:shore:${shore >= SHORE_SPECIES}`
+      );
     },
 
     setSaved() {

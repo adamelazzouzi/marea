@@ -12,7 +12,7 @@ import { bindInput } from './fishing/input.js';
 // ---------- Pesca ----------
 // idle → charge → fly → (fondo/bolla: wait | señuelo: lureView) → bite → fight → catch.
 export function createFishing({
-  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight,
+  stage, ui, audio, particles, onCatch, onDismiss, isBlocked, getGear, onCast, getHour, getCaught, getZone, isLampOn, getNight, onRigChange, isTutorial,
 }) {
   const { camera, scene } = stage;
   const S = {
@@ -43,7 +43,7 @@ export function createFishing({
   const { rod, tip, bobber, quill, lure, line, ring, dots, updateLine } = tackle;
   const env = {
     S, scene, camera, ui, audio, particles, tackle,
-    getHour, getCaught, getZone, isLampOn, getNight, onCatch, onDismiss, toIdle,
+    getHour, getCaught, getZone, isLampOn, getNight, isTutorial, onCatch, onDismiss, toIdle,
   };
   const { predict, distFromCamera, updateCharge, castSpeed } = createAim(env);
   const { land, startBite, startBiteFromLure, missed, scareFondo, updateWait } = createBite({ ...env, distFromCamera });
@@ -75,6 +75,7 @@ export function createFishing({
       ui.toast('En La Cueva del Rey solo sirve el señuelo', 'warn');
       return;
     }
+    onRigChange?.(rig.id);
     if (rig.id === S.rig) return;
     S.rig = rig.id;
     ui.setRig(rig.id);

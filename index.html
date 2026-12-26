@@ -9,47 +9,31 @@
   <link rel="stylesheet" href="./styles/hud.css" />
   <link rel="stylesheet" href="./styles/modals.css" />
   <link rel="stylesheet" href="./styles/journal.css" />
-  <link rel="stylesheet" href="./styles/guide.css" />
   <link rel="stylesheet" href="./styles/outro.css" />
   <link rel="stylesheet" href="./styles/responsive.css" />
 </head>
 <body data-mode="walk" class="menu-start">
   <canvas id="stage"></canvas>
 
-  <div id="hud-left" class="panel">
-    <div id="coins">🪙 0</div>
-    <div id="stat-line"><b>0</b> capturas · <b>0/59</b> especies</div>
-    <div id="gear-line"></div>
-    <div id="clock-row">
-      <div id="clock">🌅 <b>18:00</b> <span class="day">Día 1</span></div>
+  <div id="hud-left">
+    <div id="hud-actions" class="panel">
+      <button id="collection-btn" class="hbtn" type="button">📖 Cuaderno</button>
+      <button id="menu-btn" class="hbtn" type="button" title="Menú (M)" aria-label="Menú">☰ Menú</button>
+      <button id="shop-btn" class="hbtn" type="button">🛒 Tienda</button>
       <span id="saveTag">guardado</span>
     </div>
-    <div id="goal">🚶 Sal de la choza: el muelle y su silla te esperan al sur.</div>
+    <div id="missions-box" class="panel" title="Clic para marcar como visto">
+      <div class="missions-head">
+        <span>Misiones</span>
+        <span id="mission-dot" aria-label="Nueva misión"></span>
+      </div>
+      <div id="goal">🚶 Sal de la choza: el muelle y su silla te esperan al sur.</div>
+    </div>
   </div>
 
   <div id="hud-right" class="panel">
-    <select id="speed" aria-label="Velocidad del tiempo">
-      <option value="pause">⏸ Pausa</option>
-      <option value="normal" selected>▶ Normal</option>
-      <option value="fast">⏩ Rápido</option>
-    </select>
-    <label>Calidad <select id="quality"></select></label>
-    <span id="fps">-- FPS</span>
-    <button id="shop-btn" class="hbtn" type="button">🛒 Tienda</button>
-    <button id="collection-btn" class="hbtn" type="button">📖 Cuaderno</button>
-    <button id="guide-btn" class="hbtn" type="button" title="Guía de pesca (G)">📘 Guía</button>
-    <button id="sound" class="hbtn" type="button" aria-pressed="true">🔊 Sonido</button>
-    <button id="audio-btn" class="hbtn" type="button" title="Volúmenes de música y efectos" aria-expanded="false" aria-controls="audio-panel">🎚</button>
-    <button id="menu-btn" class="hbtn" type="button" title="Menú (M)" aria-label="Menú">☰</button>
-    <div id="audio-panel">
-      <div class="ap-title">Audio · canales separados</div>
-      <div class="ap-row"><span>🎵 Música</span><b id="music-val">55%</b></div>
-      <input id="music-vol" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Volumen de la música" />
-      <div class="ap-row"><span>🔊 Efectos y ambiente</span><b id="sfx-val">70%</b></div>
-      <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Volumen de los efectos" />
-      <button id="audio-mute" class="hbtn" type="button">🔇 Silenciar todo</button>
-      <div class="ap-note">Los efectos incluyen el mar, las gaviotas, tus pasos y la campana del faro.</div>
-    </div>
+    <div id="clock">🌅 <b>18:00</b> <span class="day">Día 1</span></div>
+    <div id="coins">🪙 0</div>
   </div>
 
   <div id="crosshair"></div>
@@ -92,7 +76,7 @@
     <div id="fight-warn">⚠ Tu sedal no aguanta a este pez</div>
   </div>
 
-  <div id="hint" class="panel">WASD moverte · Shift correr · E interactuar · L lámpara · G guía · Esc cursor · M menú</div>
+  <div id="hint" class="panel">WASD moverte · Shift correr · E interactuar · L lámpara · Esc cursor · M menú</div>
   <div id="flash"></div>
 
   <div id="card" class="panel">
@@ -117,7 +101,7 @@
         <h2 class="jr-title">La cala y el mar</h2>
         <span class="jr-sub" id="jr-sub"></span>
       </div>
-      <div class="jr-seal" id="jr-seal"><span class="jr-seal-in"><b id="jr-seal-n">0</b><i id="jr-seal-t">/59</i></span></div>
+      <div class="jr-seal" id="jr-seal"><span class="jr-seal-in"><b id="jr-seal-n">0</b><i id="jr-seal-t">/35</i></span></div>
       <button id="col-close" class="hbtn jr-close" type="button" aria-label="Cerrar cuaderno">✕</button>
     </div>
     <div class="jr-zones" id="jr-zones"></div>
@@ -148,15 +132,18 @@
     <div class="jr-foot" id="jr-foot"></div>
   </div>
 
-  <div id="guide" class="panel">
-    <div class="gd-cover">
-      <div class="gd-cover-txt">
-        <span class="gd-eyebrow">Manual del farero</span>
-        <h2 class="gd-title">Guía de pesca</h2>
-      </div>
-      <button id="guide-close" class="hbtn" type="button" aria-label="Cerrar guía">✕</button>
+  <div id="tutorial-hud" class="panel" aria-live="polite">
+    <div class="tut-head">
+      <span id="tut-step">Tutorial</span>
+      <button id="tut-skip" class="hbtn" type="button">Saltar tutorial</button>
     </div>
-    <div class="gd-body" id="guide-body"></div>
+    <div id="tut-title"></div>
+    <div id="tut-desc"></div>
+    <div id="tut-checks"></div>
+    <div class="tut-foot">
+      <div class="tut-bar"><div id="tut-fill"></div></div>
+      <span class="tut-key">Pulsa <kbd>K</kbd> para saltar</span>
+    </div>
   </div>
 
   <div id="shop" class="panel">
@@ -185,6 +172,16 @@
     <div id="outro-fade"></div>
     <button id="outro-skip" type="button">Saltar</button>
   </div>
+
+  <div id="dialogue" class="panel" role="dialog" aria-live="polite">
+    <div id="dlg-speaker">Tomás · el farero</div>
+    <div id="dlg-text"></div>
+    <div class="dlg-foot">
+      <span class="dlg-hint">Espacio / E / Clic</span>
+      <button id="dlg-btn" class="hbtn" type="button">Siguiente ▸</button>
+    </div>
+  </div>
+  <div id="seagull-vignette"></div>
 
   <div id="cine"></div>
   <div id="fade"></div>

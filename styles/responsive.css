@@ -4,12 +4,12 @@
 }
 
 @media (max-width: 880px) {
-  #hud-left { min-width: 0; padding: 9px 12px; max-width: 46vw; }
-  #coins { font-size: 20px; }
-  #goal, #gear-line { font-size: 10.5px; }
-  #hud-right { gap: 6px; padding: 7px 9px; max-width: 48vw; }
-  #fps { display: none; }
-  #audio-panel { width: min(246px, 84vw); }
+  #hud-left { max-width: 48vw; }
+  #missions-box { min-width: 0; }
+  #coins { font-size: 16px; padding-left: 10px; }
+  #clock { font-size: 12.5px; }
+  #goal { font-size: 10.5px; }
+  #hud-right { gap: 10px; padding: 7px 10px; }
   #hint { font-size: 12px; max-width: 92vw; white-space: normal; text-align: center; }
   #prompt { font-size: 12.5px; }
   .end-grid { grid-template-columns: 1fr; }
@@ -30,13 +30,10 @@
   .jr-main { padding: 11px 13px 14px; }
   .jr-rar { display: none; }
   #sail { width: min(340px, 92vw); }
-
-  /* NUEVO: botón de Guía más compacto en pantallas estrechas */
-  #guide-btn { padding: 4px 8px; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hint.bite, #fight.danger { animation: none; }
+  #hint.bite, #fight.danger, #mission-dot.on { animation: none; }
   .end-card { animation: none; }
   * { transition-duration: .01ms !important; }
 }

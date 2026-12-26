@@ -185,9 +185,9 @@ export function createCollection({ onCollection, onCollectionClose }) {
     sealEl.style.setProperty('--p', String(pct));
     sealEl.title = `${pct} % del cuaderno`;
     subEl.innerHTML = w
-      ? '👑 60/60 registrado · La leyenda se ha cumplido'
+      ? `👑 ${TOTAL_SPECIES}/${TOTAL_SPECIES} registrado · La leyenda se ha cumplido`
       : game?.allDone
-        ? '👑 59/60 registrado · La Cueva del Rey está abierta al norte'
+        ? `👑 ${AVAILABLE_SPECIES}/${TOTAL_SPECIES} registrado · La Cueva del Rey está abierta al norte`
         : `${pct} % registrado · ${game?.abyssUnlocked ? '🕳 Abismo abierto' : game?.boatUnlocked ? '🚤 barca tuya' : '🔒 barca bloqueada'}`;
     zonesEl.innerHTML = [
       { z: ZONES[0], n: zoneCount('orilla'), max: SHORE_SPECIES },
@@ -286,7 +286,7 @@ export function createCollection({ onCollection, onCollectionClose }) {
         ? `<span class="jr-rec-ok">👑 Mejor ${got.bestCm} cm · ×${got.count}</span>`
         : game?.allDone
           ? '<span class="jr-rec-no">👑 Te espera en La Cueva del Rey</span>'
-          : '<span class="jr-soon-tag">🔒 Requiere 59/59</span>'
+          : `<span class="jr-soon-tag">🔒 Requiere ${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES}</span>`
       : !avail
         ? '<span class="jr-soon-tag">🔒 Bloqueado</span>'
         : got
@@ -324,10 +324,10 @@ export function createCollection({ onCollection, onCollectionClose }) {
         <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2).replace('.', ',')}</b></span>
         ${sp.legend
           ? `<span class="jr-live">${got
-            ? '<em class="ok">✓ Rey de la Marea capturado · 60/60</em>'
+            ? `<em class="ok">✓ Rey de la Marea capturado · ${TOTAL_SPECIES}/${TOTAL_SPECIES}</em>`
             : game?.allDone
               ? `<em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en La Cueva del Rey</em><em class="ok">✓ cualquier hora</em><em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} señuelo equipado</em>`
-              : '<em>🔒 Completa las 59 especies para abrir La Cueva del Rey</em>'}</span>`
+              : `<em>🔒 Completa las ${AVAILABLE_SPECIES} especies para abrir La Cueva del Rey</em>`}</span>`
           : `<span class="jr-live">
             <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zid === 'cueva' ? 'La Cueva' : zoneById(zid).name})</em>
             <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
@@ -402,23 +402,23 @@ export function createCollection({ onCollection, onCollectionClose }) {
     const reyGot = hasRey();
     const steps = [
       { ok: shore >= SHORE_SPECIES, txt: `Vaciar La Orilla · ${shore}/${SHORE_SPECIES}` },
-      { ok: !!game?.boatUnlocked, txt: 'Dormir en la choza de noche para conseguir la barca' },
+      { ok: !!game?.boatUnlocked, txt: 'Reunir materiales y construir la barca con Tomás' },
       { ok: sea >= SEA_SPECIES, txt: `Vaciar Mar Abierto · ${sea}/${SEA_SPECIES}` },
-      { ok: !!game?.abyssUnlocked, txt: 'Dormir de noche para que el farero abra El Abismo' },
+      { ok: !!game?.motorUnlocked || !!game?.abyssUnlocked, txt: 'Hablar con Tomás en el faro para instalar el motor' },
       { ok: abyss >= ABYSS_SPECIES, txt: `Vaciar El Abismo · ${abyss}/${ABYSS_SPECIES}` },
       {
         ok: reyGot,
         txt: reyGot
-          ? 'El Rey de la Marea · 60/60 registrado'
-          : game?.allDone
-            ? 'Entrar en La Cueva del Rey y pescarlo con señuelo'
-            : 'La Cueva del Rey · completa 59/59 para abrirla',
+          ? `El Rey de la Marea · ${TOTAL_SPECIES}/${TOTAL_SPECIES} registrado`
+          : game?.totemReceived
+            ? 'Abrir La Cueva del Rey con el tótem y pescarlo con señuelo'
+            : `La Cueva del Rey · completa ${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES} para recibir el tótem`,
       },
     ];
     const banner = reyGot
-      ? `<div class="jr-banner">👑 <b>Has completado Marea (60/60).</b> El Rey de la Marea ya forma parte del cuaderno.</div>`
+      ? `<div class="jr-banner">👑 <b>Has completado Marea (${TOTAL_SPECIES}/${TOTAL_SPECIES}).</b> El Rey de la Marea ya forma parte del cuaderno.</div>`
       : game?.allDone
-        ? `<div class="jr-banner">👑 <b>59/59 registrado.</b> Navega al norte desde El Abismo y entra en La Cueva del Rey con un señuelo.</div>`
+        ? `<div class="jr-banner">👑 <b>${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES} registrado.</b> Consigue el tótem dorado de Tomás y entra en La Cueva del Rey.</div>`
         : '';
     return banner + `<div class="jr-card" style="--c:#ffd54a">
       <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza a La Cueva del Rey</span></div></div>

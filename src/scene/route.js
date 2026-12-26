@@ -244,7 +244,7 @@ function surfaceMaterial(uTime, uNight, mode, center = WORLD.seaSpot, abyss = 0)
         vec4 w = modelMatrix * vec4(position, 1.0);
         vec2 p = w.xz; float h = 0.0;
         ${WAVE}
-        w.y = h + ${mode === 2 ? '0.05' : mode === 3 ? '0.03' : '0.1'};
+        w.y = h + ${mode === 2 ? '0.20' : mode === 3 ? '0.18' : '0.22'};
         vUv = uv; vP = p;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -257,7 +257,7 @@ function surfaceMaterial(uTime, uNight, mode, center = WORLD.seaSpot, abyss = 0)
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   });
 }
 
@@ -282,7 +282,7 @@ const fishShapePts = [
   [0.05, -0.36], [0.55, -0.42],
 ];
 
-export function createRoute(scene) {
+export function createRoute(scene, water = null) {
   const rocks = [], trees = [], foam = [], crystals = [];
   const uTime = { value: 0 }, uNight = { value: 0 };
   const solid = [{ x: -24, z: -30, r: 7 }];
@@ -651,7 +651,11 @@ export function createRoute(scene) {
     matColor: 0xffd05c, emissiveColor: 0xd9901c, beamH: 14,
   });
 
-  disc(3, abyss.x, abyss.z, abyss.r * 1.45, 1);
+  if (water?.uniforms) {
+    water.uniforms.uAbyssHole.value.set(abyss.x, abyss.z, abyss.r * 1.45, 1);
+  } else {
+    disc(3, abyss.x, abyss.z, abyss.r * 1.45, 1);
+  }
   disc(1, abyss.x, abyss.z, abyss.r, 1);
   const { icon: abyssIcon } = makeBeamAndIcon({
     cx: abyss.x, cz: abyss.z,
@@ -735,13 +739,23 @@ export function createRoute(scene) {
 
   // ---------- Lámparas nocturnas y bancos de peces ----------
   const [lx, lz] = at(8, 0);
-  disc(2, lx, lz, 11);
-  disc(2, WORLD.seat.x, -3, 9);
-  const lureLight = disc(2, 0, 0, 1);
-  lureLight.visible = false;
+  const waterU = water?.uniforms ?? null;
+  let lureLight = null;
+  if (waterU) {
+    waterU.uPool0.value.set(WORLD.seat.x, -3, 9, 1);
+    waterU.uPool1.value.set(lx, lz, 11, 1);
+  } else {
+    disc(2, lx, lz, 11);
+    disc(2, WORLD.seat.x, -3, 9);
+    lureLight = disc(2, 0, 0, 1);
+    lureLight.visible = false;
+  }
 
   const fishGeo = new THREE.ShapeGeometry(fishShape).rotateX(-Math.PI / 2);
-  const fishMat = new THREE.MeshBasicMaterial({ color: 0x061522, transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide });
+  const fishMat = new THREE.MeshBasicMaterial({
+    color: 0x061522, transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
   const shoal = [];
   for (const [cx, cz, count, base, minS, maxS] of [
     [spot.x, spot.z, 10, 2, 0.32, 0.62],
@@ -801,15 +815,23 @@ export function createRoute(scene) {
         l.rotation.x = Math.cos(t * 1.2 + ph * 1.3) * 0.06;
       }
       lureRing ??= scene.getObjectByName('lure-area') ?? null;
-      lureLight.visible = !!lureRing?.visible;
-      if (lureLight.visible) {
-        lureLight.position.set(lureRing.position.x, 0, lureRing.position.z);
-        lureLight.scale.set(lureRing.scale.x, 1, lureRing.scale.x);
+      if (waterU) {
+        if (lureRing?.visible) {
+          waterU.uLurePool.value.set(lureRing.position.x, lureRing.position.z, lureRing.scale.x, 1);
+        } else {
+          waterU.uLurePool.value.w = 0;
+        }
+      } else if (lureLight) {
+        lureLight.visible = !!lureRing?.visible;
+        if (lureLight.visible) {
+          lureLight.position.set(lureRing.position.x, 0, lureRing.position.z);
+          lureLight.scale.set(lureRing.scale.x, 1, lureRing.scale.x);
+        }
       }
       for (const f of shoal) {
         const a = f.a + t * f.v;
         const x = f.cx + Math.cos(a) * f.r, z = f.cz + Math.sin(a) * f.r;
-        f.m.position.set(x, waveHeight(x, z, t) + 0.12, z);
+        f.m.position.set(x, waveHeight(x, z, t) + 0.18, z);
         f.m.rotation.y = -a - Math.PI / 2;
       }
     },

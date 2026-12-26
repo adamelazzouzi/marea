@@ -1,4 +1,4 @@
-import { WORLD } from '../config.js';
+import { WORLD, SHORE_SPECIES } from '../config.js';
 
 // ---------- Controles globales ----------
 export function bindGlobalInput(app) {
@@ -16,11 +16,14 @@ export function bindGlobalInput(app) {
     if (app.ending.isOpen) return;
 
     if (e.code === 'KeyM') { if (!app.cinema.busy) app.toggleMenu(); return; }
+    if (e.code === 'KeyK' && app.tutorial?.active && !app.menu.isOpen) {
+      e.preventDefault();
+      app.tutorial.skip();
+      return;
+    }
 
     if (e.code === 'Escape') {
-      if (app.ui.guideOpen) app.ui.closeGuide();
-      else if (app.ui.audioOpen) app.ui.closeAudio();
-      else if (app.menu.isOpen) { app.menu.close(); if (app.mode === 'walk') app.ui.setResume(true); }
+      if (app.menu.isOpen) { app.menu.close(); if (app.mode === 'walk') app.ui.setResume(true); }
       else if (app.shop.isOpen) app.shop.close();
       else if (app.ui.collectionOpen) { app.ui.closeCollection(); if (app.mode === 'walk') app.ui.setResume(true); }
       return;
@@ -28,26 +31,13 @@ export function bindGlobalInput(app) {
 
     if (app.menu.isOpen) return;
 
-    if (e.code === 'KeyG') {
-      if (app.ui.guideOpen) {
-        app.ui.closeGuide();
-        if (app.mode === 'walk') app.player.lock(() => app.ui.setResume(true));
-      } else {
-        if (app.cinema.busy) return;
-        app.shop.close(); app.ui.closeCollection(true); app.ui.closeAudio();
-        if (app.mode === 'walk') app.player.unlock();
-        app.ui.toggleGuide();
-      }
-      return;
-    }
-
     if (e.code === 'KeyC') {
       if (app.ui.collectionOpen) {
         app.ui.closeCollection();
         if (app.mode === 'walk') app.player.lock(() => app.ui.setResume(true));
       } else {
         if (app.cinema.busy) return;
-        app.shop.close(); app.ui.closeAudio(); app.ui.closeGuide();
+        app.shop.close();
         if (app.mode === 'walk') app.player.unlock();
         app.ui.toggleCollection();
       }
@@ -60,7 +50,7 @@ export function bindGlobalInput(app) {
         app.shop.close();
       } else {
         if (app.cinema.busy) return;
-        app.ui.closeCollection(true); app.ui.closeAudio(); app.ui.closeGuide();
+        app.ui.closeCollection(true);
         app.shop.toggle();
       }
       return;
@@ -70,6 +60,7 @@ export function bindGlobalInput(app) {
 
     if (e.code === 'KeyL') {
       app.lamp?.toggle();
+      app.tutorial?.onLamp();
       return;
     }
 
@@ -88,15 +79,16 @@ export function bindGlobalInput(app) {
       }
       if (app.mode === 'sail') {
         if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) app.sitBoat();
+        else if (app.boat.nearLighthouse?.()) app.talkKeeperLighthouse();
         else if (app.boat.nearMooring()) app.disembarkBoat();
         else {
           app.audio.play('deny');
           app.ui.toast(
-            app.game.allDone && !app.game.completed
-              ? 'Acércate a Mar Abierto, El Abismo o La Cueva del Rey para pescar'
+            app.game.caveOpened && !app.game.completed
+              ? 'Acércate a Mar Abierto, El Abismo, La Cueva del Rey o al farero'
               : app.game.abyssUnlocked
-                ? 'Acércate a Mar Abierto o a El Abismo para pescar, o al muelle para bajar'
-                : 'Acércate a la zona de pesca para pescar, o al muelle para bajar',
+                ? 'Acércate a Mar Abierto, El Abismo o al muelle del farero'
+                : 'Acércate a la zona de pesca, al muelle del farero o al muelle para bajar',
             'warn'
           );
         }
@@ -104,13 +96,17 @@ export function bindGlobalInput(app) {
       }
       if (app.mode !== 'walk') return;
       const p = app.player.pose();
+      const node = app.gathering?.nearest(p.x, p.z);
+      if (node) { app.harvestNode(node); return; }
+      if (app.keeper?.nearKeeperPier(p)) { app.talkKeeperPier(); return; }
       if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) { app.sitDown(); return; }
       if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) { app.sleepBed(); return; }
+      if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r) { app.sitMirador(); return; }
       if (app.boat.nearMooringFrom(p)) {
         if (app.game.boatUnlocked) app.boardBoat();
         else {
           app.audio.play('deny');
-          app.ui.toast('La barca no es tuya… todavía. Vacía la orilla, vuelve a casa y duerme de noche', 'warn');
+          app.ui.toast(`La barca aún no está construida. Completa las ${SHORE_SPECIES} especies de la orilla para que venga el farero.`, 'warn');
         }
       }
     }

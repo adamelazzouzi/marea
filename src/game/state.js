@@ -18,11 +18,18 @@ export function createState() {
     completed: false,
     rey: null,
     boatUnlocked: false,
+    boatQuest: 'none',
+    treesChopped: 0,
+    rocksMined: 0,
     shoreDone: false,
     seaDone: false,
     abyssUnlocked: false,
+    motorUnlocked: false,
     abyssDone: false,
     allDone: false,
+    totemReceived: false,
+    caveOpened: false,
+    readyForOutro: false,
     lastCatchId: null,
   };
   const app = {

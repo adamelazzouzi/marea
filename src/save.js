@@ -11,7 +11,6 @@ const MAX_ENTRIES = TOTAL_SPECIES;
 const MAX_GEAR = 8;
 const BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
 const BAIT_IDS = new Set(BAITS.map((b) => b.id));
-const SPEED_KEYS = Object.keys(TIME.speeds);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -45,11 +44,18 @@ export function serialize(game, { hour, speed, quality, seated, spot, sailing, b
     spot: safeSpot,
     sailing: !!sailing,
     boatUnlocked: !!game.boatUnlocked,
+    boatQuest: game.boatQuest || 'none',
+    treesChopped: clamp(Math.round(game.treesChopped || 0), 0, 5),
+    rocksMined: clamp(Math.round(game.rocksMined || 0), 0, 4),
     shoreDone: !!game.shoreDone,
     seaDone: !!game.seaDone,
     abyssUnlocked: !!game.abyssUnlocked,
+    motorUnlocked: !!game.motorUnlocked,
     abyssDone: !!game.abyssDone,
     allDone: !!game.allDone,
+    totemReceived: !!game.totemReceived,
+    caveOpened: !!game.caveOpened,
+    readyForOutro: !!game.readyForOutro,
     boat: { x: r3(boat.x), z: r3(boat.z), heading: r3(boat.heading) },
     player: {
       x: r3(player.x), y: r3(player.y), z: r3(player.z),
@@ -101,8 +107,16 @@ export function validate(raw) {
   let shoreDone = !!raw.shoreDone;
   let seaDone = !!raw.seaDone;
   let abyssUnlocked = !!raw.abyssUnlocked;
+  let motorUnlocked = raw.motorUnlocked !== undefined ? !!raw.motorUnlocked : abyssUnlocked;
   let abyssDone = !!raw.abyssDone;
   let allDone = !!raw.allDone;
+  let totemReceived = raw.totemReceived !== undefined ? !!raw.totemReceived : allDone;
+  let caveOpened = raw.caveOpened !== undefined ? !!raw.caveOpened : allDone;
+  let readyForOutro = !!raw.readyForOutro;
+  const validQuests = new Set(['none', 'talk', 'gather', 'build', 'done']);
+  let boatQuest = validQuests.has(raw.boatQuest) ? raw.boatQuest : (boatUnlocked ? 'done' : shoreDone ? 'talk' : 'none');
+  const treesChopped = clamp(Math.round(Number(raw.treesChopped) || 0), 0, 5);
+  const rocksMined = clamp(Math.round(Number(raw.rocksMined) || 0), 0, 4);
 
   // Compatibilidad con partidas antiguas de 48 especies: al añadir El Abismo,
   // allDone se reevalúa hasta cerrar las 59 (seaDone sigue siendo true).
@@ -115,8 +129,9 @@ export function validate(raw) {
     }
     if (!rey) rey = { cm: reySp.minCm, kg: 30 };
     if (!best || best.cm < rey.cm) best = { id: reySp.id, name: reySp.name, cm: rey.cm };
-    boatUnlocked = true; shoreDone = true; seaDone = true;
-    abyssUnlocked = true; abyssDone = true; allDone = true;
+    boatUnlocked = true; boatQuest = 'done'; shoreDone = true; seaDone = true;
+    abyssUnlocked = true; motorUnlocked = true; abyssDone = true; allDone = true;
+    totemReceived = true; caveOpened = true;
   }
 
   let bait = BAIT_IDS.has(raw.bait) ? raw.bait : 'pan';
@@ -153,7 +168,7 @@ export function validate(raw) {
     boat = { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z, heading: 0 };
   }
 
-  const caveOpen = allDone && !completed;
+  const caveOpen = caveOpened && !completed;
   let spot = raw.spot === 'cave' ? 'cave' : raw.spot === 'abyss' ? 'abyss' : raw.spot === 'boat' ? 'boat' : 'chair';
   let sailing = !!raw.sailing;
   let seated = !!raw.seated;
@@ -169,13 +184,15 @@ export function validate(raw) {
     rod, reel, line, bait,
     day: int(raw.day, 1, 1e6, 'día'),
     hour: num(raw.hour, 0, 24, 'hora') % 24,
-    speed: SPEED_KEYS.includes(raw.speed) ? raw.speed : TIME.defaultSpeed,
+    speed: TIME.defaultSpeed,
     quality: Object.prototype.hasOwnProperty.call(QUALITY, raw.quality) ? raw.quality : DEFAULT_QUALITY,
     playtime: num(raw.playtime, 0, 1e7, 'tiempo jugado'),
     earned: int(raw.earned, 0, 1e12, 'monedas ganadas'),
     completed, best, rey, collection,
     seated, spot, sailing, boat,
-    boatUnlocked, shoreDone, seaDone, abyssUnlocked, abyssDone, allDone,
+    boatUnlocked, boatQuest, treesChopped, rocksMined,
+    shoreDone, seaDone, abyssUnlocked, motorUnlocked,
+    abyssDone, allDone, totemReceived, caveOpened, readyForOutro,
     player,
   };
 }

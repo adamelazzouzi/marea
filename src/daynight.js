@@ -9,11 +9,11 @@ const clamp = THREE.MathUtils.clamp;
 const c = (hex) => new THREE.Color(hex);
 const PAL = {
   night: {
-    zenith: c(0x050a18), mid: c(0x0a1428), horizon: c(0x16233d), fog: c(0x1a2740),
-    deep: c(0x04121e), shallow: c(0x0a2a3a), sun: c(0xcfe0ff),
-    hemiSky: c(0x2a3a6a), hemiGround: c(0x0a1420), hemiI: 0.55,
-    dir: c(0x9bb4ff), dirI: 0.70, cloud: c(0x2a3450), cloudA: 0.45,
-    glint: 0.9, lamp: 2.6,
+    zenith: c(0x0b1630), mid: c(0x15284c), horizon: c(0x274066), fog: c(0x283e60),
+    deep: c(0x072036), shallow: c(0x12445c), sun: c(0xdcebff),
+    hemiSky: c(0x5274b5), hemiGround: c(0x1a2b3f), hemiI: 1.05,
+    dir: c(0xc0d6ff), dirI: 1.35, cloud: c(0x405278), cloudA: 0.50,
+    glint: 1.25, lamp: 3.6,
   },
   day: {
     zenith: c(0x1e5fa8), mid: c(0x4a9ad8), horizon: c(0xbfe0f2), fog: c(0xcfe6f2),
@@ -27,21 +27,21 @@ const PAL = {
     deep: c(0x0a2e3e), shallow: c(0x1d6a7a), sun: c(0xffd9a0),
     hemiSky: c(0x7a9ac8), hemiGround: c(0x16222e), hemiI: 1.0,
     dir: c(0xffb070), dirI: 2.4, cloud: c(0xe89a6a), cloudA: 0.8,
-    glint: 1.6, lamp: 1.8,
+    glint: 1.6, lamp: 2.2,
   },
 };
 
 const ABYSS = {
-  zenith: c(0x02040c),
-  mid: c(0x09081a),
-  horizon: c(0x12152b),
-  fog: c(0x0b0f1f),
-  deep: c(0x020612),
-  shallow: c(0x0b2136),
-  hemiSky: c(0x282952),
-  hemiGround: c(0x070a14),
-  dir: c(0x6d74b0),
-  cloud: c(0x1a1d30),
+  zenith: c(0x050816),
+  mid: c(0x11102a),
+  horizon: c(0x1d2342),
+  fog: c(0x131932),
+  deep: c(0x040c1e),
+  shallow: c(0x11314d),
+  hemiSky: c(0x44487e),
+  hemiGround: c(0x11172a),
+  dir: c(0x949ce0),
+  cloud: c(0x242842),
 };
 
 const tmpA = new THREE.Color();
@@ -162,6 +162,7 @@ export class DayNight {
       w.uShallow.value.lerp(ABYSS.shallow, ab * 0.82);
     }
     w.uAbyss.value = ab;
+    w.uNight.value = night;
     w.uSkyHorizon.value.copy(sky.uHorizon.value);
     w.uSkyZenith.value.copy(sky.uZenith.value);
     w.uFogColor.value.copy(sky.uFogColor.value);

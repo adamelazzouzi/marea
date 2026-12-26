@@ -15,23 +15,39 @@ export function createProgress(app) {
 
   function walkObjective() {
     const g = app.game;
-    if (app.pendingJournalOutro) {
-      return '👑 <b>¡Rey de la Marea registrado (60/60)!</b> Abre el cuaderno (<b>C</b>) para verlo.';
+    if (g.readyForOutro) {
+      return '👑 <b>¡Rey de la Marea capturado!</b> Vuelve al muelle del farero y habla con <b>Tomás</b>.';
     }
     if (g.completed) {
-      return '👑 <b>60/60 completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.';
+      return `👑 <b>${TOTAL_SPECIES}/${TOTAL_SPECIES} completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.`;
     }
-    if (g.allDone) {
-      return '👑 <b>59/59 completado.</b> Sube a la barca (<b>E</b>) y sigue al norte hasta <b>La Cueva del Rey</b>.';
+    if (g.caveOpened) {
+      return '👑 Sube a la barca (<b>E</b>) y entra en <b>La Cueva del Rey</b> al norte del Abismo.';
     }
-    if (g.abyssUnlocked) {
-      return `🕳 Sube a la barca con <b>E</b> y sigue más allá del arco hasta <b>El Abismo</b> (${zoneCount('abismo')}/${ABYSS_SPECIES}).`;
+    if (g.totemReceived) {
+      return '✨ Llevas el <b>tótem dorado</b>. Sube a la barca (<b>E</b>) y acércate a <b>La Cueva del Rey</b>.';
     }
-    if (g.seaDone) return '🌙 Has vaciado el Mar Abierto. <b>Duerme en la choza de noche</b>: el farero conoce la fosa negra.';
+    if (g.abyssDone) {
+      return '🏮 ¡Abismo completado! Navega al <b>muelle del farero</b> y habla con <b>Tomás</b>.';
+    }
+    if (g.motorUnlocked) {
+      return `🕳 Motor instalado: sube a la barca (<b>E</b>) y cruza la corriente hacia <b>El Abismo</b> (${zoneCount('abismo')}/${ABYSS_SPECIES}).`;
+    }
+    if (g.seaDone) {
+      return '🔧 ¡Mar Abierto completado! Ve al <b>muelle del farero</b> para instalar el motor.';
+    }
     if (g.boatUnlocked) {
-      return `🚤 Barca en el muelle: <b>E</b> para subir, sigue el canal y pesca el <b>Mar Abierto</b> (${zoneCount('medio')}/${SEA_SPECIES}).`;
+      return `🚤 Barca lista: <b>E</b> para subir y pesca el <b>Mar Abierto</b> (${zoneCount('medio')}/${SEA_SPECIES}).`;
     }
-    if (g.shoreDone) return '🌙 Has vaciado la orilla. <b>Duerme en la choza de noche</b>: el farero tiene algo para ti.';
+    if (g.boatQuest === 'build') {
+      return '🔨 ¡Materiales reunidos! Habla con <b>Tomás</b> en el muelle para construir tu barca.';
+    }
+    if (g.boatQuest === 'gather') {
+      return `🪓 Reúne materiales para la barca: árboles <b>${g.treesChopped}/5</b> · piedras <b>${g.rocksMined}/4</b>.`;
+    }
+    if (g.boatQuest === 'talk' || g.shoreDone) {
+      return '🏮 <b>Tomás el farero</b> ha llegado al muelle. Habla con él (<b>E</b>).';
+    }
     if (g.catches > 0) {
       return `🎣 Orilla: <b>${zoneCount('orilla')}/${SHORE_SPECIES}</b> especies · techo 18 m. Vuelve a la silla con <b>E</b>.`;
     }
@@ -39,31 +55,62 @@ export function createProgress(app) {
   }
 
   function sailObjective() {
-    if (app.pendingJournalOutro) {
-      return '👑 <b>¡Rey de la Marea registrado (60/60)!</b> Abre el cuaderno (<b>C</b>) para verlo.';
+    const g = app.game;
+    if (g.readyForOutro) {
+      return '👑 Navega al <b>muelle del farero</b> (<b>Tab</b>) y habla con <b>Tomás</b> para el final.';
     }
-    if (app.game.completed) {
-      return '👑 <b>60/60 completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.';
+    if (g.completed) {
+      return `👑 <b>${TOTAL_SPECIES}/${TOTAL_SPECIES} completado.</b> La cueva descansa sellada; el resto del mar sigue siendo tuyo.`;
     }
-    if (app.game.allDone) {
+    if (g.caveOpened) {
       return '👑 <b>La Cueva del Rey</b> está abierta al norte del Abismo (<b>Tab</b> destino). Solo sirve el señuelo.';
     }
-    if (app.game.abyssUnlocked) {
-      return '🚤 <b>Tab</b> cambia el destino de la brújula · llega a la zona y pulsa <b>E</b> para pescar.';
+    if (g.totemReceived) {
+      return '✨ Acércate a la entrada de <b>La Cueva del Rey</b> (al norte del Abismo) con el tótem.';
     }
-    return '🚤 Sigue las <b>linternas</b>. Llega a la zona de pesca, en la ensenada del arco, y pulsa <b>E</b>.';
+    if (g.abyssDone) {
+      return '🏮 Navega al <b>muelle del farero</b> (<b>Tab</b>) y habla con <b>Tomás</b> sobre el tótem.';
+    }
+    if (g.motorUnlocked) {
+      return '🚤 <b>Tab</b> cambia el destino · cruza la corriente al <b>Abismo</b> o vuelve al farero.';
+    }
+    if (g.seaDone) {
+      return '🔧 Navega al <b>muelle del farero</b> (<b>Tab</b>) y habla con <b>Tomás</b> para el motor.';
+    }
+    return '🚤 Sigue las <b>linternas</b> hacia Mar Abierto o visita el <b>muelle del farero</b> (<b>Tab</b>).';
   }
 
   function syncHud() {
     app.ui.setCoins(app.game.coins);
-    app.ui.setStats(app.game.catches, displayRegistered(), displayTotal());
-    app.ui.setGear(app.getGear());
     if (app.mode === 'fish') {
       app.ui.setZoneProgress(zoneCount('orilla'), zoneCount('medio'), zoneCount('abismo'), app.game, app.spot);
     } else if (app.mode === 'sail') {
-      app.ui.setObjective(sailObjective());
+      const g = app.game;
+      const sKey = g.readyForOutro ? 'readyOutro'
+        : g.completed ? 'completed'
+        : g.caveOpened ? 'sail:cave'
+        : g.totemReceived ? 'sail:totem'
+        : g.abyssDone ? 'sail:abyssDone'
+        : g.motorUnlocked ? 'sail:abyss'
+        : g.seaDone ? 'sail:seaDone'
+        : 'sail:sea';
+      app.ui.setObjective(sailObjective(), sKey);
     } else {
-      app.ui.setObjective(walkObjective());
+      const g = app.game;
+      const wKey = g.readyForOutro ? 'readyOutro'
+        : g.completed ? 'completed'
+        : g.caveOpened ? 'walk:cave'
+        : g.totemReceived ? 'walk:totem'
+        : g.abyssDone ? 'walk:abyssDone'
+        : g.motorUnlocked ? 'walk:abyss'
+        : g.seaDone ? 'walk:seaDone'
+        : g.boatUnlocked ? 'walk:boat'
+        : g.boatQuest === 'build' ? 'walk:build'
+        : g.boatQuest === 'gather' ? `walk:gather:${g.treesChopped}:${g.rocksMined}`
+        : (g.boatQuest === 'talk' || g.shoreDone) ? 'walk:shoreDone'
+        : g.catches > 0 ? 'walk:fishing'
+        : 'walk:start';
+      app.ui.setObjective(walkObjective(), wKey);
     }
     app.shop.refresh();
     if (app.ui.collectionOpen) app.ui.renderCollection(app.game, app.daynight.hour, app.spot);
@@ -81,7 +128,9 @@ export function createProgress(app) {
   }
 
   function onCast(bait) {
-    return bait.cost > 0 ? app.spend(bait.cost) : true;
+    const ok = bait.cost > 0 ? app.spend(bait.cost) : true;
+    if (ok) app.tutorial?.onCast();
+    return ok;
   }
 
   function checkAfford() {
@@ -116,13 +165,20 @@ export function createProgress(app) {
       app.game.rey = { cm: data.cm, kg: data.kg };
       const firstLegend = !app.game.completed;
       app.game.completed = true;
-      app.boat.setCaveState?.(true, true);
-      app.life.setCaveState?.(true, true);
-      if (firstLegend) app.pendingJournalOutro = true;
+      app.boat.setCaveState?.(true, false);
+      app.life.setCaveState?.(true, false);
+      if (firstLegend) {
+        app.game.readyForOutro = true;
+        app.pendingJournalOutro = false;
+      }
     }
     app.syncHud();
     app.ui.showCard(data, !had, bonus);
     app.audio.play('coin');
+    if (app.tutorial?.active) {
+      app.tutorial.onCatch();
+      return;
+    }
     app.saveNow();
     if (data.sp.legend) return;
 
@@ -131,25 +187,27 @@ export function createProgress(app) {
 
     if (!app.game.shoreDone && zoneCount('orilla') >= SHORE_SPECIES) {
       app.game.shoreDone = true;
+      if (app.game.boatQuest === 'none') app.game.boatQuest = 'talk';
+      app.keeper?.setAtPier(true);
       app.audio.play('unlock');
-      app.ui.notice('📖 ¡Orilla completada! Vuelve a la choza y duerme de noche: el farero quiere hablar contigo');
+      app.ui.notice('🏮 ¡Orilla completada! Tomás el farero ha llegado al muelle con su barco');
     }
     if (!app.game.seaDone && zoneCount('medio') >= SEA_SPECIES) {
       app.game.seaDone = true;
       app.audio.play('unlock');
-      app.ui.notice('🌊 ¡Mar Abierto completado! Vuelve a la choza y duerme de noche: se abrirá El Abismo');
+      app.ui.notice('🔧 ¡Mar Abierto completado! Ve al muelle del farero para instalar un motor en la barca');
     }
     if (!app.game.abyssDone && zoneCount('abismo') >= ABYSS_SPECIES) {
       app.game.abyssDone = true;
       app.audio.play('unlock');
-      app.ui.notice('🕳 ¡El Abismo completado! El fondo negro ya guarda muy pocos secretos');
+      app.ui.notice('🏮 ¡El Abismo completado! Habla con Tomás en el muelle del farero');
     }
     if (!app.game.allDone && registered() >= AVAILABLE_SPECIES) {
       app.game.allDone = true;
-      app.boat.setCaveState?.(true, false);
-      app.life.setCaveState?.(true, false);
       app.audio.play('victory');
-      app.ui.notice('👑 ¡59/59 especies! La Cueva del Rey se ha abierto al norte del Abismo (solo señuelo)');
+      if (!app.game.totemReceived) {
+        app.ui.notice(`👑 ¡${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES} especies! Habla con Tomás el farero para recibir el tótem dorado`);
+      }
     }
     app.checkAfford();
     app.syncHud();

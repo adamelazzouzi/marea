@@ -47,8 +47,8 @@ function makeFishSilhouetteGeo() {
   return geo;
 }
 
-export function createLife(scene) {
-  const route = createRoute(scene);
+export function createLife(scene, water = null) {
+  const route = createRoute(scene, water);
 
   // ---------- Gaviotas articuladas con planeo y banqueo ----------
   const gulls = [];
@@ -112,6 +112,7 @@ export function createLife(scene) {
   const shadowGeo = makeFishSilhouetteGeo();
   const shadowMat = new THREE.MeshBasicMaterial({
     color: 0x05141f, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const shadows = [];
   for (let i = 0; i < 7; i++) {
@@ -175,7 +176,7 @@ export function createLife(scene) {
           u.pos.addScaledVector(tmp, u.speed * (chasing ? 1.45 : 1) * dt);
           s.rotation.y = Math.atan2(-tmp.z, tmp.x);
         }
-        s.position.set(u.pos.x, waveHeight(u.pos.x, u.pos.z, t) + 0.025, u.pos.z);
+        s.position.set(u.pos.x, waveHeight(u.pos.x, u.pos.z, t) + 0.16, u.pos.z);
       }
     },
   };

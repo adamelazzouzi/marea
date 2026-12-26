@@ -4,10 +4,8 @@ import { SAVE_EVERY } from '../save.js';
 
 // ---------- Bucle principal ----------
 export function startLoop(app) {
-  const clock = new THREE.Clock();
+  const timer = new THREE.Timer();
   let t = 0;
-  let fpsTime = 0;
-  let frames = 0;
   let gullTimer = 6 + Math.random() * 8;
   let ambTimer = 0;
   let saveTimer = 0;
@@ -15,14 +13,15 @@ export function startLoop(app) {
 
   function loop() {
     requestAnimationFrame(loop);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    timer.update();
+    const dt = Math.min(timer.getDelta(), 0.05);
     t += dt;
     const introActive = !!app.intro?.active;
     const outroActive = !!app.outro?.active;
     const cineActive = introActive || outroActive;
     const cineMode = CINE_MODES.has(app.mode) || cineActive;
     const frozen = !app.started || app.overlaysOpen() || cineMode;
-    app.daynight.speed = frozen ? 0 : (TIME.speeds[app.speedKey] ?? TIME.speeds[TIME.defaultSpeed]);
+    app.daynight.speed = frozen ? 0 : TIME.speeds.normal;
     app.daynight.update(dt);
     if (outroActive) app.outro.update(dt);
     else if (!introActive && app.cinema.busy) app.cinema.update(dt);
@@ -65,22 +64,44 @@ export function startLoop(app) {
 
     // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
     const camZ = app.stage.camera.position.z;
-    const abyssMix = introActive ? 0 : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
+    const abyssMix = introActive
+      ? (app.intro.abyssMix ?? 0)
+      : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
     app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
     // ---------- Avisos de interacción ----------
     if (app.started && !app.overlaysOpen() && !app.cinema.busy && !cineActive) {
       if (app.mode === 'walk') {
         const p = app.player.pose();
-        if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
+        const node = app.gathering?.nearest(p.x, p.z);
+        if (app.game.boatQuest === 'gather' && !app.cinema.busy) {
+          app.keeper?.setTool(node ? (node.kind === 'tree' ? 'axe' : 'pick') : null);
+        }
+        if (node) {
+          app.ui.setPrompt(node.kind === 'tree'
+            ? `Talar árbol (${app.game.treesChopped}/5)`
+            : `Picar piedra (${app.game.rocksMined}/4)`);
+        } else if (app.keeper?.nearKeeperPier(p)) {
+          app.ui.setPrompt('Hablar con Tomás el farero');
+        } else if (Math.hypot(p.x - WORLD.chair.x, p.z - WORLD.chair.z) < WORLD.chair.r) app.ui.setPrompt('Sentarte a pescar · La Orilla');
         else if (Math.hypot(p.x - WORLD.bed.x, p.z - WORLD.bed.z) < WORLD.bed.r) app.ui.setPrompt('Dormir hasta el amanecer');
-        else if (app.boat.nearMooringFrom(p)) {
-          app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca del farero · bloqueada');
+        else if (Math.hypot(p.x - WORLD.mirador.x, p.z - WORLD.mirador.z) < WORLD.mirador.r) {
+          const isDay = app.daynight.hour >= WORLD.dawn - 0.5 && app.daynight.hour < 17.5;
+          app.ui.setPrompt(isDay ? 'Mirador · esperar al atardecer' : 'Mirador · ya está atardeciendo');
+        } else if (app.boat.nearMooringFrom(p)) {
+          app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca · habla con el farero');
         } else app.ui.setPrompt(null);
       } else if (app.mode === 'sail') {
+        if (app.game.totemReceived && !app.game.caveOpened) {
+          const bp = app.boat.pose();
+          if (Math.hypot(bp.x - WORLD.caveSpot.x, bp.z - WORLD.caveSpot.z) < 28) {
+            app.triggerCaveOpening?.();
+          }
+        }
         if (app.boat.nearCave?.()) app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
         else if (app.boat.nearAbyss?.()) app.ui.setPrompt('Pescar aquí · El Abismo');
         else if (app.boat.nearCircle()) app.ui.setPrompt('Pescar aquí · Mar Abierto');
+        else if (app.boat.nearLighthouse?.()) app.ui.setPrompt('Hablar con Tomás el farero');
         else if (app.boat.nearMooring()) app.ui.setPrompt('Bajar al muelle');
         else app.ui.setPrompt(null);
       } else if (app.mode === 'fish') {
@@ -114,8 +135,10 @@ export function startLoop(app) {
         hint: app.boat.nearCave?.() ? 'E · Pescar · La Cueva del Rey'
           : app.boat.nearAbyss?.() ? 'E · Pescar · El Abismo'
             : app.boat.nearCircle() ? 'E · Pescar · Mar Abierto'
-              : app.boat.nearMooring() ? 'E · Bajar al muelle'
-                : app.boat.bumped ? '⚠ No te salgas del canal' : 'L · Foco de proa',
+              : app.boat.nearLighthouse?.() ? 'E · Hablar con Tomás'
+                : app.boat.nearMooring() ? 'E · Bajar al muelle'
+                  : app.boat.inCurrent ? '⚠ ¡Corriente fuerte! Habla con el farero'
+                    : app.boat.bumped ? '⚠ Cuidado con las rocas' : 'Tab destino · L foco',
       });
     } else {
       app.ui.setSail(null);
@@ -129,6 +152,9 @@ export function startLoop(app) {
     app.wildlife.update(dt, t, app.daynight.night);
     app.particles.update(dt);
     app.island.update(t, app.daynight.night, app.stage.parts.lampLevel.value);
+    app.keeper?.update(dt, t, app.daynight.night, app.mode === 'sail', app.game.motorUnlocked, app.boat.speed);
+    app.gathering?.update(dt, t);
+    app.tutorial?.update();
     app.lamp?.update(dt, t, app.daynight.night);
     app.audio.update(dt, t);
     app.music.update(dt);
@@ -147,13 +173,6 @@ export function startLoop(app) {
       if ((app.started || cineActive) && app.daynight.night < 0.4 && abyssMix < 0.35) app.audio.gull();
     }
     app.stage.renderer.render(app.stage.scene, app.stage.camera);
-    frames++;
-    fpsTime += dt;
-    if (fpsTime >= 0.5) {
-      app.ui.setFps(Math.round(frames / fpsTime), app.stage.getScale());
-      frames = 0;
-      fpsTime = 0;
-    }
   }
   loop();
 }

@@ -3,8 +3,7 @@ import { QUALITY, DEFAULT_QUALITY } from '../config.js';
 // ---------- Menú, final, calidad y audio ----------
 export function createPanels(app) {
   const overlaysOpen = () =>
-    app.ui.collectionOpen || app.ui.audioOpen || app.ui.guideOpen ||
-    app.shop.isOpen || app.menu.isOpen || app.ending.isOpen || !!app.intro?.active;
+    app.ui.collectionOpen || app.shop.isOpen || app.menu.isOpen || app.ending.isOpen || !!app.dialogue?.isOpen || !!app.intro?.active;
 
   function applyQuality(name) {
     app.quality = QUALITY[name] ? name : DEFAULT_QUALITY;
@@ -12,12 +11,10 @@ export function createPanels(app) {
     app.water.setQuality(cfg);
     app.particles.setQuality(cfg);
     app.wildlife.setQuality(cfg);
-    app.ui.setQualityValue(app.quality);
   }
 
   function syncAudioUI() {
-    app.ui.setSound(!app.audio.muted);
-    app.ui.setVolumes(app.audio.sfxVolume, app.audio.musicVolume);
+    // El audio vive ahora dentro de Menú → Ajustes
   }
 
   function showEnding() {
@@ -44,8 +41,6 @@ export function createPanels(app) {
     }
     app.player.unlock();
     app.ui.closeCollection(true);
-    app.ui.closeAudio();
-    app.ui.closeGuide();
     app.shop.close();
     app.saveNow();
     app.menu.showPause(app.menuInfo());

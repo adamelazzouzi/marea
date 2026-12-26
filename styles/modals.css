@@ -236,3 +236,98 @@
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.warn { border-color: rgba(255, 179, 71, .52); border-left-color: var(--amber); }
 #toast.bad { border-color: rgba(255, 107, 94, .55); border-left-color: var(--coral); }
+
+/* ---------- Diálogo con el farero ---------- */
+#dialogue {
+  position: fixed; z-index: 55; left: 50%; bottom: 36px; transform: translate(-50%, 16px);
+  width: min(640px, 92vw); padding: 16px 20px 14px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(14, 28, 44, .96), rgba(7, 15, 25, .97));
+  border: 1px solid rgba(216, 176, 106, .52);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 245, 214, .10);
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+#dialogue.open { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+#dlg-speaker {
+  font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+  color: #e8c26e; margin-bottom: 6px;
+}
+#dlg-text { font-size: 14.5px; line-height: 1.55; color: #eef4f7; }
+#dlg-text b { color: #ffd54a; }
+.dlg-foot {
+  margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.dlg-hint { font-size: 11px; color: #8da6b4; letter-spacing: .04em; }
+#dlg-btn {
+  border-color: rgba(216, 176, 106, .55);
+  background: linear-gradient(100deg, rgba(216, 176, 106, .24), rgba(62, 230, 168, .18));
+  color: #fff6de; font-weight: 700; padding: 6px 14px;
+}
+
+/* ---------- Velo del ataque de gaviotas ---------- */
+#seagull-vignette {
+  position: fixed; inset: 0; z-index: 42; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at center, transparent 38%, rgba(255, 255, 255, .36) 76%, rgba(190, 60, 48, .55) 100%);
+  transition: opacity .25s ease;
+}
+#seagull-vignette.on { opacity: 1; animation: gull-pulse .28s ease-in-out infinite alternate; }
+@keyframes gull-pulse { from { opacity: .6; } to { opacity: 1; } }
+
+/* ---------- Tutorial interactivo ---------- */
+#tutorial-hud {
+  position: fixed; z-index: 44; right: 18px; bottom: 56px;
+  width: min(332px, calc(100vw - 36px));
+  padding: 13px 15px 11px; border-radius: 13px;
+  background: linear-gradient(180deg, rgba(13, 27, 42, .94), rgba(7, 15, 25, .96));
+  border: 1px solid rgba(255, 213, 74, .52);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 245, 214, .10);
+  display: none; pointer-events: auto;
+}
+#tutorial-hud.on { display: block; }
+body.in-tutorial #missions-box { display: none !important; }
+body.menu-start #tutorial-hud,
+body.in-intro #tutorial-hud { display: none !important; }
+.tut-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 6px;
+}
+#tut-step {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+  color: #ffd54a;
+}
+#tut-skip {
+  font-size: 10.5px; padding: 3px 9px; border-radius: 7px;
+  border-color: rgba(255, 255, 255, .22); color: #dce8ee;
+  background: rgba(255, 255, 255, .06); cursor: pointer;
+}
+#tut-skip:hover { border-color: rgba(255, 213, 74, .65); color: #ffd54a; }
+#tut-title { font-size: 14.5px; font-weight: 700; color: #f6f1e4; margin-bottom: 4px; }
+#tut-desc { font-size: 12.5px; line-height: 1.42; color: #c8dbe4; }
+#tut-desc b { color: #ffd54a; }
+#tut-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#tut-checks:empty { display: none; }
+.tut-chip {
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+  color: #a9c2ce; background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+.tut-chip.done {
+  color: #051610; background: #3ee6a8; border-color: #3ee6a8;
+}
+.tut-foot {
+  margin-top: 10px; display: flex; align-items: center; gap: 10px;
+}
+.tut-bar {
+  flex: 1; height: 5px; border-radius: 4px; overflow: hidden;
+  background: rgba(255, 255, 255, .10);
+}
+#tut-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #ffd54a, #3ee6a8);
+  transition: width .28s ease;
+}
+.tut-key { font-size: 10px; color: #8da6b4; white-space: nowrap; }
+.tut-key kbd {
+  font: 700 9.5px system-ui, sans-serif; color: #0a141d;
+  background: #e9c979; border-radius: 4px; padding: 1px 5px;
+}

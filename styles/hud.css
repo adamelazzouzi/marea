@@ -1,7 +1,8 @@
 /* HUD, avisos, cine, audio, aparejos, guía, navegación, lucha y tarjeta */
 
 /* ---------- Superficie náutica compartida ---------- */
-#hud-left,
+#hud-actions,
+#missions-box,
 #hud-right,
 #prompt,
 #resume,
@@ -22,59 +23,92 @@
 
 /* ---------- HUD izquierdo ---------- */
 #hud-left {
-  top: 14px; left: 14px; padding: 12px 15px; min-width: 242px;
-  border-left: 2px solid rgba(216, 176, 106, .58);
+  position: fixed; z-index: 10;
+  top: 14px; left: 14px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  pointer-events: none;
+  max-width: min(300px, 46vw);
 }
-#coins {
-  font-size: 25px; font-weight: 800; line-height: 1.05;
-  color: #f3c874; font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 10px rgba(243, 200, 116, .18);
+#hud-actions,
+#missions-box {
+  position: static;
+  pointer-events: auto;
 }
-#stat-line { margin-top: 5px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-#stat-line b { color: var(--ink); font-weight: 700; }
-#gear-line {
-  margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px 10px;
-  font-size: 11px; letter-spacing: .01em; color: var(--info);
+#hud-actions {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  padding: 7px 10px;
 }
-#clock-row {
-  margin-top: 9px; padding-top: 8px;
-  border-top: 1px solid rgba(216, 176, 106, .18);
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-}
-#clock { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
-#clock .day { color: #c7b48d; font-size: 11px; margin-left: 6px; letter-spacing: .03em; }
 #saveTag {
-  font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+  font-size: 9px; letter-spacing: .14em; text-transform: uppercase;
   color: var(--sea); opacity: 0; transition: opacity .5s; flex: none;
+  margin-left: 2px;
 }
 #saveTag.on { opacity: 1; }
-#goal {
-  margin-top: 9px; padding-top: 8px;
-  border-top: 1px solid rgba(216, 176, 106, .16);
-  font-size: 11.5px; color: #f0d28b; line-height: 1.42;
-}
-#goal.done { color: var(--sea); }
 
-/* ---------- HUD derecho ---------- */
+/* ---------- Misiones con punto amarillo ---------- */
+#missions-box {
+  padding: 9px 13px 10px;
+  min-width: 224px;
+  border-left: 2px solid rgba(255, 213, 74, .65);
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+#missions-box:hover {
+  border-color: rgba(255, 213, 74, .55);
+}
+#missions-box.has-new {
+  border-color: rgba(255, 213, 74, .58);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, .48),
+    0 0 20px rgba(255, 213, 74, .16),
+    inset 0 1px 0 rgba(255, 244, 214, .12);
+}
+.missions-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+  color: #d8b06a;
+}
+#mission-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex: none;
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(255, 213, 74, .95);
+  opacity: 0; transform: scale(.4);
+  transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+#mission-dot.on {
+  opacity: 1; transform: scale(1);
+  animation: missionpulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes missionpulse {
+  from { box-shadow: 0 0 6px rgba(255, 213, 74, .7); transform: scale(.92); }
+  to { box-shadow: 0 0 14px rgba(255, 213, 74, 1); transform: scale(1.12); }
+}
+#goal {
+  margin-top: 6px;
+  font-size: 11.5px; color: #f0e4c8; line-height: 1.42;
+}
+#goal b { color: #ffe08a; }
+#goal.done { color: var(--sea); }
+#goal.done b { color: #8dffcf; }
+
+/* ---------- HUD derecho (solo reloj y monedas) ---------- */
 #hud-right {
-  top: 14px; right: 14px; padding: 8px 11px;
-  display: flex; align-items: center; gap: 7px;
-  font-size: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 58vw;
+  top: 14px; right: 14px; padding: 9px 14px;
+  display: flex; align-items: center; gap: 14px;
+  border-right: 2px solid rgba(216, 176, 106, .58);
 }
-#hud-right label {
-  display: inline-flex; align-items: center; gap: 5px;
-  color: var(--muted); font-size: 11.5px;
+#clock {
+  font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-#hud-right select {
-  background: rgba(16, 30, 46, .9); color: var(--ink);
-  border: 1px solid rgba(216, 176, 106, .24); border-radius: 7px;
-  padding: 4px 7px; font: inherit; font-size: 11.5px; cursor: pointer;
-  transition: border-color .15s, background .15s;
-}
-#hud-right select:hover { border-color: rgba(216, 176, 106, .5); background: rgba(24, 42, 62, .95); }
-#fps {
-  color: var(--muted); min-width: 50px; text-align: right;
-  font-size: 11.5px; font-variant-numeric: tabular-nums;
+#clock .day { color: #c7b48d; font-size: 11px; margin-left: 5px; letter-spacing: .03em; }
+#coins {
+  padding-left: 14px;
+  border-left: 1px solid rgba(216, 176, 106, .22);
+  font-size: 19px; font-weight: 800; line-height: 1;
+  color: #f3c874; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 10px rgba(243, 200, 116, .2);
+  white-space: nowrap;
 }
 
 .hbtn {
@@ -94,12 +128,8 @@
 #collection-btn { border-color: rgba(95, 208, 255, .36); }
 #collection-btn:hover { border-color: rgba(95, 208, 255, .65); background: rgba(95, 208, 255, .12); }
 
-#guide-btn { border-color: rgba(216, 176, 106, .48); color: #d8b06a; background: rgba(216, 176, 106, .08); }
-#guide-btn:hover { background: rgba(216, 176, 106, .18); border-color: #f0cf94; color: #fff6df; }
-
-#menu-btn { font-size: 14px; padding: 4px 10px; border-color: rgba(216, 176, 106, .28); }
-#audio-btn.active { border-color: var(--sea); background: rgba(62, 230, 168, .16); }
-#sound.off { color: var(--muted); border-color: rgba(255, 107, 94, .45); background: rgba(255, 107, 94, .08); }
+#menu-btn { padding: 5px 10px; border-color: rgba(216, 176, 106, .34); }
+#menu-btn:hover { border-color: rgba(216, 176, 106, .7); background: rgba(216, 176, 106, .14); }
 
 /* ---------- HUD contextual ---------- */
 body[data-mode="walk"] #shop-btn,
@@ -113,8 +143,7 @@ body[data-mode="sail"] #power,
 body[data-mode="sail"] #fight,
 body[data-mode="sail"] #zone-chip,
 body[data-mode="sail"] #card,
-body[data-mode="sail"] #rig-select,
-body[data-mode="sail"] #guide-btn { display: none !important; }
+body[data-mode="sail"] #rig-select { display: none !important; }
 
 body[data-mode="cine"] #hud-left,
 body[data-mode="cine"] #hud-right,
@@ -125,7 +154,6 @@ body[data-mode="cine"] #zone-chip,
 body[data-mode="cine"] #card,
 body[data-mode="cine"] #sail,
 body[data-mode="cine"] #rig-select,
-body[data-mode="cine"] #guide-btn,
 body[data-mode="cine"] #prompt,
 body.menu-start #hud-left,
 body.menu-start #hud-right,
@@ -136,7 +164,6 @@ body.menu-start #zone-chip,
 body.menu-start #card,
 body.menu-start #sail,
 body.menu-start #rig-select,
-body.menu-start #guide-btn,
 body.menu-start #prompt,
 body.menu-start #resume,
 body.menu-start #crosshair { display: none !important; }
@@ -261,29 +288,6 @@ body[data-mode="fish"] #rig-select { display: flex; }
 /* ---------- Fundido de dormir ---------- */
 #fade { position: fixed; inset: 0; z-index: 55; background: #02060c; opacity: 0; pointer-events: none; }
 #fade.on { pointer-events: auto; }
-
-/* ---------- Panel de audio ---------- */
-#audio-panel {
-  position: absolute; top: calc(100% + 9px); right: 0; width: 254px;
-  padding: 13px 15px 14px; display: none; text-align: left;
-  background:
-    radial-gradient(120% 80% at 12% 0%, rgba(216, 176, 106, .08), transparent 60%),
-    linear-gradient(180deg, rgba(14, 28, 44, .98), rgba(7, 15, 25, .98));
-  border: 1px solid rgba(216, 176, 106, .36); border-radius: 13px;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, .64), inset 0 1px 0 rgba(255, 245, 214, .08);
-}
-#audio-panel.on { display: block; }
-#audio-panel .ap-title {
-  font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase;
-  color: #d8b06a; margin-bottom: 9px; padding-bottom: 6px;
-  border-bottom: 1px solid rgba(216, 176, 106, .2);
-}
-#audio-panel .ap-row { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; color: #cfe3e8; margin-top: 9px; }
-#audio-panel .ap-row b { color: var(--sea); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-#audio-panel input[type=range] { width: 100%; margin-top: 3px; }
-#audio-mute { width: 100%; margin-top: 13px; }
-#audio-panel.muted .ap-row, #audio-panel.muted input[type=range] { opacity: .45; }
-#audio-panel .ap-note { margin-top: 9px; font-size: 10.5px; color: var(--muted); line-height: 1.42; }
 
 /* ---------- Pista, potencia, zona ---------- */
 #hint {

@@ -4,10 +4,14 @@ import { createWater } from './src/water.js';
 import { createIsland } from './src/island.js';
 import { createBoatController } from './src/boat.js';
 import { createLampSystem } from './src/lamp.js';
+import { createDialogue } from './src/dialogue.js';
+import { createKeeperSystem } from './src/keeper.js';
+import { createGathering } from './src/gathering.js';
 import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
 import { createIntro } from './src/intro.js';
 import { createOutro } from './src/outro.js';
+import { createTutorial } from './src/tutorial.js';
 import { DayNight } from './src/daynight.js';
 import { createLife } from './src/life.js';
 import { createWildlife } from './src/wildlife.js';
@@ -28,7 +32,15 @@ import { createSaving } from './src/game/saving.js';
 import { createPanels } from './src/game/panels.js';
 import { bindGlobalInput } from './src/game/input.js';
 import { startLoop } from './src/game/loop.js';
+import { isUnsupportedDevice, showPcGate } from './src/pcGate.js';
 
+if (isUnsupportedDevice()) {
+  showPcGate();
+} else {
+  boot();
+}
+
+function boot() {
 const app = createState();
 Object.assign(app,
   createProgress(app), createModes(app), createSaving(app), createPanels(app));
@@ -53,8 +65,15 @@ app.boat = createBoatController({
   island: app.island,
   audio: app.audio,
   camera: app.stage.camera,
+  onTooFar: () => app.triggerSeagullReturn?.(),
+  onCurrentPush: () => {
+    app.audio.play('deny');
+    app.ui.toast('🌊 ¡La corriente del Abismo es demasiado fuerte! Habla con el farero para conseguir un motor', 'warn');
+  },
 });
-app.life = createLife(app.stage.scene);
+app.keeper = createKeeperSystem(app.stage.scene, app.stage.camera, app.stage.boat);
+app.gathering = createGathering(app.stage.scene);
+app.life = createLife(app.stage.scene, app.water);
 app.particles = createParticles(app.stage.scene);
 app.wildlife = createWildlife({
   scene: app.stage.scene, camera: app.stage.camera, renderer: app.stage.renderer,
@@ -113,6 +132,10 @@ function launchIntro() {
   app.player.unlock();
   app.intro.start({
     onDone: () => {
+      if (app.tutorial) {
+        app.tutorial.start();
+        return;
+      }
       app.mode = 'walk';
       app.spot = 'chair';
       app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
@@ -129,45 +152,30 @@ function launchIntro() {
 app.launchIntro = launchIntro;
 
 app.ui = createUI({
-  onQuality: (q) => { app.applyQuality(q); app.saveNow(); },
-  onSound: () => {
-    app.audio.unlock();
-    app.audio.setMuted(!app.audio.muted);
-    return !app.audio.muted;
-  },
-  onMusicVolume: (v) => { app.audio.unlock(); app.audio.setMusicVolume(v); },
-  onSfxVolume: (v, sample) => {
-    app.audio.unlock();
-    app.audio.setSfxVolume(v);
-    if (sample) app.audio.play('ui');
-  },
   onCollection: () => {
     app.shop.close();
     const spot = app.mode === 'sail'
       ? (app.boat.nearCave?.() ? 'cave' : app.boat.nearAbyss?.() ? 'abyss' : 'boat')
       : app.spot;
     app.ui.renderCollection(app.game, app.daynight.hour, spot);
+    app.tutorial?.onCollectionOpen();
   },
-  onCollectionClose: () => {
-    if (app.pendingJournalOutro && !app.loading && !app.menu.isOpen && !app.outro.active && !app.intro.active) {
-      app.pendingJournalOutro = false;
-      app.saveNow();
-      launchOutro();
-    }
-  },
+  onCollectionClose: () => { app.tutorial?.onCollectionClose(); },
   onContinue: () => app.fishing?.dismissCatch(),
-  onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(true); app.ui.closeAudio(); app.shop?.toggle(); } },
+  onShop: () => { if (app.mode === 'fish') { app.ui.closeCollection(true); app.shop?.toggle(); } },
   onMenu: () => { if (app.started && !app.outro.active && !app.intro.active) app.toggleMenu(); },
-  onSpeed: (s) => { app.speedKey = TIME.speeds[s] !== undefined ? s : TIME.defaultSpeed; app.saveNow(); },
   onRig: (id) => app.fishing?.setRig(id),
 });
+app.tutorial = createTutorial(app);
+app.dialogue = createDialogue({ audio: app.audio });
 app.shop = createShop({
   game: app.game,
   audio: app.audio,
   toast: (msg, kind) => app.ui.toast(msg, kind),
   onChange: () => { app.syncHud(); app.saveNow(); },
+  onOpen: () => app.tutorial?.onShopOpen(),
+  onClose: () => app.tutorial?.onShopClose(),
 });
-document.getElementById('guide-btn').addEventListener('click', () => app.shop.close());
 window.addEventListener('keydown', (e) => {
   if (/^(Digit|Numpad)[123]$/.test(e.code) && app.overlaysOpen()) e.stopImmediatePropagation();
 }, true);
@@ -207,6 +215,8 @@ app.menu = createMenu({
   onNew: () => app.newGame(),
   onEnding: () => { app.menu.close(); launchOutro(); },
   onSoundChange: () => app.syncAudioUI(),
+  getQuality: () => app.quality,
+  onQuality: (q) => { app.applyQuality(q); app.saveNow(); },
 });
 app.cinema = createCinema({ camera: app.stage.camera, ui: app.ui });
 app.intro = createIntro({
@@ -230,10 +240,10 @@ app.fishing = createFishing({
   stage: app.stage, ui: app.ui, audio: app.audio, particles: app.particles,
   onCatch: app.onCatch,
   onDismiss: () => {
-    if (app.pendingJournalOutro) {
+    if (app.game.readyForOutro) {
       app.audio.play('unlock');
       app.syncHud();
-      app.ui.toast('📖 ¡Rey de la Marea registrado (60/60)! Abre el cuaderno (C) para verlo', 'warn');
+      app.ui.toast('👑 ¡Rey de la Marea capturado! Vuelve con Tomás al muelle del farero', 'warn');
     }
   },
   onCast: app.onCast,
@@ -243,6 +253,8 @@ app.fishing = createFishing({
   getZone: () => app.currentZone(),
   isLampOn: () => app.lampOn,
   getNight: () => app.daynight.night,
+  onRigChange: (id) => app.tutorial?.onRig(id),
+  isTutorial: () => !!app.tutorial?.active,
   isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active,
 });
 app.lamp = createLampSystem(app);
@@ -278,3 +290,4 @@ showSplash(app.music.whenReady('menu')).then(() => {
   }
 });
 startLoop(app);
+}

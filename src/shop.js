@@ -17,7 +17,7 @@ const pips = (level) =>
     return `<i class="${i < level ? 'on' : ''} ${cls}"></i>`;
   }).join('');
 
-export function createShop({ game, audio, toast, onChange }) {
+export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
   const el = document.getElementById('shop');
   const body = document.getElementById('shop-body');
   const coinsEl = document.getElementById('shop-coins');
@@ -164,8 +164,8 @@ export function createShop({ game, audio, toast, onChange }) {
     if (bait) pickBait(bait.dataset.bait);
   });
 
-  function show() { open = true; render(); el.classList.add('on'); }
-  function close() { open = false; el.classList.remove('on'); }
+  function show() { open = true; render(); el.classList.add('on'); onOpen?.(); }
+  function close() { if (!open) return; open = false; el.classList.remove('on'); onClose?.(); }
   return {
     get isOpen() { return open; },
     show, close,

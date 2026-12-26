@@ -4,7 +4,7 @@ import { rollCatch, rollLegend } from '../fish.js';
 // ---------- Caída, espera y picada ----------
 // Bolla: corcho que se hunde. Fondo: toques falsos + veleta que se hunde.
 // El señuelo pasa por aquí solo al picar: el pez se sortea ANTES de mostrar la picada.
-export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, isLampOn, getNight, distFromCamera, toIdle }) {
+export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught, getZone, isLampOn, getNight, isTutorial, distFromCamera, toIdle }) {
   const { bPos } = S;
   const { bobber } = tackle;
   const fx = bPos.clone();
@@ -29,11 +29,13 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
     const far = Math.min(1, S.castDist / zone.reach);
     const zoneWait = zone.id === 'abismo' ? 2.1 : zone.id === 'medio' ? 1.4 : 0;
-    S.biteAt = (2.5 + Math.random() * 4 + zoneWait + far * CAST.deepWaitBonus) * mul;
+    S.biteAt = isTutorial?.()
+      ? 1.1 + Math.random() * 0.8
+      : (2.5 + Math.random() * 4 + zoneWait + far * CAST.deepWaitBonus) * mul;
     S.nibbles = [];
-    const n = Math.floor(Math.random() * 3);
+    const n = isTutorial?.() ? 1 : Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
-      S.nibbles.push({ at: 0.4 + Math.random() * Math.max(0.3, S.biteAt - 0.9), done: false });
+      S.nibbles.push({ at: 0.4 + Math.random() * Math.max(0.3, S.biteAt - 0.7), done: false });
     }
     S.nibbles.sort((x, y) => x.at - y.at);
   }
@@ -44,11 +46,13 @@ export function createBite({ S, ui, audio, particles, tackle, getHour, getCaught
     const zone = S.landedZone ?? getZone();
     const mul = (S.activeGear.bait.biteMul ?? 1) * nightLampMul(zone);
     const zoneWait = zone.id === 'abismo' ? 1.6 : zone.id === 'medio' ? 0.8 : 0;
-    S.biteAt = (3.5 + Math.random() * 4 + zoneWait) * mul;
+    S.biteAt = isTutorial?.()
+      ? 1.5 + Math.random() * 0.8
+      : (3.5 + Math.random() * 4 + zoneWait) * mul;
     S.nibbles = [];
-    const n = 2 + Math.floor(Math.random() * 2);
+    const n = isTutorial?.() ? 1 : 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) {
-      S.nibbles.push({ at: 0.6 + Math.random() * Math.max(0.5, S.biteAt - 1.2), done: false });
+      S.nibbles.push({ at: 0.5 + Math.random() * Math.max(0.4, S.biteAt - 0.9), done: false });
     }
     S.nibbles.sort((x, y) => x.at - y.at);
   }

@@ -33,8 +33,10 @@ const VERT = `
   }`;
 
 const FRAG = `
-  uniform float uTime, uGlint, uAbyss;
-  uniform vec3 uDeep, uShallow, uSkyHorizon, uSkyZenith, uSunDir, uSunColor, uFogColor;
+  uniform float uTime, uGlint, uAbyss, uNight;
+  uniform vec3 uDeep, uShallow, uSkyHorizon, uSkyZenith, uSunDir, uSunColor, uFogColor, uLampColor;
+  uniform vec2 uLampPos, uLampDir;
+  uniform vec4 uLampGeom, uPool0, uPool1, uLurePool, uAbyssHole;
   uniform sampler2D uGround;
   varying vec3 vWorld;
   void main() {
@@ -102,6 +104,84 @@ const FRAG = `
     foamCol = mix(foamCol, vec3(0.30, 0.36, 0.52), abyssF * 0.68);
     col = mix(col, foamCol, foam * mix(0.78, 0.48, abyssF));
 
+    // Fosa abisal integrada en el agua (sin cortes por triángulos de ola)
+    if (uAbyssHole.w > 0.5) {
+      vec2 ar = (p - uAbyssHole.xy) / max(uAbyssHole.z, 0.001);
+      float ad = length(ar);
+      if (ad < 1.0) {
+        float aang = atan(ar.y, ar.x);
+        float swirl = 0.5 + 0.5 * sin(aang * 3.0 + ad * 7.5 - uTime * 0.65);
+        float hole = pow(1.0 - ad, 1.35);
+        float ringGlow = smoothstep(0.06, 0.0, abs(ad - 0.68)) * swirl;
+        float aa = clamp(hole * 0.62 + ringGlow * 0.28, 0.0, 0.78);
+        vec3 ac = mix(vec3(0.02, 0.03, 0.07), vec3(0.45, 0.18, 0.62), ringGlow * 0.8 + (1.0 - ad) * 0.18);
+        col = mix(col, ac, aa);
+      }
+    }
+
+    // Halos nocturnos de zonas de pesca y señuelo integrados en el mar
+    if (uNight > 0.003) {
+      float nSh = 0.78 + 0.22 * sin(p.x * 3.1 + uTime * 1.7) * sin(p.y * 2.7 - uTime * 1.3);
+      float ng = 0.0;
+      float nWarm = 0.0;
+      if (uPool0.w > 0.5) {
+        float pd = length(p - uPool0.xy) / max(uPool0.z, 0.001);
+        if (pd < 1.0) {
+          float c = pow(1.0 - pd, 1.65);
+          ng = max(ng, c);
+          nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
+        }
+      }
+      if (uPool1.w > 0.5) {
+        float pd = length(p - uPool1.xy) / max(uPool1.z, 0.001);
+        if (pd < 1.0) {
+          float c = pow(1.0 - pd, 1.65);
+          ng = max(ng, c);
+          nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
+        }
+      }
+      if (uLurePool.w > 0.5) {
+        float pd = length(p - uLurePool.xy) / max(uLurePool.z, 0.001);
+        if (pd < 1.0) {
+          float c = pow(1.0 - pd, 1.65);
+          ng = max(ng, c);
+          nWarm = max(nWarm, c * max(1.0 - pd * 1.45, 0.0));
+        }
+      }
+      if (ng > 0.002) {
+        float na = ng * uNight * nSh * 0.42;
+        vec3 nc = mix(vec3(0.08, 0.52, 0.52), vec3(1.0, 0.84, 0.48), clamp(nWarm * 1.15, 0.0, 1.0));
+        col += nc * na * (0.85 + 0.30 * max(N.y, 0.0));
+      }
+    }
+
+    // Haz y halo de la lámpara del farero proyectados directamente sobre el mar
+    if (uLampGeom.w > 0.003) {
+      float lSh = 0.86 + 0.14 * sin(p.x * 2.4 + uTime * 2.1) * cos(p.y * 2.2 - uTime * 1.6);
+      float la = 0.0;
+      if (uLampGeom.z > 0.5) {
+        vec2 rel = p - uLampPos;
+        float along = dot(rel, uLampDir) / max(uLampGeom.x, 0.001);
+        if (along > 0.0 && along < 1.0) {
+          float lat = rel.x * (-uLampDir.y) + rel.y * uLampDir.x;
+          float halfW = mix(0.14, 0.48, along) * uLampGeom.y;
+          float side = abs(lat) / max(halfW, 0.001);
+          float mask = (1.0 - smoothstep(0.35, 1.0, side))
+            * smoothstep(0.0, 0.10, along)
+            * pow(1.0 - along, 1.2);
+          la = mask * uLampGeom.w * lSh;
+        }
+      } else {
+        float ld = length(p - uLampPos) / max(uLampGeom.x, 0.001);
+        if (ld < 1.0) {
+          la = pow(1.0 - ld, 1.65) * uLampGeom.w * lSh;
+        }
+      }
+      if (la > 0.002) {
+        col += uLampColor * la * (0.85 + 0.25 * clamp(dot(N, V), 0.0, 1.0));
+      }
+    }
+
     // Niebla atmosférica sincronizada con scene.fog en modo normal y abisal
     float fogN = mix(95.0, 58.0, abyssF);
     float fogF = mix(248.0, 185.0, abyssF);
@@ -133,6 +213,7 @@ export function createWater(scene) {
   const uniforms = {
     uTime: { value: 0 },
     uAbyss: { value: 0 },
+    uNight: { value: 0 },
     uDeep: color(0x0a2e3e),
     uShallow: color(0x1d6a7a),
     uSkyHorizon: color(0xff9a5c),
@@ -141,6 +222,14 @@ export function createWater(scene) {
     uSunColor: color(0xffd9a0),
     uFogColor: color(0xc97a6a),
     uGlint: { value: 1.6 },
+    uLampPos: { value: new THREE.Vector2(0, 0) },
+    uLampDir: { value: new THREE.Vector2(0, -1) },
+    uLampGeom: { value: new THREE.Vector4(1, 1, 0, 0) },
+    uLampColor: color(0xffdfa0),
+    uPool0: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uPool1: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uLurePool: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uAbyssHole: { value: new THREE.Vector4(0, 0, 0, 0) },
     uGround: { value: bakeGround() },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG });

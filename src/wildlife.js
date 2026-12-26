@@ -6,7 +6,7 @@ import { makeFishMesh } from './fish.js';
 // Peces que saltan en la distancia y plancton bioluminiscente nocturno.
 // Los saltos solo ocurren donde hay AGUA (isWater descarta tierra y rocas).
 // Solo especies de la Orilla: es lo que vive en la cala.
-const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'sardina', 'mujol'];
+const JUMP_IDS = ['sargo', 'lubina', 'caballa', 'anchoa', 'aguja'];
 const PLANKTON_COUNT = 150;
 
 const PLANKTON_VERT = /* glsl */ `

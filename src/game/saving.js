@@ -4,8 +4,8 @@ import { serialize, writeLocal, downloadJson, pickFile } from '../save.js';
 // ---------- Guardar, importar y partida nueva ----------
 export function createSaving(app) {
   const syncCaveState = (g = app.game) => {
-    const unlocked = !!(g.allDone || g.completed);
-    const sealed = !!g.completed;
+    const unlocked = !!(g.caveOpened || g.completed);
+    const sealed = !!(g.completed && !g.readyForOutro && app.spot !== 'cave');
     app.boat.setCaveState?.(unlocked, sealed);
     app.life.setCaveState?.(unlocked, sealed);
   };
@@ -22,7 +22,7 @@ export function createSaving(app) {
   });
 
   function saveNow(manual = false) {
-    if (!app.started || app.loading || app.cinema.busy || app.outro?.active || app.intro?.active) return false;
+    if (!app.started || app.loading || app.cinema.busy || app.outro?.active || app.intro?.active || app.tutorial?.active) return false;
     const ok = writeLocal(app.snap());
     if (ok) {
       app.ui.setSaved();
@@ -100,15 +100,20 @@ export function createSaving(app) {
   }
 
   function applyData(d) {
+    app.tutorial?.cancel?.();
     app.loading = true;
     const g = app.game;
     g.coins = d.coins; g.catches = d.catches;
     g.rod = d.rod; g.reel = d.reel; g.line = d.line; g.bait = d.bait;
     g.day = d.day; g.playtime = d.playtime; g.earned = d.earned;
     g.best = d.best; g.completed = d.completed; g.rey = d.rey;
-    g.boatUnlocked = d.boatUnlocked; g.shoreDone = d.shoreDone;
-    g.seaDone = d.seaDone; g.abyssUnlocked = d.abyssUnlocked;
+    g.boatUnlocked = d.boatUnlocked; g.boatQuest = d.boatQuest;
+    g.treesChopped = d.treesChopped; g.rocksMined = d.rocksMined;
+    g.shoreDone = d.shoreDone; g.seaDone = d.seaDone;
+    g.abyssUnlocked = d.abyssUnlocked; g.motorUnlocked = d.motorUnlocked;
     g.abyssDone = d.abyssDone; g.allDone = d.allDone;
+    g.totemReceived = d.totemReceived; g.caveOpened = d.caveOpened;
+    g.readyForOutro = d.readyForOutro;
     g.lastCatchId = null;
     g.collection.clear();
     for (const [id, count, bestCm] of d.collection) g.collection.set(id, { count, bestCm });
@@ -120,19 +125,23 @@ export function createSaving(app) {
     app.pendingEnding = false;
     app.pendingJournalOutro = false;
     app.ui.clearNotices();
+    app.ui.resetMissionTracker?.();
     app.ui.closeCollection(true);
-    app.ui.closeAudio();
     app.shop.close();
     app.ending.hide();
     app.daynight.setHour(d.hour);
-    app.speedKey = d.speed;
-    app.ui.setSpeedValue(app.speedKey);
+    app.speedKey = TIME.defaultSpeed;
     app.applyQuality(d.quality);
     app.boat.setUnlocked(g.boatUnlocked);
+    app.boat.setMotorUnlocked?.(g.motorUnlocked);
     app.boat.setAbyssUnlocked?.(g.abyssUnlocked);
+    app.keeper?.setMotorVisible(g.motorUnlocked);
+    app.keeper?.setAtPier(!g.boatUnlocked && (g.boatQuest === 'talk' || g.boatQuest === 'gather' || g.boatQuest === 'build'));
+    app.keeper?.setTool(null);
+    app.gathering?.syncFromGame(g);
     syncCaveState(g);
     app.boat.moor();
-    if (d.seated && d.spot === 'cave' && g.allDone && !g.completed) enterBoatSeat('cave');
+    if (d.seated && d.spot === 'cave' && g.caveOpened && !g.completed) enterBoatSeat('cave');
     else if (d.seated && d.spot === 'abyss' && g.abyssUnlocked) enterBoatSeat('abyss');
     else if (d.seated && d.spot === 'boat' && g.boatUnlocked) enterBoatSeat('boat');
     else if (d.seated) enterChair();
@@ -143,13 +152,14 @@ export function createSaving(app) {
       app.fishing.exit();
       app.player.setPose(d.player.x, d.player.y, d.player.z, d.player.yaw, d.player.pitch);
       app.ui.setMode('walk');
-      app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú', 'walk');
+      app.ui.setHint('WASD moverte · Shift correr · E interactuar · L lámpara · Esc cursor · M menú', 'walk');
     }
     app.syncHud();
     app.loading = false;
   }
 
   function newGame() {
+    app.tutorial?.cancel?.();
     app.loading = true;
     const g = app.game;
     g.coins = 0; g.catches = 0;
@@ -158,8 +168,11 @@ export function createSaving(app) {
     g.lastCatchId = null;
     g.day = 1; g.playtime = 0; g.earned = 0; g.best = null;
     g.completed = false; g.rey = null;
-    g.boatUnlocked = false; g.shoreDone = false; g.seaDone = false;
-    g.abyssUnlocked = false; g.abyssDone = false; g.allDone = false;
+    g.boatUnlocked = false; g.boatQuest = 'none'; g.treesChopped = 0; g.rocksMined = 0;
+    g.shoreDone = false; g.seaDone = false;
+    g.abyssUnlocked = false; g.motorUnlocked = false;
+    g.abyssDone = false; g.allDone = false;
+    g.totemReceived = false; g.caveOpened = false; g.readyForOutro = false;
     app.affordSeen.rod = 1;
     app.affordSeen.reel = 1;
     app.affordSeen.line = 1;
@@ -171,20 +184,25 @@ export function createSaving(app) {
     app.spot = 'chair';
     app.fishing.exit();
     app.boat.setUnlocked(false);
+    app.boat.setMotorUnlocked?.(false);
     app.boat.setAbyssUnlocked?.(false);
+    app.keeper?.setMotorVisible(false);
+    app.keeper?.setAtPier(false);
+    app.keeper?.setTool(null);
+    app.keeper?.setOutroSeated(false);
+    app.gathering?.syncFromGame(g);
     syncCaveState(g);
     app.boat.moor();
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
     app.ui.clearNotices();
+    app.ui.resetMissionTracker?.();
     app.ui.closeCollection(true);
-    app.ui.closeAudio();
     app.shop.close();
     app.ending.hide();
     app.daynight.setHour(TIME.startHour);
     app.speedKey = TIME.defaultSpeed;
-    app.ui.setSpeedValue(app.speedKey);
     app.ui.setMode('walk');
-    app.ui.setHint('WASD moverte · Shift correr · E interactuar · G guía · L lámpara · Esc cursor · M menú', 'walk');
+    app.ui.setHint('WASD moverte · Shift correr · E interactuar · L lámpara · Esc cursor · M menú', 'walk');
     app.loading = false;
     app.started = true;
     app.syncHud();
