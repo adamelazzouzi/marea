@@ -4,7 +4,7 @@ import { serialize, writeLocal, downloadJson, pickFile } from '../save.js';
 // ---------- Guardar, importar y partida nueva ----------
 export function createSaving(app) {
   const syncCaveState = (g = app.game) => {
-    const unlocked = !!(g.caveOpened || g.completed);
+    const unlocked = !!(g.caveOpened || g.completed || g.totemReceived);
     const sealed = !!(g.completed && !g.readyForOutro && app.spot !== 'cave');
     app.boat.setCaveState?.(unlocked, sealed);
     app.life.setCaveState?.(unlocked, sealed);

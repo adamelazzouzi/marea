@@ -425,6 +425,7 @@ export function createModes(app) {
         { text: 'Yo ya era demasiado viejo para enfrentarme a él. Tómalo, acércate a la cueva del norte… y cumple la leyenda.' },
       ], () => {
         g.totemReceived = true;
+        syncCaveState();
         app.audio.play('victory');
         app.ui.toast('✨ Has recibido el Tótem Dorado · navega hasta La Cueva del Rey', 'warn');
         app.boat.freeze(false);
