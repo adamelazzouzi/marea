@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { WORLD, SAIL, LANE, LANE_SEA_COUNT, LANE_ABYSS_COUNT, waveHeight } from './config.js';
+import { LIGHTHOUSE_DOCK } from './keeper.js';
+import { PIER } from './island/terrain.js';
 
 // ---------- La barca del farero ----------
 // Tres estados: amarrada, navegando y fondeada. La barca es la DUEÑA de su
@@ -9,10 +11,30 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Las rocas del faro son malla decorativa sin terreno: colisión explícita.
 const ROCKS = [
-  { x: -24, z: -30, r: 3.6 },
-  { x: -21, z: -27, r: 2.8 },
+  { x: -24, z: -30, r: 3.7 },
+  { x: -21.4, z: -27.6, r: 2.3 },
   { x: -27, z: -33, r: 3.2 },
 ];
+
+// Colisión exacta círculo-vs-OBB (rectángulo rotado) para el muelle del faro
+function hitsLighthouseDock(x, z, radius) {
+  const dx = x - LIGHTHOUSE_DOCK.cx;
+  const dz = z - LIGHTHOUSE_DOCK.cz;
+  const lx = dx * LIGHTHOUSE_DOCK.cos - dz * LIGHTHOUSE_DOCK.sin;
+  const lz = dx * LIGHTHOUSE_DOCK.sin + dz * LIGHTHOUSE_DOCK.cos;
+  const qx = Math.max(0, Math.abs(lx) - LIGHTHOUSE_DOCK.halfW);
+  const qz = Math.max(0, Math.abs(lz) - LIGHTHOUSE_DOCK.halfL);
+  return (qx * qx + qz * qz) < (radius * radius);
+}
+
+// Colisión exacta círculo-vs-AABB para el muelle principal de la isla
+function hitsMainPier(x, z, radius) {
+  const qx = Math.max(0, Math.abs(x) - (PIER.half + 0.05));
+  const cz = (PIER.z0 + PIER.z1) * 0.5;
+  const halfL = (PIER.z1 - PIER.z0) * 0.5 + 0.05;
+  const qz = Math.max(0, Math.abs(z - cz) - halfL);
+  return (qx * qx + qz * qz) < (radius * radius);
+}
 
 function laneDistance(x, z, count = LANE.length) {
   let best = Infinity;
@@ -79,9 +101,11 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     if (island.groundAt(x, z + h) > SAIL.minDepth) return false;
     if (island.groundAt(x, z - h) > SAIL.minDepth) return false;
     for (const r of ROCKS) if (Math.hypot(x - r.x, z - r.z) < r.r + h) return false;
+    if (hitsLighthouseDock(x, z, h)) return false;
+    if (hitsMainPier(x, z, h)) return false;
     if (isRock && isRock(x, z)) return false;
     const kb = getKeeperBoat?.();
-    if (kb && Math.hypot(x - kb.x, z - kb.z) < 1.3 + h) return false;
+    if (kb && Math.hypot(x - kb.x, z - kb.z) < 1.45 + h) return false;
     // En la cueva sellada sí mantenemos el límite norte de la entrada
     if (!isCaveOpen() && z < WORLD.abyssSpot.z - 22) return false;
     return true;

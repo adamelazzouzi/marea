@@ -12,6 +12,23 @@ const DOOR_ANGLE = 0.42;
 const SIN_A = Math.sin(DOOR_ANGLE);
 const COS_A = Math.cos(DOOR_ANGLE);
 
+const DOCK_CENTER_R = 6.5;
+const DOCK_LEN = 5.8;
+const DOCK_W = 2.6;
+const DOCK_DECK_Y = 0.62;
+
+export const LIGHTHOUSE_POS = { x: LX, z: LZ, angle: DOOR_ANGLE };
+export const LIGHTHOUSE_DOCK = {
+  cx: LX + SIN_A * DOCK_CENTER_R,
+  cz: LZ + COS_A * DOCK_CENTER_R,
+  halfW: DOCK_W / 2 + 0.05,
+  halfL: DOCK_LEN / 2 + 0.08,
+  angle: DOOR_ANGLE,
+  sin: SIN_A,
+  cos: COS_A,
+  deckY: DOCK_DECK_Y,
+};
+
 const lerp = (a, b, t) => a + (b - a) * t;
 
 function ensureMergeable(g) {
@@ -44,13 +61,12 @@ function buildLighthouseDock(scene) {
   const CRATE = 0x8f6b46;
 
   // Muelle de madera que sale desde la escalinata del faro hacia el mar (r = 3.6 a 9.4)
-  const dockCenterR = 6.5;
-  const dockLen = 5.8;
-  const dockW = 2.6;
-  const deckY = 0.62;
+  const dockLen = DOCK_LEN;
+  const dockW = DOCK_W;
+  const deckY = DOCK_DECK_Y;
 
   const group = new THREE.Group();
-  group.position.set(LX + SIN_A * dockCenterR, 0, LZ + COS_A * dockCenterR);
+  group.position.set(LIGHTHOUSE_DOCK.cx, 0, LIGHTHOUSE_DOCK.cz);
   group.rotation.y = DOOR_ANGLE;
 
   // Tablas de la cubierta
