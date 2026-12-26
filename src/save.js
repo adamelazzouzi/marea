@@ -118,8 +118,8 @@ export function validate(raw) {
   const treesChopped = clamp(Math.round(Number(raw.treesChopped) || 0), 0, 5);
   const rocksMined = clamp(Math.round(Number(raw.rocksMined) || 0), 0, 4);
 
-  // Compatibilidad con partidas antiguas de 48 especies: al añadir El Abismo,
-  // allDone se reevalúa hasta cerrar las 59 (seaDone sigue siendo true).
+  // Compatibilidad con partidas anteriores a El Abismo:
+  // reevalúa allDone hasta completarlo (seaDone sigue siendo true).
   if (!completed && !abyssDone && !abyssUnlocked) allDone = false;
 
   if (completed) {

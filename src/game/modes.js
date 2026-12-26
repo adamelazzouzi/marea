@@ -467,7 +467,7 @@ export function createModes(app) {
     }
     if (g.treesChopped >= 5 && g.rocksMined >= 4) {
       g.boatQuest = 'build';
-      app.tools?.setTool(null);
+      app.tools?.stowAfterSwing?.();
       app.gathering?.syncFromGame(g);
       app.audio.play('unlock');
       app.ui.toast('🔨 ¡Materiales completos! Vuelve al muelle con Tomás', 'warn');

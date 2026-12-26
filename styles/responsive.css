@@ -12,9 +12,7 @@
   #hud-right { gap: 10px; padding: 7px 10px; }
   #hint { font-size: 12px; max-width: 92vw; white-space: normal; text-align: center; }
   #prompt { font-size: 12.5px; }
-  .end-grid { grid-template-columns: 1fr; }
   .z-range { display: none; }
-  .end-inner { padding: 20px 18px 18px; }
 
   /* Cuaderno: el índice pasa arriba y las hojas ocupan el ancho entero */
   #collection.journal { width: 96vw; max-height: 94dvh; }
@@ -34,6 +32,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   #hint.bite, #fight.danger, #mission-dot.on { animation: none; }
-  .end-card { animation: none; }
   * { transition-duration: .01ms !important; }
 }

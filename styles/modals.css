@@ -1,4 +1,4 @@
-/* Tienda, final, scrollbars comunes y aviso flotante */
+/* Tienda, scrollbars comunes, diálogo, tutorial y aviso flotante */
 
 /* ---------- Tienda del farero (mismo lenguaje de latón y mar que la Guía y el Cuaderno) ---------- */
 #shop {
@@ -154,66 +154,15 @@
   text-align: center; line-height: 1.5;
 }
 
-/* ---------- Final ---------- */
-#ending {
-  position: fixed; inset: 0; z-index: 50; display: none;
-  align-items: center; justify-content: center; padding: 20px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(216, 176, 106, .18), transparent 60%),
-    radial-gradient(100% 70% at 20% 100%, rgba(62, 230, 168, .12), transparent 60%),
-    rgba(4, 9, 16, .94);
-}
-#ending.on { display: flex; }
-.end-card {
-  width: min(620px, 100%); max-height: 92dvh; overflow-y: auto;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(216, 176, 106, .12), transparent 55%),
-    linear-gradient(180deg, #0e1e30, #07121e);
-  border: 1px solid rgba(216, 176, 106, .58); border-radius: 20px;
-  box-shadow: 0 42px 110px rgba(0, 0, 0, .76), inset 0 1px 0 rgba(255, 245, 214, .12);
-  text-align: center; animation: endrise .7s cubic-bezier(.2, .8, .2, 1) both;
-}
-@keyframes endrise { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
-.end-ribbon { height: 4px; background: linear-gradient(90deg, var(--sea), var(--info) 30%, #d8b06a 65%, var(--gold)); }
-.end-inner { padding: 26px 26px 22px; }
-.end-eyebrow { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: #d8b06a; }
-.end-title {
-  margin: 8px 0 0; font-size: clamp(28px, 6vw, 42px); font-weight: 800; letter-spacing: .02em;
-  background: linear-gradient(100deg, #fff6dd, #d8b06a 44%, var(--gold));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-#ending-body { margin-top: 6px; }
-.rey-art { width: min(260px, 70%); height: auto; margin: 10px auto 4px; display: block; filter: drop-shadow(0 0 26px rgba(255, 213, 74, .4)); }
-.end-story { margin: 8px 0 0; font-size: 13px; color: #c6dbe2; line-height: 1.6; }
-.end-story b { color: var(--gold); }
-.end-rey { margin: 14px 0 0; display: flex; flex-direction: column; gap: 2px; }
-.end-rey-name { font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: .04em; }
-.end-rey-size { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.end-grid { margin: 16px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
-.end-cell { background: rgba(255, 255, 255, .04); border: 1px solid rgba(216, 176, 106, .22); border-radius: 10px; padding: 10px 12px; }
-.end-cell span { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.end-cell b { display: block; margin-top: 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.end-btns { margin: 18px 0 0; display: grid; gap: 9px; }
-.end-btn {
-  font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
-  border-radius: 11px; padding: 12px 16px; border: 1px solid rgba(216, 176, 106, .34);
-  background: rgba(16, 30, 46, .88); color: var(--ink);
-  transition: transform .12s, filter .18s, border-color .18s;
-}
-.end-btn:hover { transform: translateY(-1px); filter: brightness(1.1); border-color: rgba(216, 176, 106, .6); }
-.end-btn.primary { color: #05130f; border: 0; background: linear-gradient(100deg, var(--sea), var(--info) 58%, #d8b06a); }
-.end-btn.warn { border-color: rgba(255, 107, 94, .7); color: #ff8c80; background: rgba(255, 107, 94, .1); }
-.end-foot { margin: 14px 0 0; font-size: 11px; color: #7d949f; line-height: 1.5; }
-
 /* ---------- Scrollbars (armonizados con la Guía) ---------- */
-.modal-body, .end-card { scrollbar-width: thin; scrollbar-color: #d8b06a rgba(255, 255, 255, .05); }
-.modal-body::-webkit-scrollbar, .end-card::-webkit-scrollbar { width: 10px; }
-.modal-body::-webkit-scrollbar-track, .end-card::-webkit-scrollbar-track { background: rgba(255, 255, 255, .04); border-radius: 10px; }
-.modal-body::-webkit-scrollbar-thumb, .end-card::-webkit-scrollbar-thumb {
+.modal-body { scrollbar-width: thin; scrollbar-color: #d8b06a rgba(255, 255, 255, .05); }
+.modal-body::-webkit-scrollbar { width: 10px; }
+.modal-body::-webkit-scrollbar-track { background: rgba(255, 255, 255, .04); border-radius: 10px; }
+.modal-body::-webkit-scrollbar-thumb {
   border-radius: 10px; border: 2px solid transparent; background-clip: padding-box;
   background-image: linear-gradient(180deg, #d8b06a, #3ee6a8 60%, #5fd0ff);
 }
-.modal-body::-webkit-scrollbar-thumb:hover, .end-card::-webkit-scrollbar-thumb:hover {
+.modal-body::-webkit-scrollbar-thumb:hover {
   background-image: linear-gradient(180deg, #f0cf94, #7dffc4 60%, #9fe8ff);
 }
 

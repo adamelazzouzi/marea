@@ -1,9 +1,9 @@
 import { QUALITY, DEFAULT_QUALITY } from '../config.js';
 
-// ---------- Menú, final, calidad y audio ----------
+// ---------- Menú, calidad y audio ----------
 export function createPanels(app) {
   const overlaysOpen = () =>
-    app.ui.collectionOpen || app.shop.isOpen || app.menu.isOpen || app.ending.isOpen || !!app.dialogue?.isOpen || !!app.intro?.active;
+    app.ui.collectionOpen || app.shop.isOpen || app.menu.isOpen || !!app.dialogue?.isOpen || !!app.intro?.active;
 
   function applyQuality(name) {
     app.quality = QUALITY[name] ? name : DEFAULT_QUALITY;
@@ -15,11 +15,6 @@ export function createPanels(app) {
 
   function syncAudioUI() {
     // El audio vive ahora dentro de Menú → Ajustes
-  }
-
-  function showEnding() {
-    app.saveNow();
-    app.launchOutro?.();
   }
 
   const menuInfo = () => ({
@@ -46,5 +41,5 @@ export function createPanels(app) {
     app.menu.showPause(app.menuInfo());
   }
 
-  return { overlaysOpen, applyQuality, syncAudioUI, showEnding, menuInfo, toggleMenu };
+  return { overlaysOpen, applyQuality, syncAudioUI, menuInfo, toggleMenu };
 }

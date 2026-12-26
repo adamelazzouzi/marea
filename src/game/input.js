@@ -13,7 +13,6 @@ export function bindGlobalInput(app) {
     const typing = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
     if (typing && e.code !== 'Escape') return;
     if (typing) e.target.blur();
-    if (app.ending.isOpen) return;
 
     if (e.code === 'KeyM') { if (!app.cinema.busy) app.toggleMenu(); return; }
     if (e.code === 'KeyK' && app.tutorial?.active && !app.menu.isOpen) {

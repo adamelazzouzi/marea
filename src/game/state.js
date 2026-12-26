@@ -41,8 +41,6 @@ export function createState() {
     lampOn: false,
     quality: DEFAULT_QUALITY,
     speedKey: TIME.defaultSpeed,
-    pendingEnding: false,
-    pendingJournalOutro: false,
     saveWarned: false,
     firstSitDone: false,
     firstSailDone: false,

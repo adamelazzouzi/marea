@@ -79,7 +79,8 @@ export function startLoop(app) {
         const p = app.player.pose();
         const node = app.gathering?.nearest(p.x, p.z);
         if (app.game.boatQuest === 'gather' && !app.cinema.busy) {
-          app.tools?.setTool(node ? (node.kind === 'tree' ? 'axe' : 'pick') : null);
+          if (node) app.tools?.setTool(node.kind === 'tree' ? 'axe' : 'pick');
+          else app.tools?.stowAfterSwing?.();
         }
         if (node) {
           app.ui.setPrompt(node.kind === 'tree'

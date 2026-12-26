@@ -168,7 +168,6 @@ export function createProgress(app) {
       app.life.setCaveState?.(true, false);
       if (firstLegend) {
         app.game.readyForOutro = true;
-        app.pendingJournalOutro = false;
       }
     }
     app.syncHud();

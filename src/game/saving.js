@@ -122,13 +122,10 @@ export function createSaving(app) {
     app.affordSeen.line = g.line;
     app.firstSitDone = g.catches > 0;
     app.firstSailDone = g.boatUnlocked;
-    app.pendingEnding = false;
-    app.pendingJournalOutro = false;
     app.ui.clearNotices();
     app.ui.resetMissionTracker?.();
     app.ui.closeCollection(true);
     app.shop.close();
-    app.ending.hide();
     app.daynight.setHour(d.hour);
     app.speedKey = TIME.defaultSpeed;
     app.applyQuality(d.quality);
@@ -178,8 +175,6 @@ export function createSaving(app) {
     app.affordSeen.line = 1;
     app.firstSitDone = false;
     app.firstSailDone = false;
-    app.pendingEnding = false;
-    app.pendingJournalOutro = false;
     app.mode = 'walk';
     app.spot = 'chair';
     app.fishing.exit();
@@ -198,7 +193,6 @@ export function createSaving(app) {
     app.ui.resetMissionTracker?.();
     app.ui.closeCollection(true);
     app.shop.close();
-    app.ending.hide();
     app.daynight.setHour(TIME.startHour);
     app.speedKey = TIME.defaultSpeed;
     app.ui.setMode('walk');

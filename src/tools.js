@@ -65,16 +65,30 @@ export function createTools(camera) {
 
   let toolKind = null;
   let swingT = 0;
+  let pendingHide = false;
+
+  function clearTool() {
+    pendingHide = false;
+    toolKind = null;
+    axe.visible = false;
+    pick.visible = false;
+    swingT = 0;
+    group.rotation.set(0.22, -0.38, 0.14);
+    group.position.z = -0.58;
+  }
 
   return {
     setTool(kind) {
+      if (!kind) { clearTool(); return; }
+      pendingHide = false;
       toolKind = kind;
       axe.visible = kind === 'axe';
       pick.visible = kind === 'pick';
-      if (!kind) {
-        swingT = 0;
-        group.rotation.set(0.22, -0.38, 0.14);
-      }
+    },
+    stowAfterSwing() {
+      if (!toolKind) return;
+      if (swingT > 0) pendingHide = true;
+      else clearTool();
     },
     swing() {
       swingT = 1;
@@ -87,6 +101,7 @@ export function createTools(camera) {
         group.rotation.x = 0.22 - s * 1.15;
         group.rotation.z = 0.14 + s * 0.28;
         group.position.z = -0.58 - s * 0.06;
+        if (swingT === 0 && pendingHide) clearTool();
       } else {
         const sway = Math.sin(t * 2.2) * 0.015;
         group.rotation.x = 0.22 + sway;

@@ -19,7 +19,6 @@ import { createWildlife } from './src/wildlife.js';
 import { createParticles } from './src/particles.js';
 import { createFishing } from './src/fishing.js';
 import { createShop } from './src/shop.js';
-import { createEnding } from './src/ending.js';
 import { createUI } from './src/ui.js';
 import { createMenu } from './src/menu.js';
 import { Sound } from './src/audio.js';
@@ -181,13 +180,6 @@ app.shop = createShop({
 window.addEventListener('keydown', (e) => {
   if (/^(Digit|Numpad)[123]$/.test(e.code) && app.overlaysOpen()) e.stopImmediatePropagation();
 }, true);
-app.ending = createEnding({
-  onContinue: () => {
-    app.music.set('none');
-    app.ui.toast('Pesca libre: la cala sigue siendo tuya');
-  },
-  onRestart: () => app.newGame(),
-});
 app.menu = createMenu({
   sound: app.audio,
   onOpen: () => { app.music.set(app.started ? 'none' : 'menu'); },
