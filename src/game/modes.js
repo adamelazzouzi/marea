@@ -9,11 +9,8 @@ const sailHint = (abyssUnlocked, caveOpen = false) => caveOpen
 
 // ---------- Sentarse, levantarse, navegar, mirador y dormir ----------
 export function createModes(app) {
-  const seagullTimers = [];
-  function cancelSeagulls() {
-    while (seagullTimers.length) clearTimeout(seagullTimers.pop());
-    document.getElementById('seagull-vignette')?.classList.remove('on');
-    app.keeper?.setAttackGulls(false);
+  function cancelNightmare() {
+    app.shark?.cancel?.();
   }
 
   function syncCaveState() {
@@ -638,46 +635,35 @@ export function createModes(app) {
     app.saveNow();
   }
 
-  // ---------- Ataque de gaviotas al alejarse demasiado ----------
-  function triggerSeagullReturn() {
-    if (app.mode !== 'sail') return;
-    app.mode = 'seagulls';
+  // ---------- Pesadilla del tiburón al alejarse demasiado (conservando todo el progreso) ----------
+  function triggerSharkNightmare() {
+    if (app.mode !== 'sail' || app.shark?.active || !app.shark) return;
+    app.mode = 'shark';
+    app.player.unlock();
     app.boat.freeze(true);
     app.ui.setMode('cine');
-    cancelSeagulls();
-    app.keeper?.setAttackGulls(true);
-    const vig = document.getElementById('seagull-vignette');
-    vig?.classList.add('on');
-    app.audio.gull();
-    seagullTimers.push(
-      setTimeout(() => app.audio.gull(), 380),
-      setTimeout(() => app.audio.gull(), 760),
-      setTimeout(() => {
-        seagullTimers.length = 0;
-        app.cinema.fade({
-          onBlack: () => {
-            vig?.classList.remove('on');
-            app.keeper?.setAttackGulls(false);
-            app.boat.setUnlocked(!!app.game.boatUnlocked);
-            if (app.stage?.boat) app.stage.boat.visible = !!app.game.boatUnlocked;
-            app.boat.moor();
-            app.boat.freeze(false);
-          },
-          onDone: () => {
-            app.mode = 'walk';
-            app.spot = 'chair';
-            const r = WORLD.pierReturn;
-            app.player.setPose(r.x, r.y, r.z, r.yaw, -0.02);
-            app.ui.setMode('walk');
-            app.ui.setHint(WALK_HINT, 'walk');
-            app.ui.setResume(true);
-            app.syncHud();
-            app.ui.toast('🦅 Te has alejado demasiado · las gaviotas te devolvieron al muelle', 'bad');
-            app.saveNow();
-          },
-        });
-      }, 1550),
-    );
+    app.shark.start({
+      onBlackout: () => {
+        app.boat.setUnlocked(!!app.game.boatUnlocked);
+        if (app.stage?.boat) app.stage.boat.visible = !!app.game.boatUnlocked;
+        app.boat.moor();
+        app.boat.freeze(false);
+        app.fishing.exit();
+        app.spot = 'chair';
+        app.player.setPose(WORLD.bed.x, 1.2, 22.9, 1.2, -0.04);
+      },
+      onDone: (wakePose) => {
+        app.mode = 'walk';
+        app.spot = 'chair';
+        if (wakePose) app.player.setPose(wakePose.x, wakePose.y, wakePose.z, wakePose.yaw, wakePose.pitch);
+        app.ui.setMode('walk');
+        app.ui.setHint(WALK_HINT, 'walk');
+        app.ui.setResume(true);
+        app.syncHud();
+        app.ui.toast('🦈 Qué pesadilla… despertaste sobresaltado en tu choza (todo tu progreso está a salvo)', 'bad');
+        app.saveNow();
+      },
+    });
   }
 
   // ---------- Cinemática de apertura de La Cueva del Rey con el tótem ----------
@@ -723,6 +709,6 @@ export function createModes(app) {
     sitDown, standUp, boardBoat, disembarkBoat, sitBoat, standBoat,
     sleepBed, sitMirador, syncCaveState,
     talkKeeperPier, talkKeeperLighthouse, harvestNode,
-    triggerSeagullReturn, cancelSeagulls, triggerCaveOpening,
+    triggerSharkNightmare, cancelNightmare, triggerCaveOpening,
   };
 }

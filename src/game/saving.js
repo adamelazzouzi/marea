@@ -22,7 +22,7 @@ export function createSaving(app) {
   });
 
   function saveNow(manual = false) {
-    if (!app.started || app.loading || app.cinema.busy || app.outro?.active || app.intro?.active || app.tutorial?.active) return false;
+    if (!app.started || app.loading || app.cinema.busy || app.outro?.active || app.intro?.active || app.shark?.active || app.tutorial?.active) return false;
     const ok = writeLocal(app.snap());
     if (ok) {
       app.ui.setSaved();
@@ -101,7 +101,7 @@ export function createSaving(app) {
 
   function applyData(d) {
     app.tutorial?.cancel?.();
-    app.cancelSeagulls?.();
+    app.cancelNightmare?.();
     app.loading = true;
     const g = app.game;
     g.coins = d.coins; g.catches = d.catches;
@@ -161,7 +161,7 @@ export function createSaving(app) {
 
   function newGame() {
     app.tutorial?.cancel?.();
-    app.cancelSeagulls?.();
+    app.cancelNightmare?.();
     app.loading = true;
     const g = app.game;
     g.coins = 0; g.catches = 0;

@@ -16,7 +16,7 @@ body[data-mode="outro"] #dialogue,
 body[data-mode="outro"] #tutorial-hud,
 body[data-mode="outro"] #collection,
 body[data-mode="outro"] #shop,
-body[data-mode="outro"] #seagull-vignette {
+body[data-mode="outro"] #shark-overlay {
   opacity: 0 !important;
   pointer-events: none !important;
 }

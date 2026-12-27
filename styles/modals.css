@@ -318,14 +318,61 @@ body.in-dialogue #crosshair {
   .dlg-foot { justify-content: flex-end; }
 }
 
-/* ---------- Velo del ataque de gaviotas ---------- */
-#seagull-vignette {
-  position: fixed; inset: 0; z-index: 42; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at center, transparent 38%, rgba(255, 255, 255, .36) 76%, rgba(190, 60, 48, .55) 100%);
-  transition: opacity .25s ease;
+/* ---------- Pesadilla del tiburón y despertar borroso ---------- */
+body.shark-blur #stage {
+  filter: blur(var(--wake-blur, 0px));
+  transform: scale(1.03);
 }
-#seagull-vignette.on { opacity: 1; animation: gull-pulse .28s ease-in-out infinite alternate; }
-@keyframes gull-pulse { from { opacity: .6; } to { opacity: 1; } }
+#shark-overlay {
+  position: fixed; inset: 0; z-index: 48; pointer-events: none;
+  opacity: 0; visibility: hidden; overflow: hidden;
+  transition: opacity .15s ease;
+}
+#shark-overlay.on { opacity: 1; visibility: visible; }
+#shark-overlay.blackout { background: #040507; }
+
+#shark-flash {
+  position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(circle at center, rgba(185, 18, 22, .68) 12%, rgba(92, 6, 10, .92) 72%, #040507 100%);
+  transition: opacity .08s ease;
+}
+#shark-flash.on { opacity: 1; }
+
+#shark-jaws { position: absolute; inset: 0; opacity: 0; }
+#shark-jaws .jaw {
+  position: absolute; left: -2%; width: 104%; height: 48vh;
+  transition: transform .13s cubic-bezier(.16, .88, .32, 1);
+  filter: drop-shadow(0 0 18px rgba(0, 0, 0, .95));
+}
+#shark-jaws .jaw-top { top: 0; transform: translateY(-100%); }
+#shark-jaws .jaw-bot { bottom: 0; transform: translateY(100%); }
+#shark-jaws.bite { opacity: 1; }
+#shark-jaws.bite .jaw-top { transform: translateY(8%); }
+#shark-jaws.bite .jaw-bot { transform: translateY(-8%); }
+
+#wake-lids {
+  position: absolute; inset: 0; opacity: 0;
+  --lid-close: 0;
+}
+#wake-lids.on { opacity: 1; }
+#wake-lids .lid {
+  position: absolute; left: -6%; width: 112%; height: 58%;
+  background: #030407;
+  box-shadow: 0 0 42px 26px #030407;
+}
+#wake-lids .lid-top {
+  top: 0;
+  transform: translateY(calc((var(--lid-close) - 1) * 108%));
+}
+#wake-lids .lid-bot {
+  bottom: 0;
+  transform: translateY(calc((1 - var(--lid-close)) * 108%));
+}
+#wake-lids .wake-vignette {
+  position: absolute; inset: 0;
+  opacity: calc(var(--lid-close) * 0.85 + 0.15);
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(4, 7, 12, .84) 100%);
+}
 
 /* ---------- Tutorial interactivo ---------- */
 #tutorial-hud {

@@ -12,6 +12,7 @@ import { createPlayer } from './src/player.js';
 import { createCinema } from './src/cinema.js';
 import { createIntro } from './src/intro.js';
 import { createOutro } from './src/outro.js';
+import { createSharkNightmare } from './src/shark.js';
 import { createTutorial } from './src/tutorial.js';
 import { DayNight } from './src/daynight.js';
 import { createLife } from './src/life.js';
@@ -67,7 +68,7 @@ app.boat = createBoatController({
   camera: app.stage.camera,
   isRock: (x, z) => !!app.life?.isRock(x, z),
   getKeeperBoat: () => app.keeper?.boatWorldPos?.(),
-  onTooFar: () => app.triggerSeagullReturn?.(),
+  onTooFar: () => app.triggerSharkNightmare?.(),
   onCurrentPush: () => {
     app.audio.play('deny');
     app.ui.toast('🌊 ¡La corriente del Abismo es demasiado fuerte! Habla con el farero para conseguir un motor', 'warn');
@@ -181,7 +182,7 @@ app.ui = createUI({
     app.ui.closeCollection(true);
     app.shop?.toggle();
   },
-  onMenu: () => { if (app.started && !app.outro.active && !app.intro.active) app.toggleMenu(); },
+  onMenu: () => { if (app.started && !app.outro.active && !app.intro.active && !app.shark?.active) app.toggleMenu(); },
   onRig: (id) => app.fishing?.setRig(id),
 });
 app.tutorial = createTutorial(app);
@@ -237,6 +238,7 @@ app.intro = createIntro({
   boatMesh: app.stage.boat,
 });
 app.outro = createOutro({ app, camera: app.stage.camera });
+app.shark = createSharkNightmare({ app, scene: app.stage.scene, camera: app.stage.camera });
 app.player = createPlayer({
   camera: app.stage.camera,
   canvas: app.canvas,
@@ -268,7 +270,7 @@ app.fishing = createFishing({
   isTutorial: () => !!app.tutorial?.active,
   isActionAllowed: (action) => !app.tutorial?.active || app.tutorial.allows(action),
   isRock: (x, z) => !!app.life?.isRock(x, z),
-  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active,
+  isBlocked: () => !app.started || app.mode !== 'fish' || app.overlaysOpen() || app.cinema.busy || app.outro.active || app.intro.active || !!app.shark?.active,
 });
 app.lamp = createLampSystem(app);
 bindGlobalInput(app);

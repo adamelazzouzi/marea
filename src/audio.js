@@ -15,6 +15,9 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.muffleFilter = null;
+    this.tinnitusGain = null;
+    this.tinnitusNodes = [];
     this.comp = null;
     this.reverb = null;
     this.reverbGain = null;
@@ -69,6 +72,10 @@ export class Sound {
   _apply() {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(this.sfxLevel, this.ctx.currentTime, 0.04);
+    if (this.muted) this.stopTinnitus();
+    else if (this.tinnitusGain && this.tinnitusNodes.length) {
+      this.tinnitusGain.gain.setTargetAtTime(this.sfxLevel, this.ctx.currentTime, 0.04);
+    }
   }
 
   setMuted(m) { this.muted = m; this._savePrefs(); this._apply(); }
@@ -113,7 +120,18 @@ export class Sound {
 
       this.master = ctx.createGain();
       this.master.gain.value = this.sfxLevel;
-      this.master.connect(this.comp);
+      this.muffleFilter = ctx.createBiquadFilter();
+      this.muffleFilter.type = 'lowpass';
+      this.muffleFilter.frequency.value = Math.min(18000, ctx.sampleRate * 0.45);
+      this.muffleFilter.Q.value = 0.7;
+      this.master.connect(this.muffleFilter);
+      this.muffleFilter.connect(this.comp);
+
+      // Bus directo para pitido de despertar (evita el filtro sordo mientras vuelve el oído)
+      this.tinnitusGain = ctx.createGain();
+      this.tinnitusGain.gain.value = 0;
+      this.tinnitusGain.connect(this.comp);
+
       this.comp.connect(ctx.destination);
 
       // Bus compartido de reverb para profundidad espacial
@@ -500,6 +518,75 @@ export class Sound {
     this._noise(0.06, 0.03, 2200, 0, 'bandpass', { q: 3.0, white: true, wet: 0.45 });
   }
 
+  muffle(amount = 0, ramp = 0.25) {
+    if (!this.ctx || !this.muffleFilter) return;
+    const now = this.ctx.currentTime;
+    const maxFreq = Math.min(18000, this.ctx.sampleRate * 0.45);
+    const k = clamp(amount, 0, 1);
+    const target = k <= 0.001 ? maxFreq : Math.max(190, maxFreq * Math.pow(210 / maxFreq, k));
+    const f = this.muffleFilter.frequency;
+    f.cancelScheduledValues(now);
+    f.setValueAtTime(Math.max(120, f.value), now);
+    f.exponentialRampToValueAtTime(clamp(target, 120, maxFreq), now + Math.max(0.02, ramp));
+  }
+
+  stopTinnitus() {
+    if (!this.ctx) return;
+    while (this.tinnitusNodes.length) {
+      const n = this.tinnitusNodes.pop();
+      try { n.stop?.(); } catch {}
+      try { n.disconnect?.(); } catch {}
+    }
+    if (this.tinnitusGain) {
+      const now = this.ctx.currentTime;
+      this.tinnitusGain.gain.cancelScheduledValues(now);
+      this.tinnitusGain.gain.setTargetAtTime(0, now, 0.03);
+    }
+  }
+
+  _startTinnitusWake() {
+    if (!this.ctx || !this.tinnitusGain || this.sfxLevel <= 0) return;
+    this.stopTinnitus();
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+
+    // Respiro brusco al despertar sobresaltado
+    this._noise(0.55, 0.22, 850, 0.0, 'bandpass', { freq1: 2100, q: 1.4, white: true, attack: 0.025, wet: 0.28 });
+    this._noise(0.42, 0.14, 420, 0.08, 'lowpass', { freq1: 220, attack: 0.05, wet: 0.22 });
+
+    // Latidos agitados que se van calmando
+    [0.08, 0.42, 0.84, 1.34, 1.92, 2.58].forEach((d, idx) => {
+      const v = Math.max(0.06, 0.24 - idx * 0.032);
+      this._tone('sine', 64, 34, 0.16, v, d, 0.12, 0.008);
+    });
+
+    // Pitido agudo persistente en los oídos que desaparece poco a poco (~5.6 s)
+    const dur = 5.6;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.exponentialRampToValueAtTime(0.085, t + 0.09);
+    bus.gain.exponentialRampToValueAtTime(0.048, t + 1.6);
+    bus.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    this.tinnitusGain.gain.cancelScheduledValues(t);
+    this.tinnitusGain.gain.setValueAtTime(this.sfxLevel, t);
+    bus.connect(this.tinnitusGain);
+
+    for (const [freq, ratio] of [[3480, 0.72], [5160, 0.26]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.linearRampToValueAtTime(freq * 0.992, t + dur);
+      g.gain.value = ratio;
+      osc.connect(g).connect(bus);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+      this.tinnitusNodes.push(osc, g);
+    }
+    this.tinnitusNodes.push(bus);
+  }
+
   play(name, arg) {
     if (!this.ctx || this.sfxLevel <= 0) return;
     const gaps = {
@@ -507,6 +594,7 @@ export class Sound {
       escape: 320, ui: 55, reel: 115, hook: 200, pull: 340, warn: 260, snap: 420,
       buy: 220, deny: 250, unlock: 500, bell: 4000, legendBite: 800, surge: 600,
       victory: 2000, ok: 160, jump: 850, step: 95, oar: 350, sit: 400, stand: 400, sleep: 1500,
+      sharkApproach: 1500, sharkBreach: 900, sharkBite: 900, tinnitusWake: 1500,
     };
     const now = performance.now();
     if (now - (this.last[name] ?? 0) < (gaps[name] ?? 100)) return;
@@ -633,6 +721,32 @@ export class Sound {
         [440, 554.37, 659.25, 880].forEach((f, i) => {
           this._tone('sine', f, f, 0.48, 0.095, i * 0.085, 0.58, 0.01);
         });
+        break;
+      case 'sharkApproach':
+        // Sub-bajo acechante + latido rápido + aleta rasgando la superficie
+        this._tone('sine', 48, 34, 0.92, 0.24, 0, 0.35, 0.08);
+        this._tone('triangle', 74, 52, 0.85, 0.11, 0.05, 0.3, 0.08);
+        this._noise(0.85, 0.15, 360, 0.02, 'bandpass', { freq1: 1150, q: 1.5, attack: 0.16, wet: 0.28 });
+        [0.12, 0.38, 0.62].forEach((d, idx) => {
+          this._tone('sine', 58 + idx * 6, 32, 0.13, 0.22, d, 0.1, 0.008);
+        });
+        break;
+      case 'sharkBreach':
+        // Explosión violenta al romper el agua + gruñido abisal
+        this._splash(1.75);
+        this._noise(0.55, 0.26, 2200, 0, 'bandpass', { freq1: 520, q: 0.9, white: true, attack: 0.01, wet: 0.42 });
+        this._tone('sawtooth', 148, 46, 0.48, 0.14, 0.02, 0.24, 0.01);
+        this._tone('sine', 110, 38, 0.56, 0.25, 0, 0.32, 0.01);
+        break;
+      case 'sharkBite':
+        // Dentellada feroz: crujido seco + golpe subgrave bajo el agua
+        this._noise(0.11, 0.34, 3400, 0, 'highpass', { white: true, attack: 0.001, wet: 0.24 });
+        this._noise(0.22, 0.28, 920, 0.01, 'bandpass', { freq1: 220, q: 1.8, white: true, attack: 0.003, wet: 0.28 });
+        this._tone('sawtooth', 190, 52, 0.19, 0.22, 0, 0.15, 0.002);
+        this._tone('sine', 96, 28, 0.45, 0.32, 0, 0.35, 0.004);
+        break;
+      case 'tinnitusWake':
+        this._startTinnitusWake();
         break;
     }
   }

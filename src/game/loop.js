@@ -22,13 +22,14 @@ export function startLoop(app) {
     t += dt;
     const introActive = !!app.intro?.active;
     const outroActive = !!app.outro?.active;
-    const cineActive = introActive || outroActive;
+    const sharkActive = !!app.shark?.active;
+    const cineActive = introActive || outroActive || sharkActive;
     const cineMode = CINE_MODES.has(app.mode) || cineActive;
     const frozen = !app.started || app.overlaysOpen() || cineMode;
     app.daynight.speed = frozen ? 0 : TIME.speeds.normal;
     app.daynight.update(dt);
     if (outroActive) app.outro.update(dt);
-    else if (!introActive && app.cinema.busy) app.cinema.update(dt);
+    else if (!introActive && !sharkActive && app.cinema.busy) app.cinema.update(dt);
 
     if (!frozen) {
       app.game.playtime += dt;
@@ -63,8 +64,9 @@ export function startLoop(app) {
       app.stage.camera.lookAt(vistaTarget);
     }
 
-    // La intro actualiza después de boat.update para mandar sobre barca, remos, farol y cámara
+    // La intro y la pesadilla del tiburón actualizan después de boat.update para mandar sobre cámara
     if (introActive) app.intro.update(dt);
+    if (sharkActive) app.shark.update(dt, t);
 
     // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
     const camZ = app.stage.camera.position.z;

@@ -76,10 +76,10 @@ export const SAIL = {
   turn: 1.7, gripMin: 0.6,
   hull: 0.85, minDepth: -0.05,
   laneHalf: 22, bounds: 295, oarEvery: 0.9,
-  seagullDist: 38,
+  sharkDist: 38,
   currentZ: -74,
 };
-export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'seagulls', 'buildBoat', 'openCave']);
+export const CINE_MODES = new Set(['sit', 'stand', 'sleep', 'mirador', 'board', 'disembark', 'sitBoat', 'standBoat', 'dialogue', 'shark', 'buildBoat', 'openCave']);
 
 // ---------- Ventanas del día ----------
 export const WINDOWS = {

@@ -69,7 +69,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
   let bumpT = 0;
   let currentWarnT = 0;
   let currentForce = 0;
-  let seagullCooldown = 0;
+  let sharkCooldown = 0;
   let tiltPitch = 0, tiltRoll = 0, hullY = 0;
 
   const isCaveOpen = () => caveUnlocked && !caveSealed;
@@ -115,8 +115,8 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     if (nearDockArea(x, z)) return false;
     const maxCount = isCaveOpen() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
     const dLane = laneDistance(x, z, maxCount);
-    // Permitimos explorar bastante mar abierto; si se aleja demasiado saltan las gaviotas
-    return dLane > SAIL.seagullDist || z > 32 || Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds;
+    // Permitimos explorar bastante mar abierto; si se aleja demasiado aparece el tiburón
+    return dLane > SAIL.sharkDist || z > 32 || Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds;
   }
 
   function bearingTo(tx, tz) {
@@ -254,7 +254,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       heading = WORLD.mooring.heading;
       speed = 0;
       currentForce = 0;
-      seagullCooldown = 2.0;
+      sharkCooldown = 2.0;
       keys.clear();
       boat.visible = unlocked;
       applyTransform(performance.now() * 0.001);
@@ -322,7 +322,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       let rowing = 0;
       if (bumpT > 0) bumpT -= dt;
       if (currentWarnT > 0) currentWarnT -= dt;
-      if (seagullCooldown > 0) seagullCooldown -= dt;
+      if (sharkCooldown > 0) sharkCooldown -= dt;
       currentForce = 0;
 
       if (active) {
@@ -374,9 +374,9 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
           }
         } else oarT = SAIL.oarEvery * 0.6;
 
-        // Límite de exploración abierta: al alejarse demasiado atacan las gaviotas
-        if (seagullCooldown <= 0 && isTooFar(pos.x, pos.y)) {
-          seagullCooldown = 6.0;
+        // Límite de exploración abierta: al alejarse demasiado ataca el tiburón
+        if (sharkCooldown <= 0 && isTooFar(pos.x, pos.y)) {
+          sharkCooldown = 6.0;
           onTooFar?.();
         }
       }
