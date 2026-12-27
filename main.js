@@ -33,13 +33,8 @@ import { createSaving } from './src/game/saving.js';
 import { createPanels } from './src/game/panels.js';
 import { bindGlobalInput } from './src/game/input.js';
 import { startLoop } from './src/game/loop.js';
-import { isUnsupportedDevice, showPcGate } from './src/pcGate.js';
 
-if (isUnsupportedDevice()) {
-  showPcGate();
-} else {
-  boot();
-}
+boot();
 
 function boot() {
 const app = createState();
