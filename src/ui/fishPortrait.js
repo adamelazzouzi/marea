@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { makeFishMesh } from '../fish.js';
 
 // ---------- Retratos 3D de especies para el cuaderno ----------
-// Un único WebGLRenderer offscreen compartido (192x108) que renderiza cada especie
-// una sola vez y guarda el dataURL en caché. Si WebGL no está disponible, devuelve
-// null y collection.js usa el respaldo SVG existente.
+// Renderiza cada especie una sola vez con un WebGLRenderer offscreen temporal (192x108),
+// cachea el dataURL y libera el contexto WebGL tras una breve pausa de inactividad para
+// no mantener un segundo contexto GPU abierto permanentemente.
 
 const W = 192;
 const H = 108;
+const IDLE_RELEASE_MS = 1500;
 const portraitCache = new Map();
 
 let unavailable = false;
@@ -15,10 +16,36 @@ let renderer = null;
 let scene = null;
 let camera = null;
 let silhouetteMat = null;
+let releaseTimer = 0;
 
 const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
 const _center = new THREE.Vector3();
+
+function releaseRenderer() {
+  if (releaseTimer) {
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
+  }
+  if (!renderer) return;
+  try {
+    const gl = renderer.getContext?.();
+    silhouetteMat?.dispose?.();
+    renderer.dispose();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    // Si el navegador ya descartó el contexto, no hacemos nada
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  silhouetteMat = null;
+}
+
+function scheduleRelease() {
+  if (releaseTimer) clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(releaseRenderer, IDLE_RELEASE_MS);
+}
 
 function ensureRenderer() {
   if (unavailable) return false;
@@ -27,6 +54,13 @@ function ensureRenderer() {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      renderer = null;
+      scene = null;
+      camera = null;
+      silhouetteMat = null;
+    }, { once: true });
     renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
@@ -103,10 +137,16 @@ export function getFishPortrait(id, caught = true) {
     renderer.render(scene, camera);
     const url = renderer.domElement.toDataURL('image/png');
     portraitCache.set(key, url);
+    scheduleRelease();
     return url;
   } catch {
+    releaseRenderer();
     return null;
   } finally {
-    if (mesh) scene.remove(mesh);
+    if (mesh && scene) scene.remove(mesh);
   }
+}
+
+export function releaseFishPortraitContext() {
+  releaseRenderer();
 }

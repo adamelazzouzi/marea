@@ -17,7 +17,6 @@ const DOCK_LEN = 5.8;
 const DOCK_W = 2.6;
 const DOCK_DECK_Y = 0.62;
 
-export const LIGHTHOUSE_POS = { x: LX, z: LZ, angle: DOOR_ANGLE };
 export const LIGHTHOUSE_DOCK = {
   cx: LX + SIN_A * DOCK_CENTER_R,
   cz: LZ + COS_A * DOCK_CENTER_R,

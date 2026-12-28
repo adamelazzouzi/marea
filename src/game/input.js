@@ -30,11 +30,8 @@ export function bindGlobalInput(app) {
 
     if (app.menu.isOpen) return;
 
-    const denyTut = () => {
-      app.audio.play('deny');
-      app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
-    };
-    const tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);
+    const denyTut = () => { app.guardTutorial?.('__deny__'); };
+    const tutAllow = app.tutAllow;
 
     if (e.code === 'KeyC') {
       if (app.ui.collectionOpen) {
@@ -92,7 +89,12 @@ export function bindGlobalInput(app) {
         return;
       }
       if (app.mode === 'sail') {
-        if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) {
+        if (app.game.stage === 'totem' && app.boat.nearCavePool?.()) {
+          app.throwTotemInCave?.();
+        } else if ((app.game.stage === 'abyss' || app.game.stage === 'abyss_done') && app.boat.nearCavePool?.()) {
+          app.audio.play('deny');
+          app.ui.toast('El agua está quieta y vacía… quizá Tomás sepa qué despierta este lugar.', 'warn');
+        } else if (app.boat.nearCave?.() || app.boat.nearAbyss?.() || app.boat.nearCircle()) {
           if (!tutAllow('sitBoat')) { denyTut(); return; }
           app.sitBoat();
         } else if (app.boat.nearLighthouse?.()) {

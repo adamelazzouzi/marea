@@ -4,15 +4,21 @@
 }
 
 @media (max-width: 880px) {
-  #hud-left { max-width: 48vw; }
-  #missions-box { min-width: 0; }
-  #coins { font-size: 16px; padding-left: 10px; }
-  #clock { font-size: 12.5px; }
-  #goal { font-size: 10.5px; }
-  #hud-right { gap: 10px; padding: 7px 10px; }
-  #hint { font-size: 12px; max-width: 92vw; white-space: normal; text-align: center; }
-  body[data-mode="fish"] #rig-select { bottom: 66px; }
-  #prompt { font-size: 12.5px; }
+  #hud-left { top: 10px; left: 10px; max-width: 58vw; gap: 7px; }
+  #hud-actions { padding: 3px 4px; }
+  .hbtn { padding: 5px 7px; font-size: 11px; gap: 4px; }
+  .hbtn .hi { width: 13px; height: 13px; }
+  #missions-box { min-width: 0; padding: 9px 11px 10px; }
+  #goal { font-size: 11px; line-height: 1.4; }
+  #hud-right { top: 10px; right: 10px; gap: 9px; padding: 7px 11px; }
+  #clock-time { font-size: 12.5px; }
+  #clock .day { font-size: 11px; }
+  #coins { font-size: 13.5px; gap: 5px; }
+  .coin-ico { width: 14px; height: 14px; }
+  #clock-icon { font-size: 13.5px; }
+  #hint { font-size: 11px; max-width: 92vw; white-space: normal; text-align: center; bottom: 10px; }
+  body[data-mode="fish"] #rig-select { bottom: 64px; left: 10px; min-width: 132px; }
+  #prompt { font-size: 12px; bottom: 78px; }
   .z-range { display: none; }
 
   /* Cuaderno: el índice pasa arriba y las hojas ocupan el ancho entero */
@@ -28,7 +34,10 @@
   .jr-rail { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.07); max-height: 34dvh; }
   .jr-main { padding: 11px 13px 14px; }
   .jr-rar { display: none; }
-  #sail { width: min(340px, 92vw); }
+  #sail { width: min(344px, 92vw); bottom: 52px; padding: 9px 12px 9px 10px; gap: 10px; }
+  .compass-dial { width: 48px; height: 48px; }
+  #sail-arrow { width: 26px; height: 26px; }
+  #sail-dist { font-size: 15.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

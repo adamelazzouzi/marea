@@ -146,32 +146,3 @@ body[data-mode="outro"] #shark-overlay {
   letter-spacing: 0.34em;
   color: rgba(255, 213, 74, 0.85);
 }
-
-#outro-skip {
-  position: absolute;
-  right: 28px;
-  bottom: 24px;
-  z-index: 4;
-  border: 0;
-  background: transparent;
-  color: rgba(246, 239, 226, 0.62);
-  font: inherit;
-  font-size: 0.78rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  cursor: pointer;
-  padding: 8px 10px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.45s ease, color 0.2s ease;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
-}
-
-#outro-skip.on {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-#outro-skip:hover {
-  color: #ffe399;
-}

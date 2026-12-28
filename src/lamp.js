@@ -149,10 +149,10 @@ export function createLampSystem(app) {
         camera.position.y - 0.15,
         camera.position.z + _dir.z * 0.5
       );
-      fillLight.intensity = 6.2 * power * flicker;
+      fillLight.intensity = 4.2 * power * flicker;
 
       beamLight.color.setHex(0xffdc9c);
-      beamLight.distance = 40;
+      beamLight.distance = 36;
       beamLight.angle = 0.78;
       beamLight.penumbra = 0.72;
       beamLight.position.copy(fillLight.position);
@@ -161,7 +161,7 @@ export function createLampSystem(app) {
         camera.position.y - 1.0 + _dir.y * 6,
         camera.position.z + _dir.z * 10
       );
-      beamLight.intensity = 5.4 * power * flicker;
+      beamLight.intensity = 3.8 * power * flicker;
 
       if (waterU) waterU.uLampGeom.value.w = 0;
       if (bowBeam) bowBeam.visible = false;
@@ -181,28 +181,28 @@ export function createLampSystem(app) {
       fillLight.color.setHex(0xffcc82);
       fillLight.distance = 16;
       fillLight.position.set(pose.x, boat.position.y + 1.0, pose.z);
-      fillLight.intensity = 2.4 * power * flicker;
+      fillLight.intensity = 1.75 * power * flicker;
 
       beamLight.color.setHex(0xffe6b0);
-      beamLight.distance = 62;
+      beamLight.distance = 58;
       beamLight.angle = 0.72;
       beamLight.penumbra = 0.65;
       beamLight.position.copy(_bowWorld);
       beamLight.target.position.set(_bowWorld.x + fx * 22, -0.35, _bowWorld.z + fz * 22);
-      beamLight.intensity = 8.5 * power;
+      beamLight.intensity = 5.8 * power;
 
-      if (bowLamp) bowLamp.material.emissiveIntensity = 2.0 + gloom * 1.8;
+      if (bowLamp) bowLamp.material.emissiveIntensity = 1.45 + gloom * 1.25;
       if (bowBeam) {
         bowBeam.visible = true;
-        bowBeam.material.uniforms.uOpacity.value = 0.06 + gloom * 0.20;
+        bowBeam.material.uniforms.uOpacity.value = 0.045 + gloom * 0.14;
       }
       if (candilLamp) candilLamp.material.emissiveIntensity = 0;
-      if (sternLamp) sternLamp.material.emissiveIntensity = Math.max(sternLamp.material.emissiveIntensity, 1.8 + gloom * 1.8);
+      if (sternLamp) sternLamp.material.emissiveIntensity = Math.max(sternLamp.material.emissiveIntensity, 1.3 + gloom * 1.25);
 
       if (waterU) {
         waterU.uLampPos.value.set(_bowWorld.x - fx, _bowWorld.z - fz);
         waterU.uLampDir.value.set(fx, fz);
-        waterU.uLampGeom.value.set(32.0, 17.0, 1, 0.24 + gloom * 0.56);
+        waterU.uLampGeom.value.set(32.0, 17.0, 1, 0.16 + gloom * 0.36);
         waterU.uLampColor.value.copy(_poolColor.setHex(0xffe4aa));
       }
       return;
@@ -216,15 +216,15 @@ export function createLampSystem(app) {
       fillLight.color.setHex(0xffc978);
       fillLight.distance = 22;
       fillLight.position.set(WORLD.seat.x - 0.85, WORLD.seat.y + 0.15, WORLD.seat.z - 0.9);
-      fillLight.intensity = 4.6 * power * flicker;
+      fillLight.intensity = 3.2 * power * flicker;
 
       beamLight.color.setHex(0xffd288);
-      beamLight.distance = 42;
+      beamLight.distance = 38;
       beamLight.angle = 0.78;
       beamLight.penumbra = 0.74;
       beamLight.position.set(WORLD.seat.x - 0.9, WORLD.seat.y + 0.55, WORLD.seat.z - 1.1);
       beamLight.target.position.set(tx, 0, tz);
-      beamLight.intensity = 5.2 * power * flicker;
+      beamLight.intensity = 3.6 * power * flicker;
 
       if (bowBeam) bowBeam.visible = false;
       if (bowLamp) bowLamp.material.emissiveIntensity = 0;
@@ -233,7 +233,7 @@ export function createLampSystem(app) {
       if (waterU) {
         const radius = lure ? 6.75 : 8.0;
         waterU.uLampPos.value.set(tx, tz);
-        waterU.uLampGeom.value.set(radius, 0, 0, (0.22 + night * 0.48) * flicker);
+        waterU.uLampGeom.value.set(radius, 0, 0, (0.14 + night * 0.30) * flicker);
         waterU.uLampColor.value.copy(_poolColor.setHex(0xffc470));
       }
       return;
@@ -256,21 +256,21 @@ export function createLampSystem(app) {
       fillLight.color.setHex(cave ? 0xffd268 : abyss ? 0xb46aff : 0x52e6d6);
       fillLight.distance = cave ? 28 : abyss ? 26 : 22;
       fillLight.position.set(_candilWorld.x, _candilWorld.y + 0.28, _candilWorld.z);
-      fillLight.intensity = (cave ? 5.8 : abyss ? 5.4 : 4.6) * power * flicker;
+      fillLight.intensity = (cave ? 4.0 : abyss ? 3.8 : 3.2) * power * flicker;
 
       beamLight.color.setHex(cave ? 0xffdc80 : abyss ? 0x9e84ff : 0x46e6d4);
-      beamLight.distance = cave ? 52 : abyss ? 48 : 42;
+      beamLight.distance = cave ? 48 : abyss ? 44 : 38;
       beamLight.angle = 0.95;
       beamLight.penumbra = 0.74;
       beamLight.position.set(_candilWorld.x, _candilWorld.y + 0.55, _candilWorld.z);
       beamLight.target.position.set(tx, -0.2, tz);
-      beamLight.intensity = (cave ? 6.8 : abyss ? 6.4 : 5.4) * power * flicker;
+      beamLight.intensity = (cave ? 4.6 : abyss ? 4.4 : 3.6) * power * flicker;
 
       if (bowBeam) bowBeam.visible = false;
       if (bowLamp) bowLamp.material.emissiveIntensity = 0;
       if (candilLamp) {
         candilLamp.material.emissive.setHex(cave ? 0xffd54a : abyss ? 0xc468ff : 0x46e6d4);
-        candilLamp.material.emissiveIntensity = 2.4 + gloom * 1.8;
+        candilLamp.material.emissiveIntensity = 1.65 + gloom * 1.2;
       }
 
       if (waterU) {
@@ -278,7 +278,7 @@ export function createLampSystem(app) {
           ? (cave ? 9.75 : abyss ? 9.25 : 8.5)
           : (cave ? 11.0 : abyss ? 10.5 : 9.5);
         waterU.uLampPos.value.set(tx, tz);
-        waterU.uLampGeom.value.set(radius, 0, 0, ((cave ? 0.28 : abyss ? 0.26 : 0.22) + gloom * (cave ? 0.56 : abyss ? 0.58 : 0.52)) * flicker);
+        waterU.uLampGeom.value.set(radius, 0, 0, ((cave ? 0.18 : abyss ? 0.16 : 0.14) + gloom * (cave ? 0.36 : abyss ? 0.38 : 0.34)) * flicker);
         waterU.uLampColor.value.copy(_poolColor.setHex(cave ? 0xffd54a : abyss ? 0xb46aff : 0x46e6d4));
       }
     }

@@ -169,18 +169,23 @@
 /* ---------- Aviso flotante ---------- */
 #toast {
   position: fixed; z-index: 60; top: 68px; left: 50%; transform: translate(-50%, -10px);
-  background: linear-gradient(180deg, rgba(14, 28, 44, .95), rgba(7, 15, 25, .96));
-  border: 1px solid rgba(216, 176, 106, .42);
-  border-left: 3px solid var(--sea);
-  color: var(--ink);
-  padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 500;
+  background: linear-gradient(180deg, rgba(13, 25, 39, .95), rgba(6, 13, 22, .97));
+  border: 1px solid rgba(62, 230, 168, .44);
+  color: var(--parchment);
+  padding: 9px 18px; border-radius: 9px; font-size: 13px; font-weight: 600;
   max-width: 90vw; text-align: center;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, .54), inset 0 1px 0 rgba(255, 245, 214, .09);
-  opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .2, 1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .54), inset 0 1px 0 rgba(255, 245, 214, .1);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s cubic-bezier(.16, 1, .3, 1);
+}
+#toast::before {
+  content: ""; position: absolute; left: 16%; right: 16%; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--sea), transparent);
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#toast.warn { border-color: rgba(255, 179, 71, .52); border-left-color: var(--amber); }
-#toast.bad { border-color: rgba(255, 107, 94, .55); border-left-color: var(--coral); }
+#toast.warn { border-color: rgba(255, 179, 71, .52); }
+#toast.warn::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+#toast.bad { border-color: rgba(255, 107, 94, .56); }
+#toast.bad::before { background: linear-gradient(90deg, transparent, var(--coral), transparent); }
 
 /* ---------- Diálogo cinemático con el farero ---------- */
 #dlg-scrim {
@@ -376,59 +381,78 @@ body.shark-blur #stage {
 
 /* ---------- Tutorial interactivo ---------- */
 #tutorial-hud {
-  position: fixed; z-index: 44; right: 18px; bottom: 56px;
-  width: min(332px, calc(100vw - 36px));
-  padding: 13px 15px 11px; border-radius: 13px;
-  background: linear-gradient(180deg, rgba(13, 27, 42, .94), rgba(7, 15, 25, .96));
-  border: 1px solid rgba(255, 213, 74, .52);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 245, 214, .10);
+  position: fixed; z-index: 44; right: 16px; bottom: 56px;
+  width: min(334px, calc(100vw - 32px));
+  padding: 13px 16px 12px; border-radius: 9px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(216, 176, 106, .1), transparent 60%),
+    linear-gradient(180deg, rgba(13, 24, 38, .94), rgba(6, 13, 22, .96));
+  border: 1px solid rgba(216, 176, 106, .48);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .56), inset 0 1px 0 rgba(255, 245, 214, .1);
   display: none; pointer-events: auto;
 }
+#tutorial-hud::before,
+#tutorial-hud::after {
+  content: ""; position: absolute; width: 8px; height: 8px; pointer-events: none;
+  border-color: rgba(242, 213, 147, .55); border-style: solid;
+}
+#tutorial-hud::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; border-top-left-radius: 9px; }
+#tutorial-hud::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; border-bottom-right-radius: 9px; }
 #tutorial-hud.on { display: block; }
 body.in-tutorial #missions-box { display: none !important; }
 body.menu-start #tutorial-hud,
 body.in-intro #tutorial-hud { display: none !important; }
 .tut-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-bottom: 6px;
+  padding-bottom: 6px; margin-bottom: 8px;
+  border-bottom: 1px solid rgba(216, 176, 106, .18);
 }
 #tut-step {
-  font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
-  color: #ffd54a;
+  font-family: var(--font-display);
+  font-size: 12px; font-weight: 700; letter-spacing: .04em;
+  color: var(--brass-bright);
 }
 #tut-skip {
-  font-size: 10.5px; padding: 3px 9px; border-radius: 7px;
-  border-color: rgba(255, 255, 255, .22); color: #dce8ee;
-  background: rgba(255, 255, 255, .06); cursor: pointer;
+  font-size: 11px; padding: 3px 9px; border-radius: 5px;
+  border: 1px solid rgba(216, 176, 106, .24); color: #d8e4ea;
+  background: rgba(255, 255, 255, .04); cursor: pointer;
 }
-#tut-skip:hover { border-color: rgba(255, 213, 74, .65); color: #ffd54a; }
-#tut-title { font-size: 14.5px; font-weight: 700; color: #f6f1e4; margin-bottom: 4px; }
-#tut-desc { font-size: 12.5px; line-height: 1.42; color: #c8dbe4; }
-#tut-desc b { color: #ffd54a; }
-#tut-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#tut-skip:hover { border-color: rgba(242, 213, 147, .6); color: var(--brass-bright); }
+#tut-title {
+  font-family: var(--font-display);
+  font-size: 16px; font-weight: 700; color: #f6f1e4; margin-bottom: 4px;
+}
+#tut-desc { font-size: 12.5px; line-height: 1.46; color: #cadbe3; }
+#tut-desc b { color: #ffe399; }
+#tut-checks { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 9px; }
 #tut-checks:empty { display: none; }
 .tut-chip {
-  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
-  color: #a9c2ce; background: rgba(255, 255, 255, .06);
-  border: 1px solid rgba(255, 255, 255, .12);
+  font-size: 11.5px; font-weight: 600;
+  color: #9fb5c0;
+  padding: 0 0 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
 }
 .tut-chip.done {
-  color: #051610; background: #3ee6a8; border-color: #3ee6a8;
+  color: var(--sea);
+  border-bottom-color: rgba(62, 230, 168, .65);
 }
 .tut-foot {
-  margin-top: 10px; display: flex; align-items: center; gap: 10px;
+  margin-top: 11px; padding-top: 9px;
+  border-top: 1px solid rgba(216, 176, 106, .14);
+  display: flex; align-items: center; gap: 10px;
 }
 .tut-bar {
-  flex: 1; height: 5px; border-radius: 4px; overflow: hidden;
-  background: rgba(255, 255, 255, .10);
+  flex: 1; height: 5px; border-radius: 3px; overflow: hidden;
+  background: rgba(255, 255, 255, .09);
 }
 #tut-fill {
   height: 100%; width: 0%;
-  background: linear-gradient(90deg, #ffd54a, #3ee6a8);
-  transition: width .28s ease;
+  background: linear-gradient(90deg, var(--brass), var(--sea));
+  transition: width .24s ease;
 }
-.tut-key { font-size: 10px; color: #8da6b4; white-space: nowrap; }
+.tut-key { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .tut-key kbd {
-  font: 700 9.5px system-ui, sans-serif; color: #0a141d;
-  background: #e9c979; border-radius: 4px; padding: 1px 5px;
+  font: 700 10px var(--font-mono); color: #0c141d;
+  background: linear-gradient(180deg, #f8e4b4, #cfa359);
+  border-radius: 4px; padding: 1px 5px;
 }

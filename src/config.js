@@ -6,16 +6,6 @@ export const QUALITY = {
 };
 export const DEFAULT_QUALITY = 'medium';
 
-// Resolución adaptable: ventana de muestreo, pasos y esperas
-export const RENDER = {
-  windowMs: 500,      // ventana de muestreo fija (independiente de Hz)
-  minScale: 0.6,
-  stepDown: 0.12,
-  stepUp: 0.06,
-  coolDown: 2.0,
-  coolUp: 5.0,
-};
-
 // ---------- Olas ----------
 export const WAVES = [
   { dir: [0.92, 0.39],  freq: 0.35, speed: 0.9,  amp: 0.16 },
@@ -94,7 +84,6 @@ export function inWindow(hour, w) {
   const h = ((hour % 24) + 24) % 24;
   return w.from <= w.to ? (h >= w.from && h < w.to) : (h >= w.from || h < w.to);
 }
-export function windowOf(key) { return key ? WINDOWS[key] ?? null : null; }
 
 // ---------- Zonas ----------
 export const ZONES = [

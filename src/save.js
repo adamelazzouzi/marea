@@ -1,6 +1,7 @@
 import {
   SPECIES, BAITS, TIME, QUALITY, DEFAULT_QUALITY, TOTAL_SPECIES, WORLD, SAIL, isAvailable,
 } from './config.js';
+import { deriveStageFromFlags, flagsFromStage, stageAtLeast } from './game/story.js';
 
 // ---------- Guardado ----------
 const KEY = 'marea-save-v1';
@@ -20,6 +21,8 @@ export const damagedSave = () => damaged;
 
 export function serialize(game, { hour, speed, quality, seated, spot, sailing, boat, player }) {
   const safeSpot = spot === 'cave' ? 'cave' : spot === 'abyss' ? 'abyss' : spot === 'boat' ? 'boat' : 'chair';
+  const stage = deriveStageFromFlags(game);
+  const legacyFlags = flagsFromStage(stage);
   return {
     app: 'marea',
     v: 1,
@@ -36,28 +39,18 @@ export function serialize(game, { hour, speed, quality, seated, spot, sailing, b
     quality,
     playtime: Math.round(game.playtime),
     earned: Math.round(game.earned),
-    completed: !!game.completed,
     best: game.best ? { id: game.best.id, cm: game.best.cm } : null,
     rey: game.rey ? { cm: game.rey.cm, kg: r3(game.rey.kg) } : null,
     collection: [...game.collection].map(([id, e]) => [id, e.count, e.bestCm]),
     seated: !!seated,
     spot: safeSpot,
     sailing: !!sailing,
-    boatUnlocked: !!game.boatUnlocked,
-    boatQuest: game.boatQuest || 'none',
+    stage,
+    ...legacyFlags,
     treesChopped: clamp(Math.round(game.treesChopped || 0), 0, 5),
     rocksMined: clamp(Math.round(game.rocksMined || 0), 0, 4),
     choppedIdx: Array.isArray(game.choppedIdx) ? game.choppedIdx.filter((i) => Number.isInteger(i) && i >= 0 && i < 5) : [],
     minedIdx: Array.isArray(game.minedIdx) ? game.minedIdx.filter((i) => Number.isInteger(i) && i >= 0 && i < 4) : [],
-    shoreDone: !!game.shoreDone,
-    seaDone: !!game.seaDone,
-    abyssUnlocked: !!game.abyssUnlocked,
-    motorUnlocked: !!game.motorUnlocked,
-    abyssDone: !!game.abyssDone,
-    allDone: !!game.allDone,
-    totemReceived: !!game.totemReceived,
-    caveOpened: !!game.caveOpened,
-    readyForOutro: !!game.readyForOutro,
     boat: { x: r3(boat.x), z: r3(boat.z), heading: r3(boat.heading) },
     player: {
       x: r3(player.x), y: r3(player.y), z: r3(player.z),
@@ -67,7 +60,7 @@ export function serialize(game, { hour, speed, quality, seated, spot, sailing, b
 }
 
 export function validate(raw) {
-  if (!raw || typeof raw !== 'object' || raw.app !== 'marea' || raw.v !== 1) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.app !== 'marea' || raw.v !== 1) {
     throw new Error('No es una partida de Marea');
   }
   const num = (x, lo, hi, name) => {
@@ -104,19 +97,9 @@ export function validate(raw) {
     rey = { cm: int(raw.rey.cm, reySp.minCm, reySp.maxCm, 'tamaño del Rey'), kg: num(raw.rey.kg, 0, 500, 'peso del Rey') };
   }
 
-  const completed = !!raw.completed;
-  let boatUnlocked = !!raw.boatUnlocked;
-  let shoreDone = !!raw.shoreDone;
-  let seaDone = !!raw.seaDone;
-  let abyssUnlocked = !!raw.abyssUnlocked;
-  let motorUnlocked = raw.motorUnlocked !== undefined ? !!raw.motorUnlocked : abyssUnlocked;
-  let abyssDone = !!raw.abyssDone;
-  let allDone = !!raw.allDone;
-  let totemReceived = raw.totemReceived !== undefined ? !!raw.totemReceived : allDone;
-  let caveOpened = raw.caveOpened !== undefined ? !!raw.caveOpened : allDone;
-  let readyForOutro = !!raw.readyForOutro;
-  const validQuests = new Set(['none', 'pending_rest_or_mirador', 'talk', 'gather', 'build', 'done']);
-  let boatQuest = validQuests.has(raw.boatQuest) ? raw.boatQuest : (boatUnlocked ? 'done' : shoreDone ? 'talk' : 'none');
+  const stage = deriveStageFromFlags(raw);
+  const completed = stage === 'completed';
+  const legacyFlags = flagsFromStage(stage);
   const cleanIdx = (arr, max) => [...new Set(
     (Array.isArray(arr) ? arr : []).filter((v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < max)
   )];
@@ -131,10 +114,6 @@ export function validate(raw) {
   const treesChopped = choppedIdx.length;
   const rocksMined = minedIdx.length;
 
-  // Compatibilidad con partidas anteriores a El Abismo:
-  // reevalúa allDone hasta completarlo (seaDone sigue siendo true).
-  if (!completed && !abyssDone && !abyssUnlocked) allDone = false;
-
   if (completed) {
     for (const sp of SPECIES) {
       if (!isAvailable(sp) && !sp.legend) continue;
@@ -142,11 +121,9 @@ export function validate(raw) {
     }
     if (!rey) rey = { cm: reySp.minCm, kg: 30 };
     if (!best || best.cm < rey.cm) best = { id: reySp.id, name: reySp.name, cm: rey.cm };
-    boatUnlocked = true; boatQuest = 'done'; shoreDone = true; seaDone = true;
-    abyssUnlocked = true; motorUnlocked = true; abyssDone = true; allDone = true;
-    totemReceived = true; caveOpened = true;
   }
 
+  const abyssUnlocked = stageAtLeast(stage, 'abyss');
   let bait = BAIT_IDS.has(raw.bait) ? raw.bait : 'pan';
   const baitDef = BAITS.find((b) => b.id === bait);
   if (baitDef && (baitDef.reqRod > rod || (baitDef.reqZone === 'abismo' && !abyssUnlocked))) {
@@ -181,7 +158,8 @@ export function validate(raw) {
     boat = { x: WORLD.abyssSpot.x, z: WORLD.abyssSpot.z, heading: 0 };
   }
 
-  const caveOpen = caveOpened && !completed;
+  const boatUnlocked = stageAtLeast(stage, 'sea');
+  const caveOpen = stage === 'cave';
   let spot = raw.spot === 'cave' ? 'cave' : raw.spot === 'abyss' ? 'abyss' : raw.spot === 'boat' ? 'boat' : 'chair';
   let sailing = !!raw.sailing;
   let seated = !!raw.seated;
@@ -191,7 +169,7 @@ export function validate(raw) {
   if (sailing && seated) sailing = false;
 
   return {
-    savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : Date.now(),
+    savedAt: (typeof raw.savedAt === 'number' && Number.isFinite(raw.savedAt) && raw.savedAt > 0) ? raw.savedAt : Date.now(),
     coins: int(raw.coins, 0, 1e12, 'monedas'),
     catches: int(raw.catches, 0, 1e6, 'capturas'),
     rod, reel, line, bait,
@@ -201,11 +179,11 @@ export function validate(raw) {
     quality: Object.prototype.hasOwnProperty.call(QUALITY, raw.quality) ? raw.quality : DEFAULT_QUALITY,
     playtime: num(raw.playtime, 0, 1e7, 'tiempo jugado'),
     earned: int(raw.earned, 0, 1e12, 'monedas ganadas'),
-    completed, best, rey, collection,
+    best, rey, collection,
     seated, spot, sailing, boat,
-    boatUnlocked, boatQuest, treesChopped, rocksMined, choppedIdx, minedIdx,
-    shoreDone, seaDone, abyssUnlocked, motorUnlocked,
-    abyssDone, allDone, totemReceived, caveOpened, readyForOutro,
+    stage,
+    ...legacyFlags,
+    treesChopped, rocksMined, choppedIdx, minedIdx,
     player,
   };
 }
@@ -231,6 +209,11 @@ export function readLocal() {
 export function writeLocal(data) {
   if (damaged === 'intacta') return false;
   try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  catch { return false; }
+}
+
+export function clearLocal() {
+  try { localStorage.removeItem(KEY); return true; }
   catch { return false; }
 }
 

@@ -11,23 +11,23 @@ const PAL = {
   night: {
     zenith: c(0x0b1630), mid: c(0x15284c), horizon: c(0x274066), fog: c(0x283e60),
     deep: c(0x072036), shallow: c(0x12445c), sun: c(0xdcebff),
-    hemiSky: c(0x5274b5), hemiGround: c(0x1a2b3f), hemiI: 1.05,
-    dir: c(0xc0d6ff), dirI: 1.35, cloud: c(0x405278), cloudA: 0.50,
-    glint: 1.25, lamp: 3.6,
+    hemiSky: c(0x5274b5), hemiGround: c(0x1a2b3f), hemiI: 0.72,
+    dir: c(0xc0d6ff), dirI: 0.92, cloud: c(0x405278), cloudA: 0.50,
+    glint: 0.86, lamp: 2.35,
   },
   day: {
     zenith: c(0x1e5fa8), mid: c(0x4a9ad8), horizon: c(0xbfe0f2), fog: c(0xcfe6f2),
     deep: c(0x0a3a52), shallow: c(0x2a8a9a), sun: c(0xfff2d0),
-    hemiSky: c(0xcfe8ff), hemiGround: c(0x2a4a3a), hemiI: 1.1,
-    dir: c(0xfff4e0), dirI: 2.6, cloud: c(0xf4f8fa), cloudA: 0.85,
-    glint: 1.8, lamp: 0.5,
+    hemiSky: c(0xcfe8ff), hemiGround: c(0x2a4a3a), hemiI: 0.82,
+    dir: c(0xfff4e0), dirI: 2.02, cloud: c(0xf4f8fa), cloudA: 0.85,
+    glint: 1.18, lamp: 0.35,
   },
   dusk: {
     zenith: c(0x14213d), mid: c(0xb06a8a), horizon: c(0xff9a5c), fog: c(0xc97a6a),
     deep: c(0x0a2e3e), shallow: c(0x1d6a7a), sun: c(0xffd9a0),
-    hemiSky: c(0x7a9ac8), hemiGround: c(0x16222e), hemiI: 1.0,
-    dir: c(0xffb070), dirI: 2.4, cloud: c(0xe89a6a), cloudA: 0.8,
-    glint: 1.6, lamp: 2.2,
+    hemiSky: c(0x7a9ac8), hemiGround: c(0x16222e), hemiI: 0.74,
+    dir: c(0xffb070), dirI: 1.84, cloud: c(0xe89a6a), cloudA: 0.8,
+    glint: 1.08, lamp: 1.48,
   },
 };
 
@@ -195,9 +195,9 @@ export class DayNight {
     parts.cloudMat.opacity = blendNum('cloudA', dayF, duskF) * (1 - ab * 0.45);
 
     parts.lampLevel.value = blendNum('lamp', dayF, duskF);
-    parts.glowPierMat.uniforms.uStrength.value = 0.18 + night * 0.55;
-    parts.glowLightMat.uniforms.uStrength.value = 0.14 + night * 0.6;
-    parts.beam.mat.uniforms.uOpacity.value = night * 0.16;
+    parts.glowPierMat.uniforms.uStrength.value = 0.12 + night * 0.34;
+    parts.glowLightMat.uniforms.uStrength.value = 0.10 + night * 0.38;
+    parts.beam.mat.uniforms.uOpacity.value = night * 0.11;
     parts.beam.group.visible = night > 0.02;
   }
 }

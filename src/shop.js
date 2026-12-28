@@ -2,6 +2,7 @@ import {
   RODS, REELS, LINES, BAITS, ZONES, CAVE_ZONE, RIGS,
   SHORE_SPECIES, SEA_SPECIES, SPECIES, speciesZone, MAR_TIER, ABYSS_TIER,
 } from './config.js';
+import { escapeHtml } from './ui/format.js';
 
 // ---------- Tienda del farero ----------
 // Niveles 1–3 Orilla · 4–6 Mar Abierto (barca) · 7–8 El Abismo (abismo abierto)
@@ -88,7 +89,7 @@ export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
       z.id === 'orilla'
       || (z.id === 'medio' && game.boatUnlocked)
       || (z.id === 'abismo' && game.abyssUnlocked)
-      || (z.id === 'cueva' && (game.caveOpened || game.completed))
+      || (z.id === 'cueva' && (game.abyssUnlocked || game.caveOpened || game.readyForOutro || game.completed))
     ).length;
 
     const zoneRows = allZones.map((z) => {
@@ -101,16 +102,18 @@ export function createShop({ game, audio, toast, onChange, onOpen, onClose }) {
         if (game.abyssUnlocked) { status = '✓ abierta'; locked = false; }
         else { status = `🔒 mar ${sea}/${SEA_SPECIES}`; locked = true; }
       } else {
-        if (game.completed) { status = '✓ completada'; locked = false; }
+        if (game.completed || game.readyForOutro) { status = '✓ completada'; locked = false; }
         else if (game.caveOpened) { status = '✓ abierta'; locked = false; }
-        else { status = '🔒 Completa 35/35 y consigue el tótem'; locked = true; }
+        else if (game.totemReceived) { status = '✨ tira el tótem al agua'; locked = true; }
+        else if (game.abyssUnlocked) { status = '○ abierta (sin despertar)'; locked = true; }
+        else { status = '🔒 Instala el motor y consigue el tótem'; locked = true; }
       }
       return `
         <div class="zone-row${locked ? ' locked' : ''}">
-          <span class="z-dot" style="background:${z.color};box-shadow:0 0 9px ${z.color}"></span>
-          <span class="z-name">${z.name}</span>
-          <span class="z-range">${z.desc}</span>
-          <span class="z-lock">${status}</span>
+          <span class="z-dot" style="background:${escapeHtml(z.color)};box-shadow:0 0 9px ${escapeHtml(z.color)}"></span>
+          <span class="z-name">${escapeHtml(z.name)}</span>
+          <span class="z-range">${escapeHtml(z.desc)}</span>
+          <span class="z-lock">${escapeHtml(status)}</span>
         </div>`;
     }).join('');
 

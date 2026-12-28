@@ -25,7 +25,7 @@ import { createMenu } from './src/menu.js';
 import { Sound } from './src/audio.js';
 import { Music } from './src/music.js';
 import { showSplash } from './src/splash.js';
-import { readLocal, damagedSave } from './src/save.js';
+import { readLocal, clearLocal, damagedSave } from './src/save.js';
 import { createState } from './src/game/state.js';
 import { createProgress } from './src/game/progress.js';
 import { createModes } from './src/game/modes.js';
@@ -33,6 +33,7 @@ import { createSaving } from './src/game/saving.js';
 import { createPanels } from './src/game/panels.js';
 import { bindGlobalInput } from './src/game/input.js';
 import { startLoop } from './src/game/loop.js';
+import { resetGameState, syncWorldFromGame } from './src/game/story.js';
 
 boot();
 
@@ -104,18 +105,33 @@ const outroStats = () => ({
 function launchOutro() {
   if (app.intro.active || app.outro.active) return;
   app.outro.start(outroStats(), () => {
-    app.boat.setCaveState?.(true, true);
-    app.life.setCaveState?.(true, true);
-    app.boat.moor();
+    clearLocal();
+    resetGameState(app.game);
+    app.firstSitDone = false;
+    app.firstSailDone = false;
     app.spot = 'chair';
     app.mode = 'walk';
-    app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
     app.started = false;
+    app.speedKey = TIME.defaultSpeed;
+    app.affordSeen.rod = app.game.rod;
+    app.affordSeen.reel = app.game.reel;
+    app.affordSeen.line = app.game.line;
+    app.ui.clearNotices();
+    app.ui.resetMissionTracker?.();
+    app.ui.closeCollection(true);
+    app.shop.close();
+    app.fishing.exit();
+    app.keeper?.setOutroSeated(false);
+    syncWorldFromGame(app, app.game);
+    app.boat.moor();
+    app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
+    app.daynight.setHour(TIME.startHour);
     app.ui.setMode('walk');
     app.syncHud();
-    app.saveNow();
     app.music.set('menu');
-    app.menu.showStart(app.menuInfo());
+    showSplash(null, { cta: 'Empezar de nuevo', instant: true }).then(() => {
+      app.menu.showStart(null);
+    });
   });
 }
 app.launchOutro = launchOutro;
@@ -220,7 +236,6 @@ app.menu = createMenu({
   onExport: app.doExport,
   onImport: app.doImport,
   onNew: () => app.newGame(),
-  onEnding: () => { app.menu.close(); launchOutro(); },
   onSoundChange: () => app.syncAudioUI(),
   getQuality: () => app.quality,
   onQuality: (q) => { app.applyQuality(q); app.saveNow(); },
@@ -272,23 +287,28 @@ bindGlobalInput(app);
 
 // ---------- Arranque ----------
 const saved = readLocal();
+const finishedSave = !!saved?.completed;
+if (finishedSave) clearLocal();
+const activeSave = finishedSave ? null : saved;
 app.applyQuality(saved?.quality ?? DEFAULT_QUALITY);
 app.syncAudioUI();
 app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
-if (saved) app.applyData(saved);
+if (activeSave) app.applyData(activeSave);
 else app.syncHud();
-const savedSpecies = saved
-  ? SPECIES.filter((s) => (isAvailable(s) || s.legend) && saved.collection.some(([id]) => id === s.id)).length
+const savedSpecies = activeSave
+  ? SPECIES.filter((s) => (isAvailable(s) || s.legend) && activeSave.collection.some(([id]) => id === s.id)).length
   : 0;
-showSplash(app.music.whenReady('menu')).then(() => {
-  app.menu.showStart(saved ? {
-    day: saved.day,
-    coins: saved.coins,
+showSplash(
+  app.music.whenReady('menu'),
+  finishedSave ? { cta: 'Empezar de nuevo' } : undefined,
+).then(() => {
+  app.menu.showStart(activeSave ? {
+    day: activeSave.day,
+    coins: activeSave.coins,
     species: savedSpecies,
-    allDone: saved.allDone,
-    completed: saved.completed,
-    rey: saved.rey,
-    savedAt: saved.savedAt,
+    allDone: activeSave.allDone,
+    rey: activeSave.rey,
+    savedAt: activeSave.savedAt,
   } : null);
   app.music.set('menu');
   app.music.update(0);

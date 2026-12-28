@@ -32,9 +32,9 @@ export function createStage(canvas) {
   });
   renderer.setClearColor(0x0a1626, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.86;
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;   // se refresca cada 3 frames
 
   // Inicializa la biblioteca PBR compartida usando el anisotrópico real del hardware
@@ -47,7 +47,7 @@ export function createStage(canvas) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.36;
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 750);
@@ -57,9 +57,9 @@ export function createStage(canvas) {
   scene.add(camera);
 
   // ---------- Luces ----------
-  const hemi = new THREE.HemisphereLight(0x7a9ac8, 0x16222e, 0.95);
+  const hemi = new THREE.HemisphereLight(0x7a9ac8, 0x16222e, 0.72);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb070, 2.35);
+  const sun = new THREE.DirectionalLight(0xffb070, 1.85);
   sun.position.set(-32, 14, -90);
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 185 });
   sun.shadow.bias = -0.0004;
@@ -72,7 +72,7 @@ export function createStage(canvas) {
   const { lampMat, lightLampMat, glowPier, glowLight, beam } = createLights(scene);
   const { clouds, cloudMat } = createClouds(scene);
   const boat = createBoat(scene);
-  const lampLevel = { value: 1.8 };
+  const lampLevel = { value: 1.25 };
 
   // ---------- Post-procesado selectivo (solo GPU real y calidad media/alta) ----------
   let composer = null;
@@ -83,7 +83,7 @@ export function createStage(canvas) {
     composer.addPass(new RenderPass(scene, camera));
     bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.16, 0.3, 0.94,
+      0.08, 0.25, 1.15,
     );
     // Evita que un píxel NaN/Inf se propague por los 5 mips de bloom y vuelva transparente el canvas
     const highMat = bloomPass.materialHighPassFilter;
@@ -122,7 +122,6 @@ export function createStage(canvas) {
   let fakes = null;
   let compiled = false;
   let frame = 0;
-  let scale = 1;
   let lastW = 0;
   let lastH = 0;
   let lastPr = 0;
@@ -131,14 +130,14 @@ export function createStage(canvas) {
     if (!composer || !bloomPass) { postEnabled = false; return; }
     if (qualityName === 'high') {
       postEnabled = true;
-      bloomPass.strength = 0.24;
-      bloomPass.radius = 0.36;
-      bloomPass.threshold = 0.92;
+      bloomPass.strength = 0.09;
+      bloomPass.radius = 0.28;
+      bloomPass.threshold = 1.14;
     } else if (qualityName === 'medium') {
       postEnabled = true;
-      bloomPass.strength = 0.14;
-      bloomPass.radius = 0.28;
-      bloomPass.threshold = 0.95;
+      bloomPass.strength = 0.06;
+      bloomPass.radius = 0.22;
+      bloomPass.threshold = 1.18;
     } else {
       postEnabled = false;
     }
@@ -148,7 +147,7 @@ export function createStage(canvas) {
   function resize() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, current.pixelRatio) * scale;
+    const pr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, current.pixelRatio);
     if (w !== lastW || h !== lastH || Math.abs(pr - lastPr) > 1e-4) {
       const prChanged = Math.abs(pr - lastPr) > 1e-4;
       lastW = w;
@@ -189,14 +188,12 @@ export function createStage(canvas) {
       glowLightMat: glowLight.material,
       cloudMat, beam,
     },
-    getScale() { return scale; },
     setQuality(name) {
       qualityName = QUALITY[name] ? name : DEFAULT_QUALITY;
       current = QUALITY[qualityName];
       shadowSize = isSoftwareGl ? 0 : ({ low: 0, high: 2048 }[qualityName] ?? 1024);
       syncPost();
       applyShadows();
-      scale = 1;
       resize();
       return current;
     },
@@ -245,8 +242,8 @@ export function createStage(canvas) {
       glowPier.lookAt(camera.position);
       glowLight.lookAt(camera.position);
       const flicker = 1 + Math.sin(t * 9.3) * 0.07 + Math.sin(t * 23.7) * 0.035;
-      lampMat.emissiveIntensity = lampLevel.value * flicker;
-      lightLampMat.emissiveIntensity = lampLevel.value * 1.15 * flicker;
+      lampMat.emissiveIntensity = lampLevel.value * 0.85 * flicker;
+      lightLampMat.emissiveIntensity = lampLevel.value * 0.98 * flicker;
     },
   };
 }

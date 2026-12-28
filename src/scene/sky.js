@@ -94,7 +94,7 @@ const SKY_FRAG = /* glsl */ `
       float sunDot = max(dot(dir, uSunDir), 0.0001);
       float band = exp(-max(h, 0.0) * 6.5);
       float lowSun = smoothstep(-0.18, 0.05, uSunDir.y) * (1.0 - smoothstep(0.28, 0.65, uSunDir.y));
-      col += uSunColor * pow(sunDot, 3.2) * band * (0.14 + 0.34 * lowSun) * (1.0 - abyssF * 0.72);
+      col += uSunColor * pow(sunDot, 3.2) * band * (0.09 + 0.22 * lowSun) * (1.0 - abyssF * 0.72);
       float anti = max(dot(dir, -uSunDir), 0.0001);
       col = mix(col, col * vec3(0.84, 0.86, 1.05), pow(anti, 2.5) * band * 0.28 * lowSun);
     }
@@ -107,7 +107,7 @@ const SKY_FRAG = /* glsl */ `
       float mwBand = exp(-mwCoord * mwCoord * 14.0);
       float mwDust = fbm2(dir.xz * 3.8 + vec2(dir.y * 2.1, -dir.x * 1.4));
       vec3 mwCol = mix(vec3(0.14, 0.19, 0.32), vec3(0.22, 0.12, 0.34), abyssF);
-      col += mwCol * mwBand * smoothstep(0.32, 0.82, mwDust) * 0.42 * horizonFade * starAmt;
+      col += mwCol * mwBand * smoothstep(0.32, 0.82, mwDust) * 0.28 * horizonFade * starAmt;
 
       vec3 p1 = dir * 180.0;
       vec3 id1 = floor(p1);
@@ -125,7 +125,7 @@ const SKY_FRAG = /* glsl */ `
       float temp = hash13(id2 + 97.0);
       vec3 starCol = mix(vec3(1.0, 0.88, 0.74), vec3(0.76, 0.88, 1.0), temp);
       float tw2 = 0.80 + 0.20 * sin(uTime * (1.2 + temp * 2.4) + temp * 12.0);
-      float s2 = e2 * (1.0 - smoothstep(0.0, 0.16, length(f2 - sp2))) * tw2 * 1.45;
+      float s2 = e2 * (1.0 - smoothstep(0.0, 0.16, length(f2 - sp2))) * tw2 * 1.12;
 
       col += (vec3(0.86, 0.92, 1.0) * s1 + starCol * s2) * horizonFade * starAmt;
     }
@@ -152,8 +152,8 @@ const SKY_FRAG = /* glsl */ `
     if (uSunDisc > 0.01) {
       float d = max(dot(dir, uSunDir), 0.0001);
       float sunFade = uSunDisc * (1.0 - abyssF * 0.72);
-      col += uSunColor * pow(d, 10.0) * 0.30 * sunFade;
-      if (d > 0.99) col += uSunColor * pow(d, 850.0) * 3.1 * sunFade;
+      col += uSunColor * pow(d, 10.0) * 0.18 * sunFade;
+      if (d > 0.99) col += uSunColor * pow(d, 850.0) * 2.05 * sunFade;
     }
 
     // Luna con cráteres, corona plateada y ligera luz cenicienta
@@ -162,7 +162,7 @@ const SKY_FRAG = /* glsl */ `
       vec3 mdir = ml > 1e-8 ? uMoonDir * inversesqrt(ml) : vec3(0.0, 1.0, 0.0);
       float md = dot(dir, mdir);
       if (md > 0.68) {
-        float halo = exp(-(1.0 - md) * 320.0) * 0.34 + exp(-(1.0 - md) * 24.0) * 0.068;
+        float halo = exp(-(1.0 - md) * 320.0) * 0.22 + exp(-(1.0 - md) * 24.0) * 0.045;
         col += vec3(0.64, 0.76, 0.98) * halo * uNight * (1.0 - abyssF * 0.35);
         float disc = smoothstep(0.99882, 0.99945, md);
         if (disc > 0.0) {
@@ -180,7 +180,7 @@ const SKY_FRAG = /* glsl */ `
           float lit = smoothstep(-0.12, 0.32, dot(n, ldir));
           float limb = pow(max(z, 0.0001), 0.28);
           vec3 earthshine = vec3(0.09, 0.13, 0.22);
-          vec3 moonCol = (vec3(1.0, 0.97, 0.90) * albedo * lit * 1.4 + earthshine) * limb;
+          vec3 moonCol = (vec3(1.0, 0.97, 0.90) * albedo * lit * 1.12 + earthshine) * limb;
           col = mix(col, moonCol, disc * uNight * (1.0 - abyssF * 0.25));
         }
       }

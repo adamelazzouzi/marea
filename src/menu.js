@@ -1,4 +1,5 @@
 import { CATCHABLE_SPECIES, TOTAL_SPECIES, QUALITY } from './config.js';
+import { escapeHtml } from './ui/format.js';
 
 const fmt = new Intl.NumberFormat('es-ES');
 const pct = (v) => `${Math.round(v * 100)} %`;
@@ -15,12 +16,6 @@ const CSS = `
     radial-gradient(110% 70% at 50% 0%, rgba(62,230,168,.10), transparent 60%),
     rgba(4, 9, 16, .82);
 }
-#menu-overlay.postgame {
-  background:
-    radial-gradient(115% 75% at 50% 0%, rgba(255,213,74,.18), transparent 60%),
-    radial-gradient(90% 60% at 50% 100%, rgba(216,176,106,.12), transparent 65%),
-    rgba(8, 10, 14, .66);
-}
 #menu-overlay.open { display: flex; }
 
 .menu-card {
@@ -30,24 +25,10 @@ const CSS = `
   box-shadow: 0 30px 80px rgba(0,0,0,.68), inset 0 1px 0 rgba(255,255,255,.06);
   animation: menu-rise .32s cubic-bezier(.2,.8,.2,1) both;
 }
-.menu-card.postgame {
-  background:
-    radial-gradient(120% 65% at 50% 0%, rgba(255,213,74,.12), transparent 62%),
-    linear-gradient(180deg, rgba(24,24,20,.96), rgba(10,13,18,.98));
-  border-color: rgba(255,213,74,.52);
-  box-shadow: 0 34px 90px rgba(0,0,0,.72), 0 0 60px rgba(255,213,74,.10), inset 0 1px 0 rgba(255,240,196,.18);
-}
 @keyframes menu-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 .menu-card h1 { margin: 0; font-size: 31px; letter-spacing: .12em; }
-.menu-card.postgame h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400; letter-spacing: .18em;
-  background: linear-gradient(100deg, #fff8e4, #ffd54a 52%, #e6aa42);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
 .menu-card .sub { margin: 5px 0 14px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
-.menu-card.postgame .sub { color: #dfd4b8; }
 
 .menu-crown {
   margin: 0 0 12px; font-size: 11px; font-weight: 800; letter-spacing: .09em; color: var(--gold);
@@ -76,11 +57,6 @@ const CSS = `
   background: linear-gradient(100deg, var(--sea), var(--info));
   box-shadow: 0 4px 14px rgba(62,230,168,.24);
 }
-.menu-card.postgame .menu-tab.on {
-  color: #161004;
-  background: linear-gradient(100deg, #ffe58c, #ffd54a 60%, #e6a93f);
-  box-shadow: 0 4px 14px rgba(255,213,74,.25);
-}
 
 /* ---------- Botones de Juego ---------- */
 .menu-btn {
@@ -97,12 +73,7 @@ const CSS = `
   color: #04120c; border-color: transparent; font-weight: 700;
   background: linear-gradient(100deg, var(--sea), var(--info) 62%, var(--gold));
 }
-.menu-card.postgame .menu-btn.primary {
-  color: #161004;
-  background: linear-gradient(100deg, #ffe58c, #ffd54a 52%, #e6a93f);
-}
 .menu-btn.primary small { color: rgba(4,18,12,.72); }
-.menu-card.postgame .menu-btn.primary small { color: rgba(22,16,4,.72); }
 .menu-btn.primary:hover { filter: brightness(1.08); }
 .menu-btn.gold { border-color: rgba(255,213,74,.48); color: var(--gold); background: rgba(255,213,74,.08); }
 .menu-btn.gold:hover { border-color: rgba(255,213,74,.78); background: rgba(255,213,74,.14); }
@@ -181,15 +152,11 @@ const CSS = `
 .menu-hint { margin-top: 12px; font-size: 11.5px; color: var(--muted); }
 
 .menu-card { scrollbar-width: thin; scrollbar-color: rgba(62,230,168,.6) rgba(255,255,255,.05); }
-.menu-card.postgame { scrollbar-color: rgba(255,213,74,.6) rgba(255,255,255,.05); }
 .menu-card::-webkit-scrollbar { width: 10px; }
 .menu-card::-webkit-scrollbar-track { background: rgba(255,255,255,.04); border-radius: 10px; }
 .menu-card::-webkit-scrollbar-thumb {
   border-radius: 10px; border: 2px solid transparent; background-clip: padding-box;
   background-image: linear-gradient(180deg, var(--sea), var(--info));
-}
-.menu-card.postgame::-webkit-scrollbar-thumb {
-  background-image: linear-gradient(180deg, #ffe58c, #d8a23a);
 }
 @media (prefers-reduced-motion: reduce) { .menu-card { animation: none; } }
 `;
@@ -265,7 +232,6 @@ export function createMenu(h) {
 
   function renderJuego() {
     const start = mode === 'start';
-    const postgame = !!info?.completed;
     const ask = (act, label, warn) =>
       confirmAct === act ? btn(act, `⚠ ${warn}`, 'Pulsa otra vez para confirmar', 'warn') : btn(act, label);
 
@@ -274,13 +240,10 @@ export function createMenu(h) {
       if (info) {
         html += btn(
           'continue',
-          postgame ? '▶ Continuar en Post-Game' : '▶ Continuar',
-          `Día ${info.day} · 🪙 ${fmt.format(info.coins)} · 📖 ${dex(info.species, info)} · ${ago(info.savedAt)}`,
+          '▶ Continuar',
+          `Día ${escapeHtml(info.day)} · 🪙 ${escapeHtml(fmt.format(info.coins))} · 📖 ${escapeHtml(dex(info.species, info))} · ${escapeHtml(ago(info.savedAt))}`,
           'primary',
         );
-      }
-      if (postgame) {
-        html += btn('ending', '🎬 Ver créditos', 'Revive la outro por toda la isla', 'gold');
       }
       html += needsConfirm()
         ? ask('new', '✨ Nueva partida', 'Se borrará tu partida guardada')
@@ -290,10 +253,7 @@ export function createMenu(h) {
         : btn('import', '📂 Importar partida', 'Carga un archivo .json exportado');
     } else {
       const i = info ?? { day: 1, coins: 0, species: 0 };
-      html += btn('continue', '▶ Seguir jugando', `Día ${i.day} · 🪙 ${fmt.format(i.coins)} · 📖 ${dex(i.species, i)}`, 'primary');
-      if (postgame) {
-        html += btn('ending', '🎬 Ver créditos', 'Revive la outro por toda la isla', 'gold');
-      }
+      html += btn('continue', '▶ Seguir jugando', `Día ${escapeHtml(i.day)} · 🪙 ${escapeHtml(fmt.format(i.coins))} · 📖 ${escapeHtml(dex(i.species, i))}`, 'primary');
       html += btn('save', '💾 Guardar ahora', 'También se guarda solo cada 5 segundos');
       html += btn('export', '⬇ Exportar partida', 'Descarga un archivo .json');
       html += ask('import', '📂 Importar partida', 'Reemplazará la partida actual');
@@ -332,25 +292,13 @@ export function createMenu(h) {
 
   function render() {
     const start = mode === 'start';
-    const postgame = !!info?.completed;
-    overlay.classList.toggle('postgame', postgame);
-    card.classList.toggle('postgame', postgame);
+    const sub = start
+      ? 'Una isla, una choza y un mar que hay que ganarse'
+      : 'Pausa · el reloj, la pesca y la barca están detenidos';
 
-    const title = postgame ? '👑 MAREA' : '🎣 Marea';
-    const sub = postgame
-      ? (start
-        ? 'Post-Game · La isla, el mar y el abismo siguen siendo tuyos'
-        : 'Post-Game · partida en pausa')
-      : (start
-        ? 'Una isla, una choza y un mar que hay que ganarse'
-        : 'Pausa · el reloj, la pesca y la barca están detenidos');
-
-    let html = `<h1>${title}</h1><div class="sub">${sub}</div>`;
-    if (postgame) {
-      html += `<div class="menu-crown">👑 ${TOTAL_SPECIES}/${TOTAL_SPECIES} · Leyenda completada</div>`;
-      if (info?.rey?.cm) {
-        html += `<div class="menu-rey">Rey de la Marea · ${info.rey.cm} cm · ${String(info.rey.kg.toFixed(2)).replace('.', ',')} kg</div>`;
-      }
+    let html = `<h1>🎣 Marea</h1><div class="sub">${sub}</div>`;
+    if (info?.readyForOutro) {
+      html += `<div class="menu-crown">👑 ${TOTAL_SPECIES}/${TOTAL_SPECIES} · Habla con Tomás en el faro para despedir la isla</div>`;
     } else if (info?.allDone) {
       html += `<div class="menu-crown">👑 ${CATCHABLE_SPECIES}/${TOTAL_SPECIES} · La Cueva del Rey te espera al norte</div>`;
     }
@@ -420,7 +368,7 @@ export function createMenu(h) {
     sound.play('ui');
     const handlers = {
       continue: h.onContinue, save: h.onSave, export: h.onExport,
-      import: h.onImport, new: h.onNew, ending: h.onEnding,
+      import: h.onImport, new: h.onNew,
     };
     handlers[act]?.();
     if (isOpen()) render();

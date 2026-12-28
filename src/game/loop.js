@@ -67,6 +67,15 @@ export function startLoop(app) {
     // La intro y la pesadilla del tiburón actualizan después de boat.update para mandar sobre cámara
     if (introActive) app.intro.update(dt);
     if (sharkActive) app.shark.update(dt, t);
+    else if (app.shark?.updateProwl) {
+      const canProwl = app.started && app.mode === 'sail' && !frozen && !cineActive;
+      app.shark.updateProwl(
+        dt, t,
+        canProwl ? (app.boat.sharkDanger ?? 0) : 0,
+        app.boat.sharkDir,
+        app.boat.pose()
+      );
+    }
 
     // Transición suave de atmósfera y sonido al cruzar el Gran Arco hacia El Abismo
     const camZ = app.stage.camera.position.z;
@@ -75,7 +84,7 @@ export function startLoop(app) {
       : ((app.started || outroActive) ? 1 - THREE.MathUtils.smoothstep(camZ, -128, -88) : 0);
     app.daynight.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
 
-    const tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);
+    const tutAllow = app.tutAllow;
 
     // ---------- Avisos de interacción ----------
     if (app.started && !app.overlaysOpen() && !app.cinema.busy && !cineActive) {
@@ -103,18 +112,21 @@ export function startLoop(app) {
           app.ui.setPrompt(app.game.boatUnlocked ? 'Subir a la barca' : 'Barca · habla con el farero');
         } else app.ui.setPrompt(null);
       } else if (app.mode === 'sail') {
-        if (app.game.totemReceived && !app.game.caveOpened) {
-          const bp = app.boat.pose();
-          if (Math.hypot(bp.x - WORLD.caveSpot.x, bp.z - WORLD.caveSpot.z) < 28) {
-            app.triggerCaveOpening?.();
-          }
-        }
-        if (app.boat.nearCave?.() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
-        else if (app.boat.nearAbyss?.() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · El Abismo');
-        else if (app.boat.nearCircle() && tutAllow('sitBoat')) app.ui.setPrompt('Pescar aquí · Mar Abierto');
-        else if (app.boat.nearLighthouse?.() && tutAllow('lighthouse')) app.ui.setPrompt('Hablar con Tomás el farero');
-        else if (app.boat.nearMooring() && tutAllow('disembark')) app.ui.setPrompt('Bajar al muelle');
-        else app.ui.setPrompt(null);
+        if (app.game.stage === 'totem' && app.boat.nearCavePool?.()) {
+          app.ui.setPrompt('Tirar el tótem al agua · La Cueva del Rey');
+        } else if (app.boat.nearCave?.() && tutAllow('sitBoat')) {
+          app.ui.setPrompt('Pescar aquí · La Cueva del Rey');
+        } else if ((app.game.stage === 'abyss' || app.game.stage === 'abyss_done') && app.boat.nearCavePool?.()) {
+          app.ui.setPrompt('Aguas quietas · La Cueva del Rey');
+        } else if (app.boat.nearAbyss?.() && tutAllow('sitBoat')) {
+          app.ui.setPrompt('Pescar aquí · El Abismo');
+        } else if (app.boat.nearCircle() && tutAllow('sitBoat')) {
+          app.ui.setPrompt('Pescar aquí · Mar Abierto');
+        } else if (app.boat.nearLighthouse?.() && tutAllow('lighthouse')) {
+          app.ui.setPrompt('Hablar con Tomás el farero');
+        } else if (app.boat.nearMooring() && tutAllow('disembark')) {
+          app.ui.setPrompt('Bajar al muelle');
+        } else app.ui.setPrompt(null);
       } else if (app.mode === 'fish') {
         const standKey = (app.spot === 'boat' || app.spot === 'abyss' || app.spot === 'cave') ? 'standBoat' : 'stand';
         app.ui.setPrompt(app.fishing.state === 'idle' && tutAllow(standKey)
@@ -136,22 +148,37 @@ export function startLoop(app) {
         dist: app.boat.distToCircle(),
         bearing: app.boat.bearingToCircle(),
       };
+      const totemAtPool = app.game.stage === 'totem' && app.boat.nearCavePool?.();
+      const quietAtPool = (app.game.stage === 'abyss' || app.game.stage === 'abyss_done') && app.boat.nearCavePool?.();
+      const curHint = app.boat.inCurrent
+        ? (app.boat.currentAlign > 0.25
+          ? '💨 A favor de la corriente · avanzas más rápido'
+          : app.boat.currentAlign < -0.2
+            ? (app.game.motorUnlocked
+              ? '🌊 En contra de la corriente · el motor tira fuerte'
+              : '⚠ ¡En contra de la corriente! Habla con el farero')
+            : '🌊 Corriente lateral fuerte')
+        : null;
+      const finHint = (app.boat.sharkDanger ?? 0) > 0.28 ? '⚠ Aleta merodeando · da la vuelta' : null;
       app.ui.setSail({
         target: nav.target,
         label: nav.label,
-        canSwitch: !!(app.game.abyssUnlocked || app.game.allDone) && tutAllow('tabTarget'),
+        canSwitch: !!(app.game.abyssUnlocked || app.game.motorUnlocked || app.game.allDone) && tutAllow('tabTarget'),
         speed: app.boat.speed,
         circle: nav.dist,
         pier: app.boat.distToPier(),
         bearing: nav.bearing,
-        hint: app.boat.nearCave?.() && tutAllow('sitBoat') ? 'E · Pescar · La Cueva del Rey'
-          : app.boat.nearAbyss?.() && tutAllow('sitBoat') ? 'E · Pescar · El Abismo'
-            : app.boat.nearCircle() && tutAllow('sitBoat') ? 'E · Pescar · Mar Abierto'
-              : app.boat.nearLighthouse?.() && tutAllow('lighthouse') ? 'E · Hablar con Tomás'
-                : app.boat.nearMooring() && tutAllow('disembark') ? 'E · Bajar al muelle'
-                  : app.boat.inCurrent ? '⚠ ¡Corriente fuerte! Habla con el farero'
-                    : app.boat.bumped ? '⚠ Cuidado con las rocas'
-                      : app.tutorial?.active ? 'W/S remar · A/D girar' : 'Tab destino · L foco',
+        hint: totemAtPool ? 'E · Tirar el tótem al agua'
+          : app.boat.nearCave?.() && tutAllow('sitBoat') ? 'E · Pescar · La Cueva del Rey'
+            : quietAtPool ? 'Aguas quietas · nada pica aún'
+              : app.boat.nearAbyss?.() && tutAllow('sitBoat') ? 'E · Pescar · El Abismo'
+                : app.boat.nearCircle() && tutAllow('sitBoat') ? 'E · Pescar · Mar Abierto'
+                  : app.boat.nearLighthouse?.() && tutAllow('lighthouse') ? 'E · Hablar con Tomás'
+                    : app.boat.nearMooring() && tutAllow('disembark') ? 'E · Bajar al muelle'
+                      : finHint
+                        ?? curHint
+                        ?? (app.boat.bumped ? '⚠ Cuidado con las rocas'
+                          : app.tutorial?.active ? 'W/S remar · A/D girar' : 'Tab destino · L foco'),
       });
     } else {
       app.ui.setSail(null);
@@ -178,7 +205,7 @@ export function startLoop(app) {
       ambTimer = 0;
       app.audio.setNight(app.daynight.night);
       app.audio.setAbyss(outroActive ? abyssMix * 0.72 : abyssMix);
-      const inCave = app.game.allDone && !app.game.completed && (app.spot === 'cave' || camZ < -225);
+      const inCave = app.boat.caveEnterable && (app.spot === 'cave' || camZ < -225);
       app.audio.setZone?.(inCave ? 'cueva' : abyssMix > 0.45 ? 'abismo' : camZ < -22 ? 'medio' : 'orilla');
     }
     gullTimer -= dt;

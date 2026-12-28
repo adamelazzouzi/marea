@@ -35,7 +35,6 @@ export function createOutro({ app, camera, onDone }) {
   const root = document.getElementById('outro');
   const stageEl = document.getElementById('outro-stage');
   const fadeEl = document.getElementById('outro-fade');
-  const skipBtn = document.getElementById('outro-skip');
 
   let active = false;
   let elapsed = 0;
@@ -92,22 +91,10 @@ export function createOutro({ app, camera, onDone }) {
     root?.classList.remove('on');
     stageEl.style.opacity = '0';
     fadeEl.style.opacity = '0';
-    skipBtn?.classList.remove('on');
     app.keeper?.setOutroSeated(false);
     app.daynight.setHour(savedHour);
-    window.removeEventListener('keydown', onKey);
     doneCb?.();
   }
-
-  function onKey(e) {
-    if (!active) return;
-    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
-      e.preventDefault();
-      finish();
-    }
-  }
-
-  skipBtn?.addEventListener('click', () => finish());
 
   function start(stats, cb) {
     if (!root || active) return;
@@ -131,8 +118,6 @@ export function createOutro({ app, camera, onDone }) {
     root.classList.add('on');
     fadeEl.style.opacity = '1';
     stageEl.style.opacity = '0';
-    skipBtn?.classList.remove('on');
-    window.addEventListener('keydown', onKey);
   }
 
   function update(dt) {
@@ -142,7 +127,6 @@ export function createOutro({ app, camera, onDone }) {
       finish();
       return;
     }
-    if (elapsed > 2.2) skipBtn?.classList.add('on');
 
     let idx = SHOTS.length - 1;
     for (let i = 0; i < SHOTS.length; i++) {

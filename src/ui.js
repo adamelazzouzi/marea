@@ -1,5 +1,5 @@
 import { SHORE_SPECIES, SEA_SPECIES, ABYSS_SPECIES, TOTAL_SPECIES } from './config.js';
-import { $, fmt, pad2 } from './ui/format.js';
+import { $, fmt, pad2, escapeHtml } from './ui/format.js';
 import { createCollection } from './ui/collection.js';
 import { createFishingHud } from './ui/fishingHud.js';
 import { createSailingHud } from './ui/sailingHud.js';
@@ -10,12 +10,13 @@ const TOAST_MS = 3400;
 export function createUI({
   onCollection, onCollectionClose, canCollection, onContinue, onShop, onMenu, onRig,
 }) {
-  const coinsEl = $('coins');
-  const clockEl = $('clock');
+  const coinsVal = $('coins-val');
+  const clockIcon = $('clock-icon');
+  const clockTime = $('clock-time');
+  const clockDay = $('clock-day');
   const goalEl = $('goal');
   const missionsBox = $('missions-box');
   const missionDot = $('mission-dot');
-  const saveTag = $('saveTag');
   const hintEl = $('hint');
   const toastEl = $('toast');
   const crosshairEl = $('crosshair');
@@ -39,14 +40,25 @@ export function createUI({
     missionsBox?.classList.toggle('has-new', on);
   }
 
+  function sanitizeBoldHtml(html) {
+    return escapeHtml(html)
+      .replace(/&lt;b&gt;/gi, '<b>')
+      .replace(/&lt;\/b&gt;/gi, '</b>');
+  }
+
+  function stripLeadingEmoji(str) {
+    return String(str ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '');
+  }
+
   function applyMission(html, done = false, notifyKey = null) {
-    const plain = notifyKey ?? html.replace(/<[^>]+>/g, '').trim();
+    const cleaned = stripLeadingEmoji(html);
+    const plain = notifyKey ?? cleaned.replace(/<[^>]+>/g, '').trim();
     if (missionInitialized && plain !== lastMissionText) {
       setMissionDot(true);
     }
     lastMissionText = plain;
     missionInitialized = true;
-    goalEl.innerHTML = html;
+    goalEl.innerHTML = sanitizeBoldHtml(cleaned);
     goalEl.classList.toggle('done', done);
   }
 
@@ -64,7 +76,6 @@ export function createUI({
 
   let lastHint = '';
   let lastH = -1, lastM = -1, lastIcon = '', lastDay = -1;
-  let saveTimer = 0;
 
   const queue = [];
   let current = null;
@@ -140,15 +151,25 @@ export function createUI({
     clearMissionNew() { setMissionDot(false); },
     resetMissionTracker() { missionInitialized = false; lastMissionText = ''; setMissionDot(false); },
 
-    setCoins(n) { coinsEl.textContent = `🪙 ${fmt.format(n)}`; },
+    setCoins(n) { coinsVal.textContent = fmt.format(n); },
 
     setTime(hour, day, night) {
       const hh = Math.floor(hour);
       const mm = Math.floor((hour - hh) * 60);
       const icon = night > 0.6 ? '🌙' : night > 0.15 ? '🌅' : '☀️';
       if (hh === lastH && mm === lastM && icon === lastIcon && day === lastDay) return;
-      lastH = hh; lastM = mm; lastIcon = icon; lastDay = day;
-      clockEl.innerHTML = `${icon} <b>${pad2(hh)}:${pad2(mm)}</b> <span class="day">Día ${day}</span>`;
+      if (icon !== lastIcon) {
+        clockIcon.textContent = icon;
+        lastIcon = icon;
+      }
+      if (hh !== lastH || mm !== lastM) {
+        lastH = hh; lastM = mm;
+        clockTime.textContent = `${pad2(hh)}:${pad2(mm)}`;
+      }
+      if (day !== lastDay) {
+        lastDay = day;
+        clockDay.textContent = `Día ${day}`;
+      }
     },
 
     setZoneProgress(shore, sea, abyss, game, spot = 'chair') {
@@ -177,7 +198,7 @@ export function createUI({
         return;
       }
       if (game.totemReceived) {
-        applyMission('✨ Llevas el <b>tótem dorado</b> · acércate a La Cueva del Rey.', true, 'totemReceived');
+        applyMission('✨ Llevas el <b>tótem dorado</b> · entra en La Cueva del Rey y tíralo al agua.', true, 'totemReceived');
         return;
       }
       if (game.abyssDone) {
@@ -217,12 +238,6 @@ export function createUI({
         shore >= SHORE_SPECIES,
         `zone:shore:${shore >= SHORE_SPECIES}`
       );
-    },
-
-    setSaved() {
-      saveTag.classList.add('on');
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => saveTag.classList.remove('on'), 1400);
     },
 
     setHint(text, kind) {

@@ -8,6 +8,10 @@ import { PIER } from './island/terrain.js';
 // transform; cuando vas dentro, la cámara se cuelga de su pose cada frame.
 // El casco vive dentro de un CANAL (distancia a la polilínea LANE).
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0 || 1), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 // Las rocas del faro son malla decorativa sin terreno: colisión explícita.
 const ROCKS = [
@@ -57,7 +61,8 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
   let unlocked = false;
   let abyssUnlocked = false;
   let motorUnlocked = false;
-  let caveUnlocked = false;
+  let caveEnterable = false;
+  let caveAwakened = false;
   let caveSealed = false;
   let target = 'sea';
   let frozen = false;
@@ -69,10 +74,18 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
   let bumpT = 0;
   let currentWarnT = 0;
   let currentForce = 0;
+  let currentAlign = 0;
+  let currentPushSpeed = 0;
+  let currentSplashT = 0;
+  let netSpeed = 0;
   let sharkCooldown = 0;
+  let sharkDanger = 0;
+  let sharkDirX = 0, sharkDirZ = -1;
   let tiltPitch = 0, tiltRoll = 0, hullY = 0;
+  let curPitchOff = 0, curRollOff = 0;
 
-  const isCaveOpen = () => caveUnlocked && !caveSealed;
+  const isCaveEnterable = () => (caveEnterable || motorUnlocked) && !caveSealed;
+  const isCaveOpen = () => caveAwakened && !caveSealed;
 
   // Las teclas se registran SIEMPRE: así, si mantienes W durante la cinemática
   // de levantarte, la barca arranca al instante en vez de exigir otra pulsación.
@@ -106,14 +119,51 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     if (isRock && isRock(x, z)) return false;
     const kb = getKeeperBoat?.();
     if (kb && Math.hypot(x - kb.x, z - kb.z) < 1.45 + h) return false;
-    // En la cueva sellada sí mantenemos el límite norte de la entrada
-    if (!isCaveOpen() && z < WORLD.abyssSpot.z - 22) return false;
+    // Una vez que tenemos el motor, la cueva está abierta y navegable (sellada solo en Post-Game)
+    if (!isCaveEnterable() && z < WORLD.abyssSpot.z - 22) return false;
     return true;
+  }
+
+  function laneClosest(x, z, count = LANE.length) {
+    let best = Infinity, cx = LANE[0].x, cz = LANE[0].z;
+    const n = Math.min(count, LANE.length) - 1;
+    for (let i = 0; i < n; i++) {
+      const a = LANE[i], b = LANE[i + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const px = a.x + dx * t, pz = a.z + dz * t;
+      const d = Math.hypot(x - px, z - pz);
+      if (d < best) { best = d; cx = px; cz = pz; }
+    }
+    return { dist: best, cx, cz };
+  }
+
+  function updateSharkDanger(x, z) {
+    if (nearDockArea(x, z)) { sharkDanger = 0; return; }
+    const maxCount = isCaveEnterable() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
+    const lc = laneClosest(x, z, maxCount);
+    const laneProx = smoothstep(SAIL.sharkDist - 20, SAIL.sharkDist, lc.dist);
+    const southProx = smoothstep(14, 32, z);
+    const distHome = Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z);
+    const homeProx = smoothstep(SAIL.bounds - 28, SAIL.bounds, distHome);
+
+    let dx = 0, dz = -1;
+    if (laneProx >= southProx && laneProx >= homeProx && laneProx > 0.01) {
+      dx = x - lc.cx; dz = z - lc.cz;
+    } else if (southProx >= homeProx && southProx > 0.01) {
+      dx = 0; dz = 1;
+    } else if (homeProx > 0.01) {
+      dx = x - WORLD.mooring.x; dz = z - WORLD.mooring.z;
+    }
+    const len = Math.hypot(dx, dz) || 1;
+    sharkDirX = dx / len;
+    sharkDirZ = dz / len;
+    sharkDanger = Math.max(laneProx, southProx, homeProx);
   }
 
   function isTooFar(x, z) {
     if (nearDockArea(x, z)) return false;
-    const maxCount = isCaveOpen() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
+    const maxCount = isCaveEnterable() ? LANE.length : (abyssUnlocked || motorUnlocked) ? LANE_ABYSS_COUNT : LANE_SEA_COUNT;
     const dLane = laneDistance(x, z, maxCount);
     // Permitimos explorar bastante mar abierto; si se aleja demasiado aparece el tiburón
     return dLane > SAIL.sharkDist || z > 32 || Math.hypot(x - WORLD.mooring.x, z - WORLD.mooring.z) > SAIL.bounds;
@@ -148,8 +198,8 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     const hB = waveHeight(pos.x - fx * 1.1, pos.y - fz * 1.1, t);
     const hR = waveHeight(pos.x + rx * 0.6, pos.y + rz * 0.6, t);
     const hL = waveHeight(pos.x - rx * 0.6, pos.y - rz * 0.6, t);
-    tiltPitch = clamp((hB - hF) * 0.26, -0.12, 0.12);
-    tiltRoll = clamp((hR - hL) * 0.30, -0.14, 0.14);
+    tiltPitch = clamp((hB - hF) * 0.26 + curPitchOff, -0.18, 0.18);
+    tiltRoll = clamp((hR - hL) * 0.30 + curRollOff, -0.20, 0.20);
     boat.position.set(pos.x, hullY, pos.y);
     boat.rotation.set(tiltPitch, heading, tiltRoll);
   }
@@ -160,19 +210,24 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     get unlocked() { return unlocked; },
     get abyssUnlocked() { return abyssUnlocked; },
     get motorUnlocked() { return motorUnlocked; },
-    get caveUnlocked() { return caveUnlocked; },
+    get caveUnlocked() { return caveAwakened; },
+    get caveEnterable() { return isCaveEnterable(); },
     get caveSealed() { return caveSealed; },
     get caveOpen() { return isCaveOpen(); },
     get target() { return target; },
     get sailing() { return state === 'sailing'; },
     get anchored() { return state === 'anchored'; },
-    get speed() { return speed; },
+    get speed() { return netSpeed; },
     get x() { return pos.x; },
     get z() { return pos.y; },
     get heading() { return heading; },
     get roll() { return tiltRoll; },
     get bumped() { return bumpT > 0; },
-    get inCurrent() { return currentForce > 0.15; },
+    get inCurrent() { return currentForce > 0.14; },
+    get currentStrength() { return currentForce; },
+    get currentAlign() { return currentAlign; },
+    get sharkDanger() { return sharkDanger; },
+    get sharkDir() { return { x: sharkDirX, z: sharkDirZ }; },
     seatPose,
     setUnlocked(v) {
       unlocked = !!v;
@@ -186,16 +241,17 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       else if (!next && target === 'abyss') target = 'sea';
       abyssUnlocked = next;
     },
-    setCaveState(u, s = false) {
-      const wasOpen = isCaveOpen();
-      caveUnlocked = !!u;
-      caveSealed = !!s;
-      const nowOpen = isCaveOpen();
-      if (nowOpen && !wasOpen) target = 'cave';
-      else if (!nowOpen && target === 'cave') target = abyssUnlocked ? 'abyss' : 'sea';
+    setCaveState(enterable, awakened = false, sealed = false) {
+      const wasAwakened = isCaveOpen();
+      caveEnterable = !!enterable;
+      caveAwakened = !!awakened;
+      caveSealed = !!sealed;
+      const nowAwakened = isCaveOpen();
+      if (nowAwakened && !wasAwakened) target = 'cave';
+      else if (!isCaveEnterable() && target === 'cave') target = abyssUnlocked ? 'abyss' : 'sea';
     },
     cycleTarget() {
-      const order = isCaveOpen()
+      const order = isCaveEnterable()
         ? ['cave', 'abyss', 'sea', 'lighthouse', 'pier']
         : (abyssUnlocked || motorUnlocked)
           ? ['abyss', 'sea', 'lighthouse', 'pier']
@@ -205,7 +261,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       return target;
     },
     navInfo() {
-      if (target === 'cave' && isCaveOpen()) {
+      if (target === 'cave' && isCaveEnterable()) {
         return {
           target: 'cave',
           label: '👑 La Cueva del Rey',
@@ -253,7 +309,11 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       pos.set(WORLD.mooring.x, WORLD.mooring.z);
       heading = WORLD.mooring.heading;
       speed = 0;
+      netSpeed = 0;
       currentForce = 0;
+      currentAlign = 0;
+      currentPushSpeed = 0;
+      sharkDanger = 0;
       sharkCooldown = 2.0;
       keys.clear();
       boat.visible = unlocked;
@@ -299,6 +359,7 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
     },
     nearCircle() { return Math.hypot(pos.x - WORLD.seaSpot.x, pos.y - WORLD.seaSpot.z) <= WORLD.seaSpot.r; },
     nearAbyss() { return (abyssUnlocked || motorUnlocked) && Math.hypot(pos.x - WORLD.abyssSpot.x, pos.y - WORLD.abyssSpot.z) <= WORLD.abyssSpot.r; },
+    nearCavePool() { return isCaveEnterable() && Math.hypot(pos.x - WORLD.cavePool.x, pos.y - WORLD.cavePool.z) <= WORLD.cavePool.r + 5.5; },
     nearCave() { return isCaveOpen() && Math.hypot(pos.x - WORLD.cavePool.x, pos.y - WORLD.cavePool.z) <= WORLD.cavePool.r; },
     nearMooring() { return Math.hypot(pos.x - WORLD.mooring.x, pos.y - WORLD.mooring.z) <= WORLD.mooring.sailR; },
     nearLighthouse() { return Math.hypot(pos.x - WORLD.lighthouseMooring.x, pos.y - WORLD.lighthouseMooring.z) <= WORLD.lighthouseMooring.r; },
@@ -322,8 +383,12 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
       let rowing = 0;
       if (bumpT > 0) bumpT -= dt;
       if (currentWarnT > 0) currentWarnT -= dt;
+      if (currentSplashT > 0) currentSplashT -= dt;
       if (sharkCooldown > 0) sharkCooldown -= dt;
       currentForce = 0;
+      currentAlign = 0;
+      currentPushSpeed = 0;
+      sharkDanger = 0;
 
       if (active) {
         const throttle = (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0);
@@ -340,30 +405,76 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
         const grip = SAIL.gripMin + (1 - SAIL.gripMin) * ratio;
         heading -= steer * SAIL.turn * grip * dt * (speed < -0.1 ? -1 : 1);
         const fx = -Math.sin(heading), fz = -Math.cos(heading);
-        const nx = pos.x + fx * speed * dt;
-        const nz = pos.y + fz * speed * dt;
-        let bumped = false;
-        if (floatable(nx, pos.y)) pos.x = nx; else bumped = true;
-        if (floatable(pos.x, nz)) pos.y = nz; else bumped = true;
 
-        // Corriente fuerte rumbo al Abismo si todavía no tenemos el motor del farero
-        if (!motorUnlocked && pos.y < SAIL.currentZ) {
-          const depth = clamp((SAIL.currentZ - pos.y) / 14, 0, 1);
-          currentForce = 0.25 + depth * 0.75;
-          // Permite avanzar un poquito y luego te devuelve bruscamente hacia el sur
-          const pushedY = pos.y + (3.8 + depth * 12.5) * dt;
-          if (floatable(pos.x, pushedY)) pos.y = pushedY;
-          if (pos.y < SAIL.currentZ - 11.5) {
-            const kickY = pos.y + 6.2;
-            if (floatable(pos.x, kickY)) pos.y = kickY;
-            speed = Math.min(speed, -2.0);
-            audio?.play('splash');
+        // Campo vectorial realista de la corriente del Abismo (fluye hacia el sur / +Z)
+        const tCur = clamp((-pos.y - 70) / 42, 0, 1);
+        const curCenter = 12.2 + 6.0 * tCur + Math.sin(pos.y * 0.08 + 0.4) * 1.4;
+        const curHalfW = 20.5 - 4.0 * tCur;
+        const lenFade = smoothstep(-64, -78, pos.y) * smoothstep(-122, -104, pos.y);
+        const latNorm = Math.abs(pos.x - curCenter) / curHalfW;
+        const sideFade = 1 - smoothstep(0.55, 1.02, latNorm);
+        const curStrength = lenFade * sideFade;
+
+        let curVx = 0, curVz = 0;
+        if (curStrength > 0.01) {
+          currentForce = curStrength;
+          // Tangente real del canal apuntando hacia el sur (+Z)
+          const slopeX = (-6.0 / 42) + Math.cos(pos.y * 0.08 + 0.4) * 1.4 * 0.08;
+          const tLen = Math.hypot(slopeX, 1);
+          const flowDirX = slopeX / tLen;
+          const flowDirZ = 1 / tLen;
+          // Alineación: +1 a favor de la corriente (hacia el sur), -1 en contra (hacia el norte)
+          currentAlign = fx * flowDirX + fz * flowDirZ;
+
+          // Oleadas suaves del propio torrente (pulsación orgánica de la masa de agua)
+          const surge = 1 + Math.sin(t * 1.9 + pos.y * 0.13) * 0.12 + Math.cos(t * 3.1 - pos.x * 0.09) * 0.06;
+          // Velocidad del agua: 8.6 m/s en el núcleo sin motor (vence a los remos de 7.6 m/s).
+          // Con motor se nota ligeramente la corriente (~2.1 m/s: ~8.5 m/s en contra, ~12.7 m/s a favor) pero se atraviesa con facilidad.
+          const baseWaterSpeed = 8.6 * curStrength * surge;
+          const effFactor = motorUnlocked ? 0.24 : 1.04;
+          currentPushSpeed = baseWaterSpeed * effFactor;
+          curVx = flowDirX * currentPushSpeed;
+          curVz = flowDirZ * currentPushSpeed;
+
+          // Cabeceo y deriva sutil por el agua picada
+          const swirlX = Math.sin(t * 2.6 + pos.y * 0.18) * 0.65 * curStrength * (motorUnlocked ? 0.25 : 1);
+          curVx += swirlX;
+
+          const against = clamp(-currentAlign, 0, 1);
+          const withFlow = clamp(currentAlign, 0, 1);
+          const wantPitch = ((against * -0.055 + withFlow * 0.024) * curStrength + Math.sin(t * 7.8) * 0.024 * curStrength) * (motorUnlocked ? 0.42 : 1);
+          const wantRoll = Math.sin(t * 7.2 + pos.y * 0.2) * 0.055 * curStrength * (motorUnlocked ? 0.36 : 1.15);
+          curPitchOff += (wantPitch - curPitchOff) * (1 - Math.exp(-6 * dt));
+          curRollOff += (wantRoll - curRollOff) * (1 - Math.exp(-6 * dt));
+
+          // Resistencia extra al remar en contra / salpicaduras reales de proa
+          if (against > 0.25 && curStrength > 0.3 && throttle > 0 && currentSplashT <= 0) {
+            currentSplashT = motorUnlocked ? 0.85 : 0.65;
+            audio?.play('splash', 0.45 + against * 0.35);
           }
-          if (currentWarnT <= 0) {
-            currentWarnT = 4.2;
+
+          if (!motorUnlocked && against > 0.2 && curStrength > 0.35 && currentWarnT <= 0) {
+            currentWarnT = 4.6;
             onCurrentPush?.();
           }
+        } else {
+          curPitchOff *= Math.exp(-5 * dt);
+          curRollOff *= Math.exp(-5 * dt);
         }
+
+        const velX = fx * speed + curVx;
+        const velZ = fz * speed + curVz;
+        const nx = pos.x + velX * dt;
+        const nz = pos.y + velZ * dt;
+        let bumped = false;
+        const prevX = pos.x, prevZ = pos.y;
+        if (floatable(nx, pos.y)) pos.x = nx; else bumped = true;
+        if (floatable(pos.x, nz)) pos.y = nz; else bumped = true;
+        // Velocidad real sobre el fondo (con signo respecto a la proa) para el HUD y la estela
+        const dMovedX = (pos.x - prevX) / Math.max(dt, 1e-4);
+        const dMovedZ = (pos.y - prevZ) / Math.max(dt, 1e-4);
+        const projSpeed = dMovedX * fx + dMovedZ * fz;
+        netSpeed = Number.isFinite(projSpeed) ? projSpeed : speed;
 
         if (bumped) { speed *= 0.3; bumpT = 1.1; }
         if (throttle > 0 && Math.abs(speed) > 0.4) {
@@ -374,11 +485,15 @@ export function createBoatController({ boat, island, audio, isRock, getKeeperBoa
           }
         } else oarT = SAIL.oarEvery * 0.6;
 
-        // Límite de exploración abierta: al alejarse demasiado ataca el tiburón
+        // Proximidad al borde: la aleta del tiburón merodea antes de atacar
+        updateSharkDanger(pos.x, pos.y);
         if (sharkCooldown <= 0 && isTooFar(pos.x, pos.y)) {
           sharkCooldown = 6.0;
+          sharkDanger = 0;
           onTooFar?.();
         }
+      } else {
+        netSpeed = 0;
       }
 
       // Animación suave de los remos al impulsar la barca (si no hay motor activo)

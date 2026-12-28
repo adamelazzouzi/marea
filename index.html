@@ -17,79 +17,137 @@
 
   <div id="hud-left">
     <div id="hud-actions" class="panel">
-      <button id="collection-btn" class="hbtn" type="button">📖 Cuaderno</button>
-      <button id="menu-btn" class="hbtn" type="button" title="Menú (M)" aria-label="Menú">☰ Menú</button>
-      <button id="shop-btn" class="hbtn" type="button">🛒 Tienda</button>
-      <span id="saveTag">guardado</span>
+      <button id="collection-btn" class="hbtn" type="button">
+        <svg class="hi" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.2 3.5A1.5 1.5 0 0 1 5.7 2h9.1a1.2 1.2 0 0 1 1.2 1.2v13.6a1.2 1.2 0 0 1-1.2 1.2H5.7a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M6.8 2v16M9.6 6.2h3.8M9.6 9.3h3.8M9.6 12.4h2.5"/></svg>
+        <span>Cuaderno</span>
+      </button>
+      <span class="hsep" aria-hidden="true"></span>
+      <button id="shop-btn" class="hbtn" type="button">
+        <svg class="hi" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 7.5h9l1 9.5h-11z"/><path d="M7.5 7.5a2.5 2.5 0 0 1 5 0"/></svg>
+        <span>Tienda</span>
+      </button>
+      <span class="hsep shop-sep" aria-hidden="true"></span>
+      <button id="menu-btn" class="hbtn" type="button" title="Menú (M)" aria-label="Menú">
+        <svg class="hi" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
+        <span>Menú</span>
+      </button>
     </div>
     <div id="missions-box" class="panel" title="Clic para marcar como visto">
       <div class="missions-head">
-        <span>Misiones</span>
+        <span class="missions-label">Bitácora</span>
         <span id="mission-dot" aria-label="Nueva misión"></span>
       </div>
-      <div id="goal">🚶 Sal de la choza: el muelle y su silla te esperan al sur.</div>
+      <div id="goal">Sal de la choza: el muelle y su silla te esperan al sur.</div>
     </div>
   </div>
 
   <div id="hud-right" class="panel">
-    <div id="clock">🌅 <b>18:00</b> <span class="day">Día 1</span></div>
-    <div id="coins">🪙 0</div>
+    <div id="clock">
+      <span id="clock-icon" aria-hidden="true">🌅</span>
+      <b id="clock-time">18:00</b>
+      <span class="meta-sep" aria-hidden="true">·</span>
+      <span id="clock-day" class="day">Día 1</span>
+    </div>
+    <span class="hud-div" aria-hidden="true"></span>
+    <div id="coins">
+      <svg class="coin-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="4.6"/><path d="M10 7.2v5.6M8.2 9h3.6"/></svg>
+      <span id="coins-val">0</span>
+    </div>
   </div>
 
-  <div id="crosshair"></div>
+  <div id="crosshair" aria-hidden="true"></div>
   <div id="prompt" class="panel"><kbd>E</kbd><span id="prompt-text"></span></div>
   <div id="resume" class="panel">
-    <div class="r-main">🖱️ Haz clic para volver al juego</div>
-    <div class="r-sub">Esc soltó el ratón · M abre el menú</div>
+    <div class="r-eyebrow">Pausa</div>
+    <div class="r-main">Haz clic para volver al juego</div>
+    <div class="r-sub">Esc liberó el cursor · M abre el menú</div>
   </div>
 
   <div id="sail" class="panel">
-    <div class="sail-top">
-      <span class="sail-label">🎯 Zona de pesca</span>
-      <b id="sail-dist">-- m</b>
+    <div class="compass-dial" aria-hidden="true">
+      <svg viewBox="0 0 56 56" class="compass-ring">
+        <circle cx="28" cy="28" r="25" class="cr-outer"/>
+        <circle cx="28" cy="28" r="20.5" class="cr-inner"/>
+        <path d="M28 4v4M28 48v4M4 28h4M48 28h4" class="cr-card"/>
+        <path d="M11 11l2.4 2.4M45 11l-2.4 2.4M11 45l2.4-2.4M45 45l-2.4-2.4" class="cr-sub"/>
+        <circle cx="28" cy="28" r="2.2" class="cr-pivot"/>
+      </svg>
+      <div id="sail-arrow">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5L16.2 13L12 10.6L7.8 13Z" class="needle-n"/><path d="M12 21.5L15 13L12 14.5L9 13Z" class="needle-s"/></svg>
+      </div>
     </div>
-    <div class="sail-row">
-      <span id="sail-arrow">▲</span>
-      <div class="sail-bar"><div id="sail-speed-fill"></div></div>
-      <b id="sail-speed">0,0 m/s</b>
-    </div>
-    <div class="sail-bottom">
-      <span id="sail-pier">⚓ Muelle a -- m</span>
-      <span id="sail-state"></span>
+    <div class="sail-body">
+      <div class="sail-top">
+        <span class="sail-label">Zona de pesca</span>
+        <b id="sail-dist">-- m</b>
+      </div>
+      <div class="sail-row">
+        <div class="sail-bar"><div id="sail-speed-fill"></div></div>
+        <b id="sail-speed">0,0 m/s</b>
+      </div>
+      <div class="sail-bottom">
+        <span id="sail-pier">Muelle · -- m</span>
+        <span id="sail-state"></span>
+      </div>
     </div>
   </div>
 
   <div id="rig-select" class="panel">
-    <button class="rig" data-rig="fondo" type="button"><span>🪨</span> Fondo <kbd>1</kbd></button>
-    <button class="rig on" data-rig="bolla" type="button"><span>🔴</span> Bolla <kbd>2</kbd></button>
-    <button class="rig" data-rig="senuelo" type="button"><span>🥄</span> Señuelo <kbd>3</kbd></button>
+    <div class="rig-head">Aparejo</div>
+    <button class="rig" data-rig="fondo" type="button">
+      <svg class="rig-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M9.5 8h5l2.5 9.5a2 2 0 0 1-1.9 2.5H8.9a2 2 0 0 1-1.9-2.5z"/><circle cx="12" cy="6" r="2"/></svg>
+      <span class="rig-name">Fondo</span>
+      <kbd>1</kbd>
+    </button>
+    <button class="rig on" data-rig="bolla" type="button">
+      <svg class="rig-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4"/><circle cx="12" cy="12" r="5"/><path d="M7.2 12h9.6" class="rig-mid"/></svg>
+      <span class="rig-name">Bolla</span>
+      <kbd>2</kbd>
+    </button>
+    <button class="rig" data-rig="senuelo" type="button">
+      <svg class="rig-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5C6.5 11 11 6.5 17.5 6.5c0 6.5-4.5 11-11 11z"/><circle cx="17.5" cy="6.5" r="1.4"/><path d="M6.5 17.5L4.5 19.5"/></svg>
+      <span class="rig-name">Señuelo</span>
+      <kbd>3</kbd>
+    </button>
   </div>
 
   <div id="zone-chip" class="panel"></div>
-  <div id="power" class="panel"><div class="track"><div id="power-fill"></div></div></div>
+  <div id="power" class="panel">
+    <div class="meter-head"><span>Potencia de lance</span><b id="power-pct">0%</b></div>
+    <div class="track"><div id="power-fill"></div></div>
+  </div>
 
   <div id="fight" class="panel">
     <div id="fight-legend"></div>
-    <div id="fight-state" class="fight-state rest">CANSADO</div>
+    <div id="fight-state" class="fight-state rest">Cansado</div>
     <div class="fight-row"><span class="lbl">Tensión</span><div class="track" id="tension-track"><div id="tension-fill"></div></div></div>
     <div class="fight-row"><span class="lbl">Progreso</span><div class="track"><div id="progress-fill"></div></div></div>
-    <div id="fight-warn">⚠ Tu sedal no aguanta a este pez</div>
+    <div id="fight-warn">Tu sedal no aguanta a este pez</div>
   </div>
 
   <div id="hint" class="panel">WASD moverte · Shift correr · E interactuar · L lámpara · Esc cursor · M menú</div>
   <div id="flash"></div>
 
   <div id="card" class="panel">
+    <div class="card-corner tl" aria-hidden="true"></div>
+    <div class="card-corner tr" aria-hidden="true"></div>
+    <div class="card-corner bl" aria-hidden="true"></div>
+    <div class="card-corner br" aria-hidden="true"></div>
     <div id="card-top">
       <span id="card-rarity"></span>
-      <span id="card-new">¡NUEVA ESPECIE!</span>
+      <span id="card-new-sep" class="card-sep" aria-hidden="true">·</span>
+      <span id="card-new">Nueva especie</span>
+      <span id="card-bonus-sep" class="card-sep" aria-hidden="true">·</span>
       <span id="card-bonus"></span>
     </div>
     <div id="card-name"></div>
+    <div class="card-rule" aria-hidden="true"></div>
     <div id="card-stats">
-      <span>📏 <b id="card-cm"></b></span>
-      <span>⚖️ <b id="card-kg"></b></span>
-      <span id="card-value"></span>
+      <span class="cstat"><small>Longitud</small><b id="card-cm"></b></span>
+      <span class="cstat-div" aria-hidden="true"></span>
+      <span class="cstat"><small>Peso</small><b id="card-kg"></b></span>
+      <span class="cstat-div" aria-hidden="true"></span>
+      <span class="cstat cstat-val"><small>Valor</small><b id="card-value"></b></span>
     </div>
     <div id="card-continue">Clic o Espacio para seguir pescando</div>
   </div>
@@ -159,7 +217,6 @@
     <div id="outro-scrim"></div>
     <div id="outro-stage"></div>
     <div id="outro-fade"></div>
-    <button id="outro-skip" type="button">Saltar</button>
   </div>
 
   <div id="dlg-scrim" aria-hidden="true"></div>

@@ -5,7 +5,7 @@ import {
 } from '../config.js';
 import { canBite } from '../fish.js';
 import { getFishPortrait } from './fishPortrait.js';
-import { $, hhmm, fmt } from './format.js';
+import { $, hhmm, fmt, escapeHtml } from './format.js';
 
 // ---------- Cuaderno de campo ----------
 const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
@@ -110,8 +110,8 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   const legendOpen = () => !!(game?.allDone || game?.completed || hasRey());
 
   function chip(c, active, attr) {
-    return `<button type="button" class="jr-chip${active ? ' on' : ''}" data-${attr}="${c.id}"
-      style="--chip:${c.color ?? '#3ee6a8'}">${c.label}</button>`;
+    return `<button type="button" class="jr-chip${active ? ' on' : ''}" data-${escapeHtml(attr)}="${escapeHtml(c.id)}"
+      style="--chip:${escapeHtml(c.color ?? '#3ee6a8')}">${escapeHtml(c.label)}</button>`;
   }
   function buildChips() {
     fZone.innerHTML = [{ id: 'all', label: 'Todas', color: '#3ee6a8' },
@@ -142,8 +142,8 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   sortEl.addEventListener('change', () => { sort = sortEl.value; paint(); });
 
   tabsEl.innerHTML = TABS.map((t) =>
-    `<button type="button" class="jr-tab${t.id === tab ? ' on' : ''}" data-tab="${t.id}">
-      <span>${t.icon}</span>${t.label}</button>`).join('');
+    `<button type="button" class="jr-tab${t.id === tab ? ' on' : ''}" data-tab="${escapeHtml(t.id)}">
+      <span>${escapeHtml(t.icon)}</span>${escapeHtml(t.label)}</button>`).join('');
   tabsEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
     tab = b.dataset.tab;
@@ -196,8 +196,8 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       { z: ZONES[1], n: zoneCount('medio'), max: SEA_SPECIES },
       { z: ZONES[2], n: zoneCount('abismo'), max: ABYSS_SPECIES },
     ].map(({ z, n, max }) => `
-      <div class="jr-zbar" style="--c:${z.color}">
-        <div class="jr-zbar-top"><span>${z.icon} ${z.name}</span><b>${n}/${max}</b></div>
+      <div class="jr-zbar" style="--c:${escapeHtml(z.color)}">
+        <div class="jr-zbar-top"><span>${escapeHtml(z.icon)} ${escapeHtml(z.name)}</span><b>${n}/${max}</b></div>
         <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%"></div></div>
       </div>`).join('');
     footEl.textContent = w
@@ -217,7 +217,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
     const zid = currentZoneId();
     if (zid === 'cueva') {
       nowEl.innerHTML =
-        `<div class="jr-now-head">${hhmm(hour)} · ${bait.icon} ${bait.name}</div>` +
+        `<div class="jr-now-head">${escapeHtml(hhmm(hour))} · ${escapeHtml(bait.icon)} ${escapeHtml(bait.name)}</div>` +
         `<div class="jr-now-body">En <b style="color:#ffd54a">La Cueva del Rey</b> solo habita ` +
         `<b>El Rey de la Marea</b> · usa cualquier <b>señuelo</b>.</div>`;
       return;
@@ -226,8 +226,8 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
     const fresh = list.filter((s) => !game?.collection.has(s.id));
     const z = zoneById(zid);
     nowEl.innerHTML =
-      `<div class="jr-now-head">${hhmm(hour)} · ${bait.icon} ${bait.name}</div>` +
-      `<div class="jr-now-body">En <b style="color:${z.color}">${z.name}</b> con este cebo (según el aparejo) pueden picar ` +
+      `<div class="jr-now-head">${escapeHtml(hhmm(hour))} · ${escapeHtml(bait.icon)} ${escapeHtml(bait.name)}</div>` +
+      `<div class="jr-now-body">En <b style="color:${escapeHtml(z.color)}">${escapeHtml(z.name)}</b> con este cebo (según el aparejo) pueden picar ` +
       `<b>${list.length}</b> especies${fresh.length ? ` · <b>${fresh.length}</b> sin registrar` : ' · ya las tienes todas'}.</div>`;
   }
 
@@ -299,7 +299,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       ? `<img src="${portrait}" alt="" class="jr-fish jr-portrait${got ? '' : ' sil'}" decoding="async" />${got ? '' : '<span class="jr-q-badge" aria-hidden="true">?</span>'}`
       : fishSVG(sp, !!got);
     return `<button type="button" class="jr-plate${got ? ' got' : ''}${avail ? '' : ' soon'}${isOpen ? ' open' : ''}"
-        data-id="${sp.id}" style="--z:${z.color}">
+        data-id="${escapeHtml(sp.id)}" style="--z:${escapeHtml(z.color)}">
       <span class="jr-vit">
         ${fishArt}
         <span class="jr-lam">Lám. ${lam}</span>
@@ -307,24 +307,24 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       </span>
       <span class="jr-pinfo">
         <span class="jr-phead">
-          <span class="jr-name">${sp.name}</span>
-          <span class="jr-rar" style="--c:${rar.color}">${rar.label}</span>
+          <span class="jr-name">${escapeHtml(sp.name)}</span>
+          <span class="jr-rar" style="--c:${escapeHtml(rar.color)}">${escapeHtml(rar.label)}</span>
         </span>
         <span class="jr-tags">
-          <span class="jr-tag" style="--c:${z.color}">${z.icon} ${z.short}</span>
-          <span class="jr-tag" style="--c:#3ee6a8">${rg.icon} ${rg.name}</span>
-          <span class="jr-tag" style="--c:${wb.color}">${wb.label}</span>
+          <span class="jr-tag" style="--c:${escapeHtml(z.color)}">${escapeHtml(z.icon)} ${escapeHtml(z.short)}</span>
+          <span class="jr-tag" style="--c:#3ee6a8">${escapeHtml(rg.icon)} ${escapeHtml(rg.name)}</span>
+          <span class="jr-tag" style="--c:${escapeHtml(wb.color)}">${escapeHtml(wb.label)}</span>
           ${canNow ? '<span class="jr-tag jr-tag-now" style="--c:#3ee6a8">🎯 puede picar</span>' : ''}
         </span>
-        <span class="jr-baits">${baitIcons(sp)}</span>
+        <span class="jr-baits">${escapeHtml(baitIcons(sp))}</span>
         <span class="jr-rec">${rec}</span>
         ${isOpen ? '' : '<span class="jr-hint">pulsa para abrir la lámina</span>'}
       </span>
       ${isOpen ? `<span class="jr-more">
-        <span class="jr-note">«${sp.note}»</span>
-        <span class="jr-kv"><i>Aparejo</i><b>${rg.icon} ${rg.name}${sp.legend ? ' (obligatorio)' : ''}</b></span>
-        <span class="jr-kv"><i>Horario</i><b>${wb.hours}</b></span>
-        <span class="jr-kv"><i>Cebos</i><b>${baitNames(sp)}</b></span>
+        <span class="jr-note">«${escapeHtml(sp.note)}»</span>
+        <span class="jr-kv"><i>Aparejo</i><b>${escapeHtml(rg.icon)} ${escapeHtml(rg.name)}${sp.legend ? ' (obligatorio)' : ''}</b></span>
+        <span class="jr-kv"><i>Horario</i><b>${escapeHtml(wb.hours)}</b></span>
+        <span class="jr-kv"><i>Cebos</i><b>${escapeHtml(baitNames(sp))}</b></span>
         <span class="jr-kv"><i>Tamaño</i><b>${sp.minCm}–${sp.maxCm} cm</b></span>
         <span class="jr-kv"><i>Valor base</i><b>${fmt.format(sp.value)} 🪙</b></span>
         <span class="jr-kv"><i>Fuerza</i><b>${sp.power.toFixed(2).replace('.', ',')}</b></span>
@@ -335,7 +335,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
               ? `<em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en La Cueva del Rey</em><em class="ok">✓ cualquier hora</em><em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} señuelo equipado</em>`
               : `<em>🔒 Completa las ${AVAILABLE_SPECIES} especies para abrir La Cueva del Rey</em>`}</span>`
           : `<span class="jr-live">
-            <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${zid === 'cueva' ? 'La Cueva' : zoneById(zid).name})</em>
+            <em class="${liveZone ? 'ok' : ''}">${liveZone ? '✓' : '✗'} en tu zona (${escapeHtml(zid === 'cueva' ? 'La Cueva' : zoneById(zid).name)})</em>
             <em class="${liveHour ? 'ok' : ''}">${liveHour ? '✓' : '✗'} dentro de su hora</em>
             <em class="${liveBait ? 'ok' : ''}">${liveBait ? '✓' : '✗'} con tu cebo actual</em>
           </span>`}
@@ -355,18 +355,18 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
           ? (game?.boatUnlocked ? '✓ Con tu barca, en la zona de pesca' : '🔒 Vacía la orilla y construye la barca con Tomás')
           : (game?.abyssUnlocked ? '✓ Con tu barca, más allá del arco (Tab destino)' : '🔒 Vacía Mar Abierto y pide el motor a Tomás en el faro');
       const locked = (id === 'medio' && !game?.boatUnlocked) || (id === 'abismo' && !game?.abyssUnlocked);
-      return `<div class="jr-card${locked ? ' soon' : ''}" style="--c:${z.color}">
+      return `<div class="jr-card${locked ? ' soon' : ''}" style="--c:${escapeHtml(z.color)}">
         <div class="jr-card-head">
-          <span class="jr-card-icon">${z.icon}</span>
-          <div><h3>${z.name}</h3><span>${z.tag} · techo ${z.reach} m</span></div>
+          <span class="jr-card-icon">${escapeHtml(z.icon)}</span>
+          <div><h3>${escapeHtml(z.name)}</h3><span>${escapeHtml(z.tag)} · techo ${escapeHtml(z.reach)} m</span></div>
           <b class="jr-card-n">${n}/${max}</b>
         </div>
         <div class="jr-card-body">
-          <p>${z.mood}</p>
-          <div class="jr-kv"><i>Acceso</i><b>${access}</b></div>
-          <div class="jr-kv"><i>Límite</i><b>${z.desc}</b></div>
-          <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%;background:${z.color}"></div></div>
-          <div class="jr-list">${names.map((nm) => `<span>${nm}</span>`).join('')}</div>
+          <p>${escapeHtml(z.mood)}</p>
+          <div class="jr-kv"><i>Acceso</i><b>${escapeHtml(access)}</b></div>
+          <div class="jr-kv"><i>Límite</i><b>${escapeHtml(z.desc)}</b></div>
+          <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${(n / max) * 100}%;background:${escapeHtml(z.color)}"></div></div>
+          <div class="jr-list">${names.map((nm) => `<span>${escapeHtml(nm)}</span>`).join('')}</div>
         </div>
       </div>`;
     });
@@ -377,17 +377,17 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       : game?.caveOpened
         ? '✓ Abierta al norte del Abismo (solo señuelo)'
         : `🔒 Completa ${AVAILABLE_SPECIES}/${AVAILABLE_SPECIES} y consigue el tótem`;
-    baseCards.push(`<div class="jr-card${caveLocked ? ' soon' : ''}" style="--c:${CAVE_ZONE.color}">
+    baseCards.push(`<div class="jr-card${caveLocked ? ' soon' : ''}" style="--c:${escapeHtml(CAVE_ZONE.color)}">
       <div class="jr-card-head">
-        <span class="jr-card-icon">${CAVE_ZONE.icon}</span>
-        <div><h3>${CAVE_ZONE.name}</h3><span>${CAVE_ZONE.tag} · techo ${CAVE_ZONE.reach} m</span></div>
+        <span class="jr-card-icon">${escapeHtml(CAVE_ZONE.icon)}</span>
+        <div><h3>${escapeHtml(CAVE_ZONE.name)}</h3><span>${escapeHtml(CAVE_ZONE.tag)} · techo ${escapeHtml(CAVE_ZONE.reach)} m</span></div>
         <b class="jr-card-n">${reyGot ? 1 : 0}/1</b>
       </div>
       <div class="jr-card-body">
-        <p>${CAVE_ZONE.mood}</p>
-        <div class="jr-kv"><i>Acceso</i><b>${caveAccess}</b></div>
-        <div class="jr-kv"><i>Límite</i><b>${CAVE_ZONE.desc}</b></div>
-        <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${reyGot ? 100 : 0}%;background:${CAVE_ZONE.color}"></div></div>
+        <p>${escapeHtml(CAVE_ZONE.mood)}</p>
+        <div class="jr-kv"><i>Acceso</i><b>${escapeHtml(caveAccess)}</b></div>
+        <div class="jr-kv"><i>Límite</i><b>${escapeHtml(CAVE_ZONE.desc)}</b></div>
+        <div class="jr-zbar-track"><div class="jr-zbar-fill" style="width:${reyGot ? 100 : 0}%;background:${escapeHtml(CAVE_ZONE.color)}"></div></div>
         <div class="jr-list"><span>Rey de la Marea</span></div>
       </div>
     </div>`);
@@ -397,13 +397,13 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
   function gearPage() {
     const rows = (arr, cur, label, stat) => arr.map((it) => `
       <div class="jr-kv${it.level === cur ? ' on' : ''}">
-        <i>${label} Nv${it.level}${it.level === cur ? ' · actual' : it.level >= 7 ? ' · abismo' : it.level >= 4 ? ' · mar' : ''}</i>
-        <b>${it.name} · ${stat(it)}${it.price ? ` · ${fmt.format(it.price)} 🪙` : ' · inicial'}</b>
+        <i>${escapeHtml(label)} Nv${escapeHtml(it.level)}${it.level === cur ? ' · actual' : it.level >= 7 ? ' · abismo' : it.level >= 4 ? ' · mar' : ''}</i>
+        <b>${escapeHtml(it.name)} · ${escapeHtml(stat(it))}${it.price ? ` · ${escapeHtml(fmt.format(it.price))} 🪙` : ' · inicial'}</b>
       </div>`).join('');
     const baits = BAITS.map((b) => `
       <div class="jr-kv${game?.bait === b.id ? ' on' : ''}">
-        <i>${b.icon} ${b.name}${game?.bait === b.id ? ' · en uso' : ''}${b.reqZone === 'abismo' ? ' · abismo' : ''}</i>
-        <b>${b.cost === 0 ? 'gratis' : `${b.cost} 🪙 por lance`}${b.reqRod > 1 ? ` · caña Nv${b.reqRod}` : ''}</b>
+        <i>${escapeHtml(b.icon)} ${escapeHtml(b.name)}${game?.bait === b.id ? ' · en uso' : ''}${b.reqZone === 'abismo' ? ' · abismo' : ''}</i>
+        <b>${b.cost === 0 ? 'gratis' : `${escapeHtml(b.cost)} 🪙 por lance`}${b.reqRod > 1 ? ` · caña Nv${escapeHtml(b.reqRod)}` : ''}</b>
       </div>`).join('');
     return `<div class="jr-card" style="--c:#ffb347">
         <div class="jr-card-head"><span class="jr-card-icon">🎣</span><div><h3>Cañas</h3><span>Niveles 7–8 exclusivos del Abismo</span></div></div>
@@ -453,7 +453,7 @@ export function createCollection({ canOpen, onCollection, onCollectionClose }) {
       <div class="jr-card-head"><span class="jr-card-icon">🧭</span><div><h3>El camino</h3><span>De la choza a La Cueva del Rey</span></div></div>
       <div class="jr-card-body">
         <ul class="jr-road">${steps.map((s) =>
-          `<li class="jr-step${s.ok ? ' ok' : ''}"><span>${s.ok ? '✓' : '✗'}</span>${s.txt}</li>`).join('')}</ul>
+          `<li class="jr-step${s.ok ? ' ok' : ''}"><span>${s.ok ? '✓' : '✗'}</span>${escapeHtml(s.txt)}</li>`).join('')}</ul>
         <p class="jr-note">«Primero la cala, luego el mar, después la fosa negra y al final el tragaluz dorado.»</p>
       </div>
     </div>`;

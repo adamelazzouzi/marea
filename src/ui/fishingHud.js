@@ -5,6 +5,7 @@ import { $, fmt } from './format.js';
 export function createFishingHud({ onContinue }) {
   const powerEl = $('power');
   const powerFill = $('power-fill');
+  const powerPct = $('power-pct');
   const zoneEl = $('zone-chip');
   const flashEl = $('flash');
   const cardEl = $('card');
@@ -20,14 +21,21 @@ export function createFishingHud({ onContinue }) {
   return {
     setPower(p) {
       if (p === null) { powerEl.classList.remove('on'); return; }
+      const pct = Math.round(p * 100);
       powerEl.classList.add('on');
-      powerFill.style.width = `${Math.round(p * 100)}%`;
+      powerFill.style.width = `${pct}%`;
+      if (powerPct) powerPct.textContent = `${pct}%`;
     },
     setZone(zone, dist, note) {
       if (!zone) { zoneEl.classList.remove('on'); return; }
       zoneEl.classList.add('on');
-      zoneEl.innerHTML = `${zone.name} · ${Math.round(dist)} m` +
-        (note ? `<span class="lock">${note}</span>` : '');
+      zoneEl.textContent = `${zone.name} · ${Math.round(dist)} m`;
+      if (note) {
+        const lock = document.createElement('span');
+        lock.className = 'lock';
+        lock.textContent = note;
+        zoneEl.appendChild(lock);
+      }
       zoneEl.style.color = zone.color;
       zoneEl.style.borderColor = zone.color;
     },
@@ -42,7 +50,7 @@ export function createFishingHud({ onContinue }) {
     setLegendFight(on) {
       fightEl.classList.toggle('legend', on);
       fightLegendEl.classList.toggle('on', on);
-      if (on) fightLegendEl.textContent = `👑 EL REY DE LA MAREA`;
+      if (on) fightLegendEl.textContent = 'El Rey de la Marea';
     },
     updateFight(tension, progress, phase, overload) {
       tensionFill.style.width = `${Math.round(tension * 100)}%`;
@@ -54,11 +62,11 @@ export function createFishingHud({ onContinue }) {
           : 'linear-gradient(90deg,#ff6b5e,#ff2d55)';
       fightEl.classList.toggle('danger', tension >= 0.85);
       fightEl.dataset.phase = phase === 'pull' ? 'pull' : 'rest';
-      fightStateEl.textContent = phase === 'pull' ? '¡TIRA!' : 'CANSADO';
+      fightStateEl.textContent = phase === 'pull' ? 'Tira ahora · mantén' : 'Cansado · recoge';
       fightStateEl.className = `fight-state ${phase === 'pull' ? 'pull' : 'rest'}`;
       fightWarnEl.classList.toggle('on', overload > 0.02);
     },
-    showCard(data, isNew, bonus) {
+    showCard(data, isNew, bonus, recordInfo = null) {
       const r = RARITY[data.sp.rarity] ?? RARITY.comun;
       const rarityEl = $('card-rarity');
       rarityEl.textContent = r.label;
@@ -67,18 +75,33 @@ export function createFishingHud({ onContinue }) {
       cardEl.dataset.rarity = data.sp.rarity;
       cardEl.style.setProperty('--rarity', r.color);
 
-      $('card-new').classList.toggle('on', isNew);
-      $('card-bonus').classList.toggle('on', bonus > 1);
-      $('card-bonus').textContent = `×${bonus} especie nueva`;
-      $('card-name').textContent = data.sp.legend ? `👑 ${data.sp.name}` : data.sp.name;
-      $('card-name').style.color = data.sp.legend ? '#ffd54a' : '#eaf4f6';
+      const newEl = $('card-new');
+      const newSep = $('card-new-sep');
+      const bonusEl = $('card-bonus');
+      const bonusSep = $('card-bonus-sep');
+      const showNew = isNew || !!recordInfo?.isGlobalRecord || !!recordInfo?.isSpeciesRecord;
+      const showBonus = bonus > 1;
+      newEl.classList.toggle('on', showNew);
+      newSep?.classList.toggle('on', showNew);
+      newEl.textContent = isNew
+        ? 'Nueva especie'
+        : recordInfo?.isGlobalRecord
+          ? 'Récord absoluto'
+          : recordInfo?.isSpeciesRecord
+            ? 'Récord personal'
+            : 'Nueva especie';
+      bonusEl.classList.toggle('on', showBonus);
+      bonusSep?.classList.toggle('on', showBonus);
+      bonusEl.textContent = `×${bonus} bonificación`;
+      $('card-name').textContent = data.sp.name;
+      $('card-name').style.color = data.sp.legend ? '#ffd54a' : '#f2ede1';
       cardEl.classList.toggle('legend', !!data.sp.legend);
 
       $('card-cm').textContent = `${data.cm} cm`;
       $('card-kg').textContent = `${data.kg.toFixed(2).replace('.', ',')} kg`;
-      $('card-value').textContent = `🪙 +${fmt.format(data.value * bonus)}`;
+      $('card-value').textContent = `+${fmt.format(data.value * bonus)}`;
       $('card-continue').textContent = data.sp.legend
-        ? 'Clic o Espacio · vuelve con Tomás al muelle del farero para ver el final'
+        ? 'Clic o Espacio · vuelve con Tomás al muelle del farero'
         : 'Clic o Espacio para seguir pescando';
       cardEl.classList.add('on');
     },

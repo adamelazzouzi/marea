@@ -1,39 +1,10 @@
 import { RODS, REELS, LINES, BAITS, DEFAULT_QUALITY, TIME, zoneById, CAVE_ZONE } from '../config.js';
 import { dressRod } from '../fishing/tackle.js';
+import { createDefaultGame } from './story.js';
 
 // ---------- Estado de la partida y de la sesión ----------
 export function createState() {
-  const game = {
-    coins: 0,
-    catches: 0,
-    rod: 1,
-    reel: 1,
-    line: 1,
-    bait: 'pan',
-    collection: new Map(),
-    day: 1,
-    playtime: 0,
-    earned: 0,
-    best: null,
-    completed: false,
-    rey: null,
-    boatUnlocked: false,
-    boatQuest: 'none',
-    treesChopped: 0,
-    rocksMined: 0,
-    choppedIdx: [],
-    minedIdx: [],
-    shoreDone: false,
-    seaDone: false,
-    abyssUnlocked: false,
-    motorUnlocked: false,
-    abyssDone: false,
-    allDone: false,
-    totemReceived: false,
-    caveOpened: false,
-    readyForOutro: false,
-    lastCatchId: null,
-  };
+  const game = createDefaultGame();
   const app = {
     game,
     mode: 'walk',
@@ -47,6 +18,13 @@ export function createState() {
     firstSitDone: false,
     firstSailDone: false,
     affordSeen: { rod: 1, reel: 1, line: 1 },
+  };
+  app.tutAllow = (action) => !app.tutorial?.active || app.tutorial.allows(action);
+  app.guardTutorial = (action) => {
+    if (app.tutAllow(action)) return true;
+    app.audio.play('deny');
+    app.ui.toast('Completa primero el paso actual del tutorial', 'bad');
+    return false;
   };
   app.getGear = () => {
     dressRod(game.rod, game.reel, game.line);

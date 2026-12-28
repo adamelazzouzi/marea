@@ -183,7 +183,7 @@ const STAGES = [
 
 // ---------- Pantalla de carga cinematográfica ----------
 // Deja ver la cala viva en 3D detrás. El clic o Enter desbloquea el audio.
-export function showSplash(waitFor) {
+export function showSplash(waitFor, { cta: ctaLabel = 'Entrar', instant = false } = {}) {
   return new Promise((resolve) => {
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -193,6 +193,9 @@ export function showSplash(waitFor) {
     overlay.id = 'splash';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-label', 'Marea');
+    if (instant) {
+      overlay.style.opacity = '0';
+    }
     overlay.innerHTML = `
       <div class="sp-top"><i></i><span>Cala del farero</span><i class="r"></i></div>
       <div class="sp-hero">
@@ -218,7 +221,7 @@ export function showSplash(waitFor) {
           </div>
           <div class="sp-track"><div class="sp-fill"></div></div>
         </div>
-        <button class="sp-cta" type="button">Entrar</button>
+        <button class="sp-cta" type="button"></button>
         <p class="sp-whisper">🔊 El audio se activa al entrar</p>
       </div>
     `;
@@ -229,11 +232,15 @@ export function showSplash(waitFor) {
     const pctEl = overlay.querySelector('.sp-pct');
     const whisper = overlay.querySelector('.sp-whisper');
     const cta = overlay.querySelector('.sp-cta');
+    cta.textContent = ctaLabel;
 
     let ready = false;
+    let canDismiss = !instant;
     let finished = false;
     let pct = 4;
     let lastStage = '';
+    let tick = null;
+    let failsafe = null;
 
     const setProgress = (value) => {
       pct = Math.max(pct, Math.min(100, value));
@@ -250,21 +257,20 @@ export function showSplash(waitFor) {
       }
     };
 
-    // Progreso fluido mientras cargan los recursos del menú / audio
-    const t0 = performance.now();
-    const tick = setInterval(() => {
-      if (ready) { clearInterval(tick); return; }
-      const elapsed = (performance.now() - t0) / 1000;
-      const eased = 92 * (1 - Math.exp(-elapsed * 0.95));
-      setProgress(eased);
-    }, 80);
-
     const markReady = () => {
       if (ready) return;
       ready = true;
-      clearInterval(tick);
+      if (tick) clearInterval(tick);
       setProgress(100);
       stageEl.textContent = 'Listo';
+      if (instant) {
+        if (finished) return;
+        overlay.classList.add('ready');
+        whisper.textContent = 'Haz clic o pulsa Enter para volver al menú';
+        requestAnimationFrame(() => { overlay.style.opacity = '1'; });
+        setTimeout(() => { canDismiss = true; }, 650);
+        return;
+      }
       setTimeout(() => {
         if (finished) return;
         overlay.classList.add('ready');
@@ -272,16 +278,30 @@ export function showSplash(waitFor) {
       }, 160);
     };
 
-    Promise.resolve(waitFor).then(markReady, markReady);
-    const failsafe = setTimeout(markReady, 7000);
+    if (instant) {
+      markReady();
+    } else {
+      // Progreso fluido mientras cargan los recursos del menú / audio
+      const t0 = performance.now();
+      tick = setInterval(() => {
+        if (ready) { clearInterval(tick); return; }
+        const elapsed = (performance.now() - t0) / 1000;
+        const eased = 92 * (1 - Math.exp(-elapsed * 0.95));
+        setProgress(eased);
+      }, 80);
+
+      Promise.resolve(waitFor).then(markReady, markReady);
+      failsafe = setTimeout(markReady, 7000);
+    }
 
     function go() {
-      if (!ready || finished) return;
+      if (!ready || !canDismiss || finished) return;
       finished = true;
-      clearTimeout(failsafe);
-      clearInterval(tick);
+      if (failsafe) clearTimeout(failsafe);
+      if (tick) clearInterval(tick);
       window.removeEventListener('keydown', onKey);
       overlay.classList.add('out');
+      if (instant) overlay.style.opacity = '0';
       setTimeout(() => { overlay.remove(); style.remove(); }, 680);
       resolve();
     }

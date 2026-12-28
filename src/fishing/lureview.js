@@ -1,105 +1,17 @@
 import * as THREE from 'three';
 import { waveHeight, WORLD } from '../config.js';
 import { groundAt } from '../island/terrain.js';
+import {
+  ABYSS_FISH_TINTS, FISH_TINTS, LURE_FX,
+  createFishSilhouettes, createRingPool, makeGlintGeo, makeTrenchTexture,
+} from './lureview/assets.js';
 
 // ---------- Vista de señuelo ----------
-// Minijuego cenital: la cámara sube sobre la zona, el puntero mueve el señuelo
-// y las siluetas articuladas de los peces se interesan al acercarte y al sacudir.
-// Pausar un instante y hacer clic dispara una sacudida de precisión ("Stop & Go").
-// En La Cueva del Rey solo nada una silueta dorada gigante bajo el tragaluz.
-// Todo se pre-asigna y se recicla en pools para mantener cero basura en el bucle.
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const blend = (k, dt) => 1 - Math.pow(1 - k, dt * 60);
-
-// Hay agua si el fondo queda por debajo del seno de la ola (muelle y orilla, no).
+const ssSmooth = (t) => t * t * (3 - 2 * t);
 const EDGE = 0.25;
-
-// Color distintivo de onda/destello por tipo de señuelo
-const LURE_FX = {
-  cucharilla:  0xffdf7a,
-  vinilo:      0x70eaff,
-  popper:      0xf0fbff,
-  luminoso:    0x7dffc4,
-  calamar_lum: 0xd06bff,
-  jig_abisal:  0xc86bff,
-};
-
-// Silueta cenital del cuerpo del pez (morro +X, cola -X)
-function makeFishBodyGeo() {
-  const s = new THREE.Shape([
-    new THREE.Vector2(0.56, 0),
-    new THREE.Vector2(0.36, 0.14),
-    new THREE.Vector2(0.06, 0.19),
-    new THREE.Vector2(-0.24, 0.13),
-    new THREE.Vector2(-0.46, 0.055),
-    new THREE.Vector2(-0.46, -0.055),
-    new THREE.Vector2(-0.24, -0.13),
-    new THREE.Vector2(0.06, -0.19),
-    new THREE.Vector2(0.36, -0.14),
-  ]);
-  const geo = new THREE.ShapeGeometry(s);
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-// Aletas pectorales cenitales integradas en el cuerpo
-function makePecGeo() {
-  const s = new THREE.Shape([
-    new THREE.Vector2(0.18, 0.16),
-    new THREE.Vector2(0.01, 0.34),
-    new THREE.Vector2(-0.08, 0.14),
-  ]);
-  const g1 = new THREE.ShapeGeometry(s);
-  g1.rotateX(-Math.PI / 2);
-  return g1;
-}
-
-// Cola ahorquillada que pivota alrededor del pedúnculo (origen en X = 0)
-function makeTailGeo() {
-  const s = new THREE.Shape([
-    new THREE.Vector2(0, 0.052),
-    new THREE.Vector2(-0.34, 0.19),
-    new THREE.Vector2(-0.21, 0),
-    new THREE.Vector2(-0.34, -0.19),
-    new THREE.Vector2(0, -0.052),
-  ]);
-  const geo = new THREE.ShapeGeometry(s);
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-// Estrella de 4 puntas para el destello metálico de la cucharilla y el jig abisal
-function makeGlintGeo() {
-  const pts = [];
-  const inner = 0.14, outer = 0.85;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const r = i % 2 === 0 ? outer : inner;
-    pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
-  }
-  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts));
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-// Textura radial oscura para el velo de fosa negra en El Abismo
-function makeTrenchTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 63);
-  g.addColorStop(0.0, 'rgba(5, 2, 13, 0.84)');
-  g.addColorStop(0.55, 'rgba(9, 4, 24, 0.70)');
-  g.addColorStop(0.84, 'rgba(14, 6, 34, 0.36)');
-  g.addColorStop(1.0, 'rgba(14, 6, 34, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 export function createLureView({ scene, camera, ui, audio, particles, tackle, S, isRock }) {
   const wet = (x, z) =>
@@ -111,7 +23,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   const INTRO = 0.8, OUTRO = 0.55, STRIKE_HOLD = 0.34, MAX_PLAY = 32, CAVE_MAX_PLAY = 45;
   const TWITCH_WAIT = 1.05;
 
-  let phase = 'idle';      // idle | intro | play | strike | outro
+  let phase = 'idle';
   let tPhase = 0;
   let struck = false;
   let onArrive = null;
@@ -123,13 +35,11 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   let isCave = false;
   let orbitAngle = 0;
 
-  // Estado del señuelo activo
   let lureType = 'cucharilla';
   let activeLure = null;
   let heading = 0;
   let spinBoost = 0, glowBoost = 0, kickT = 0, glintT = 0;
 
-  // Geometrías y vectores reutilizables (cero asignaciones dentro de update)
   const center = new THREE.Vector3();
   let areaRadius = 12;
   let baseCamH = 16;
@@ -165,7 +75,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   const _cGoldHot = new THREE.Color(0xffe985);
   const _cGoldDart = new THREE.Color(0xffffff);
 
-  // Velo oscuro de fosa bajo el círculo de juego (solo visible en El Abismo)
   const trenchMat = new THREE.MeshBasicMaterial({
     map: makeTrenchTexture(), transparent: true, opacity: 0.74, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -174,17 +83,15 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   trenchVeil.visible = false;
   scene.add(trenchVeil);
 
-  // Área de juego: anillo en el color de la zona
   const areaRing = new THREE.Mesh(
     new THREE.RingGeometry(0.965, 1, 72).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x3ee6a8, transparent: true, opacity: 0.48, depthWrite: false, side: THREE.DoubleSide })
   );
-  areaRing.name = 'lure-area';   // scene/route.js lo busca para poner la luz
+  areaRing.name = 'lure-area';
   areaRing.renderOrder = 2;
   areaRing.visible = false;
   scene.add(areaRing);
 
-  // Halo principal bajo el señuelo
   const wakeMat = new THREE.MeshBasicMaterial({
     color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -194,7 +101,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   wake.visible = false;
   scene.add(wake);
 
-  // Anillo fino de enfriamiento de sacudida alrededor del señuelo
   const cdRingMat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -204,7 +110,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   cdRing.visible = false;
   scene.add(cdRing);
 
-  // Destello estelar metálico (cucharilla, jig abisal y golpes de precisión)
   const glintMat = new THREE.MeshBasicMaterial({
     color: 0xfff1a8, transparent: true, opacity: 0, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -214,43 +119,20 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   glint.visible = false;
   scene.add(glint);
 
-  // Pool de 10 ondas de estela en V dejadas al nadar el señuelo
-  const WAKE_POOL = 10;
-  const wakeGeo = new THREE.RingGeometry(0.84, 1.0, 24).rotateX(-Math.PI / 2);
-  const wakeRipples = [];
+  const wakeRipples = createRingPool(scene, {
+    count: 10, inner: 0.84, outer: 1.0, segments: 24,
+    color: 0xbceeff, renderOrder: 2, maxAge: 0.9, maxScale: 1.4,
+  });
+  const shocks = createRingPool(scene, {
+    count: 3, inner: 0.93, outer: 1.0, segments: 48,
+    color: 0xffffff, renderOrder: 3, maxAge: 0.65, maxScale: 6,
+  });
   let wakeIdx = 0;
-  for (let i = 0; i < WAKE_POOL; i++) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xbceeff, transparent: true, opacity: 0, depthWrite: false,
-      side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    });
-    const m = new THREE.Mesh(wakeGeo, mat);
-    m.renderOrder = 2;
-    m.visible = false;
-    scene.add(m);
-    wakeRipples.push({ mesh: m, mat, pos: new THREE.Vector3(), age: 1, maxAge: 0.9, maxScale: 1.4 });
-  }
-
-  // Pool de 3 ondas expansivas de choque al sacudir el señuelo
-  const SHOCK_POOL = 3;
-  const shockGeo = new THREE.RingGeometry(0.93, 1.0, 48).rotateX(-Math.PI / 2);
-  const shocks = [];
   let shockIdx = 0;
-  for (let i = 0; i < SHOCK_POOL; i++) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0, depthWrite: false,
-      side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    });
-    const m = new THREE.Mesh(shockGeo, mat);
-    m.renderOrder = 3;
-    m.visible = false;
-    scene.add(m);
-    shocks.push({ mesh: m, mat, pos: new THREE.Vector3(), age: 1, maxAge: 0.65, maxScale: 6 });
-  }
 
   function spawnRipple(x, z, maxScale, maxAge, color) {
     const r = wakeRipples[wakeIdx];
-    wakeIdx = (wakeIdx + 1) % WAKE_POOL;
+    wakeIdx = (wakeIdx + 1) % wakeRipples.length;
     r.pos.set(x, 0, z);
     r.age = 0;
     r.maxAge = maxAge;
@@ -261,7 +143,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
 
   function spawnShock(x, z, maxScale, color) {
     const s = shocks[shockIdx];
-    shockIdx = (shockIdx + 1) % SHOCK_POOL;
+    shockIdx = (shockIdx + 1) % shocks.length;
     s.pos.set(x, 0, z);
     s.age = 0;
     s.maxAge = 0.68;
@@ -270,69 +152,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     s.mesh.visible = true;
   }
 
-  // 6 siluetas articuladas de peces (cuerpo + pectorales + cola oscilante + anillo de interés)
-  const FISH_COUNT = 6;
-  const bodyGeo = makeFishBodyGeo();
-  const pecGeo = makePecGeo();
-  const tailGeo = makeTailGeo();
-  const telGeo = new THREE.RingGeometry(0.76, 0.9, 28).rotateX(-Math.PI / 2);
-  const FISH_TINTS = [0x071a26, 0x0a212e, 0x0b1f22, 0x101c28, 0x082330, 0x13201e];
-  const ABYSS_FISH_TINTS = [0x2a1545, 0x1d294a, 0x351748, 0x1c344d, 0x2f1b4e, 0x221f46];
-  const fish = [];
-
-  for (let i = 0; i < FISH_COUNT; i++) {
-    const root = new THREE.Group();
-    const bodyMat = new THREE.MeshBasicMaterial({
-      color: FISH_TINTS[i % FISH_TINTS.length],
-      transparent: true, opacity: 0.66, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    const pecL = new THREE.Mesh(pecGeo, bodyMat);
-    const pecR = new THREE.Mesh(pecGeo, bodyMat);
-    pecR.scale.z = -1;
-    const tailPivot = new THREE.Group();
-    tailPivot.position.set(-0.43, 0, 0);
-    const tail = new THREE.Mesh(tailGeo, bodyMat);
-    tailPivot.add(tail);
-
-    const telMat = new THREE.MeshBasicMaterial({
-      color: 0x5be4ff, transparent: true, opacity: 0, depthWrite: false,
-      side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    });
-    const telRing = new THREE.Mesh(telGeo, telMat);
-    telRing.position.y = -0.01;
-    telRing.renderOrder = 1;
-
-    body.renderOrder = 2;
-    pecL.renderOrder = 2;
-    pecR.renderOrder = 2;
-    tail.renderOrder = 2;
-    root.add(telRing, body, pecL, pecR, tailPivot);
-
-    const lenScale = 1.0 + Math.random() * 0.68;
-    const wRatio = 0.94 + Math.random() * 0.16;
-    root.scale.set(lenScale, 1, lenScale * wRatio);
-    root.visible = false;
-    scene.add(root);
-
-    fish.push({
-      mesh: root,
-      tailPivot,
-      telRing,
-      telMat,
-      bodyMat,
-      size: lenScale,
-      wRatio,
-      pos: new THREE.Vector3(),
-      vel: new THREE.Vector3(),
-      swimPhase: Math.random() * Math.PI * 2,
-      interest: 0,
-      dart: false,
-      dartT: 0,
-      wanderT: Math.random() * 2,
-      curYaw: 0,
-    });
-  }
+  const fish = createFishSilhouettes(scene, 6);
 
   function scatter() {
     if (isCave) {
@@ -346,10 +166,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
         f.pos.set(center.x + Math.cos(orbitAngle) * r, 0, center.z + Math.sin(orbitAngle) * r);
         f.vel.set(-Math.sin(orbitAngle), 0, Math.cos(orbitAngle)).multiplyScalar(1.6);
         f.curYaw = Math.atan2(-f.vel.z, f.vel.x);
-        f.interest = 0;
-        f.dart = false;
-        f.dartT = 0;
-        f.wanderT = 2;
+        f.interest = 0; f.dart = false; f.dartT = 0; f.wanderT = 2;
         f.telMat.color.copy(_cGoldCool);
         f.telMat.opacity = 0.18;
         f.mesh.visible = true;
@@ -372,9 +189,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
       const wa = Math.random() * Math.PI * 2;
       f.vel.set(Math.cos(wa), 0, Math.sin(wa)).multiplyScalar(0.75 + Math.random() * 1.15);
       f.curYaw = Math.atan2(-f.vel.z, f.vel.x);
-      f.interest = 0;
-      f.dart = false;
-      f.dartT = 0;
+      f.interest = 0; f.dart = false; f.dartT = 0;
       f.wanderT = 0.8 + Math.random() * 2.2;
       f.telMat.opacity = 0;
       f.mesh.visible = true;
@@ -394,11 +209,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     baseCamH = areaRadius * 1.32;
     onArrive = cb;
     struck = false;
-    playT = 0;
-    twitchCd = 0;
-    shakeT = 0;
-    wakeDist = 0;
-    lureSpeed = 0;
+    playT = 0; twitchCd = 0; shakeT = 0; wakeDist = 0; lureSpeed = 0;
     heading = 0; spinBoost = 0; glowBoost = 0; kickT = 0; glintT = 0;
 
     lureType = tackle.setLure(S.activeGear?.bait?.id ?? 'cucharilla');
@@ -407,9 +218,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     wakeMat.color.set(fxCol);
     cdRingMat.color.set(fxCol);
     glintMat.color.setHex(isCave ? 0xffe985 : (lureType === 'jig_abisal' ? 0xd8b8ff : 0xfff1a8));
-    wake.visible = true;
-    cdRing.visible = true;
-    glint.visible = true;
+    wake.visible = true; cdRing.visible = true; glint.visible = true;
 
     for (const r of wakeRipples) { r.age = 1; r.mesh.visible = false; }
     for (const s of shocks) { s.age = 1; s.mesh.visible = false; }
@@ -431,10 +240,8 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     areaRing.material.color.set(zoneColor);
     areaRing.visible = true;
 
-    lurePos.copy(center);
-    lureTarget.copy(center);
-    lastPos.copy(center);
-    lastWakePos.copy(center);
+    lurePos.copy(center); lureTarget.copy(center);
+    lastPos.copy(center); lastWakePos.copy(center);
     lure.visible = true;
 
     scatter();
@@ -467,13 +274,11 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     if (phase !== 'play' || twitchCd > 0) return;
     twitchCd = TWITCH_WAIT;
 
-    // Bonus "Stop & Go": pausar un momento y dar el toque provoca una atracción más fuerte
     const stopGoBonus = lureSpeed < 0.72;
     const reachMul = stopGoBonus ? 1.18 : 1.0;
     const attractRange = areaRadius * 0.54 * reachMul;
     const fxCol = isCave ? 0xffd54a : (LURE_FX[lureType] ?? 0x9fe8ff);
 
-    // Onda expansiva que muestra visualmente el alcance de la sacudida
     spawnShock(lurePos.x, lurePos.z, attractRange, fxCol);
     spawnRipple(lurePos.x, lurePos.z, stopGoBonus ? 2.8 : 2.1, 0.95, fxCol);
 
@@ -518,7 +323,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
       const falloff = 1 - (d / attractRange) * 0.45;
       const cap = d < areaRadius * 0.31 ? 1.25 : 0.88;
       f.interest = Math.max(f.interest, Math.min(cap, f.interest + impulse * falloff));
-      // Giro de curiosidad hacia la sacudida
       _to.subVectors(lurePos, f.pos); _to.y = 0;
       if (_to.lengthSq() > 0.04) {
         f.vel.lerp(_to.normalize().multiplyScalar(1.55 + f.interest * 0.9), 0.45);
@@ -538,12 +342,8 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
 
   function end() {
     phase = 'idle';
-    trenchVeil.visible = false;
-    areaRing.visible = false;
-    wake.visible = false;
-    cdRing.visible = false;
-    glint.visible = false;
-    lure.visible = false;
+    trenchVeil.visible = false; areaRing.visible = false;
+    wake.visible = false; cdRing.visible = false; glint.visible = false; lure.visible = false;
     for (const f of fish) f.mesh.visible = false;
     for (const r of wakeRipples) r.mesh.visible = false;
     for (const s of shocks) s.mesh.visible = false;
@@ -561,7 +361,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     ui.bite(true, isCave);
   }
 
-  // ---------- Animación del señuelo, estelas y anillos ----------
   function updateLureVisual(dt, t) {
     const surf = waveHeight(lurePos.x, lurePos.z, t);
     spinBoost = Math.max(0, spinBoost - dt * 2.6);
@@ -597,17 +396,13 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
       y = surf + 0.05 + Math.sin(t * 2.1) * 0.025 + kickT * 0.14;
       pitch = -kickT * 0.42 + Math.sin(t * 7.5) * 0.08;
       roll = Math.sin(t * 11) * (0.14 + kickT * 0.18);
-      if (parts.skirt) {
-        parts.skirt.rotation.y = Math.sin(t * (7 + lureSpeed * 4 + kickT * 10)) * (0.35 + kickT * 0.35);
-      }
+      if (parts.skirt) parts.skirt.rotation.y = Math.sin(t * (7 + lureSpeed * 4 + kickT * 10)) * (0.35 + kickT * 0.35);
       const cm = parts.core?.material;
       if (cm) cm.emissiveIntensity = 0.85 + 0.55 * Math.sin(t * 3.8) + glowBoost * 1.7;
     } else if (lureType === 'calamar_lum') {
       y = surf + 0.06 + Math.sin(t * 2.2) * 0.03;
       yaw = heading + Math.sin(t * 2.0) * 0.18;
-      if (parts.tentacles) {
-        parts.tentacles.rotation.y = Math.sin(t * (5 + lureSpeed * 3.5 + kickT * 8)) * 0.32;
-      }
+      if (parts.tentacles) parts.tentacles.rotation.y = Math.sin(t * (5 + lureSpeed * 3.5 + kickT * 8)) * 0.32;
       const sm = parts.body?.material;
       if (sm) sm.emissiveIntensity = 0.82 + 0.5 * Math.sin(t * 3.4) + glowBoost * 1.6;
     } else {
@@ -620,20 +415,17 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     lure.position.set(lurePos.x, y, lurePos.z);
     lure.rotation.set(pitch, yaw, roll);
 
-    // Halo principal bajo el señuelo
     const bigHalo = lureType === 'luminoso' || lureType === 'jig_abisal' || lureType === 'calamar_lum';
     wake.position.set(lurePos.x, surf + 0.03, lurePos.z);
     const wp = 1 + Math.sin(t * 4.2) * 0.1 + (lureType === 'popper' || lureType === 'jig_abisal' ? kickT * 1.1 : 0);
     wake.scale.setScalar((bigHalo ? 1.65 : 1.05) * wp);
     wakeMat.opacity = 0.2 + (bigHalo ? 0.24 : 0.08) + glowBoost * 0.34;
 
-    // Indicador sutil de recarga de sacudida
     const ready = clamp(1 - twitchCd / TWITCH_WAIT, 0, 1);
     cdRing.position.set(lurePos.x, surf + 0.04, lurePos.z);
     cdRing.scale.setScalar(0.82 + ready * 0.42 + (ready >= 1 ? Math.sin(t * 5) * 0.05 : 0));
     cdRingMat.opacity = ready >= 1 ? 0.42 + 0.14 * Math.sin(t * 5) : 0.12 + ready * 0.14;
 
-    // Destello estelar metálico (visible al girar cucharilla, mover jig abisal o al sacudir)
     const passiveGlint =
       (lureType === 'cucharilla' && lureSpeed > 0.8) ? Math.max(0, Math.sin(t * 14)) * 0.45
       : (lureType === 'jig_abisal' && lureSpeed > 1.8) ? Math.max(0, Math.sin(t * 11)) * 0.32
@@ -644,7 +436,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     glint.scale.setScalar(0.35 + gAmp * 1.35);
     glintMat.opacity = gAmp * 0.88;
 
-    // Ondas de estela recicladas según distancia recorrida
     if (phase === 'play') {
       wakeDist += lurePos.distanceTo(lastWakePos);
       lastWakePos.copy(lurePos);
@@ -678,7 +469,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
   }
 
   function updateCameraFollow(dt, zoom = 0) {
-    // Parallax suave (15%) siguiendo al señuelo para leer mejor toda la zona
     const offX = (lurePos.x - center.x) * 0.15;
     const offZ = (lurePos.z - center.z) * 0.15;
     const h = baseCamH - zoom;
@@ -697,7 +487,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     camera.quaternion.slerp(quatTop, blend(0.14, dt));
   }
 
-  // Mueve el señuelo sin salir del agua: si topa, resbala por el borde
   function moveLure(dx, dz) {
     if (wet(lurePos.x + dx, lurePos.z + dz)) { lurePos.x += dx; lurePos.z += dz; }
     else if (wet(lurePos.x + dx, lurePos.z)) lurePos.x += dx;
@@ -764,8 +553,7 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
           if (isCave && f.interest <= 0.35) {
             const orbitR = areaRadius * 0.56;
             _back.set(
-              center.x + Math.cos(orbitAngle) * orbitR - f.pos.x,
-              0,
+              center.x + Math.cos(orbitAngle) * orbitR - f.pos.x, 0,
               center.z + Math.sin(orbitAngle) * orbitR - f.pos.z,
             );
             if (_back.lengthSq() > 0.01) {
@@ -781,10 +569,8 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
             }
           }
           const d = f.pos.distanceTo(lurePos);
-          const moving = lureSpeed > 0.55;
-          if (d < areaRadius * 0.52 && moving) {
-            const rate = isCave ? 0.85 : 1.0;
-            f.interest += dt * rate * (0.24 + (1 - d / (areaRadius * 0.52)) * 0.52);
+          if (d < areaRadius * 0.52 && lureSpeed > 0.55) {
+            f.interest += dt * (isCave ? 0.85 : 1.0) * (0.24 + (1 - d / (areaRadius * 0.52)) * 0.52);
           } else {
             f.interest -= dt * (isCave ? 0.14 : 0.16);
           }
@@ -792,29 +578,24 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
 
           if (f.interest > (isCave ? 0.35 : 0.42)) {
             _to.subVectors(lurePos, f.pos); _to.y = 0;
-            const dd = _to.length();
-            if (dd > 0.45) {
-              const chaseSpeed = (isCave ? 1.75 : 1.55) + f.interest * 1.25;
-              f.vel.lerp(_to.normalize().multiplyScalar(chaseSpeed), blend(0.075, dt));
+            if (_to.length() > 0.45) {
+              f.vel.lerp(_to.normalize().multiplyScalar((isCave ? 1.75 : 1.55) + f.interest * 1.25), blend(0.075, dt));
             }
           }
           if (f.interest >= 1.0) { f.dart = true; f.dartT = 0; }
           f.pos.addScaledVector(f.vel, dt);
         }
 
-        // Las siluetas nunca se meten bajo el muelle ni en la tierra
         if (!wet(f.pos.x, f.pos.z)) {
           f.pos.copy(_prev);
           f.vel.multiplyScalar(-1);
           f.wanderT = 1;
         }
-        const dc = Math.hypot(f.pos.x - center.x, f.pos.z - center.z);
-        if (dc > areaRadius * 0.95) {
+        if (Math.hypot(f.pos.x - center.x, f.pos.z - center.z) > areaRadius * 0.95) {
           _back.set(center.x - f.pos.x, 0, center.z - f.pos.z).normalize();
           f.vel.lerp(_back.multiplyScalar(1.7), blend(0.12, dt));
         }
 
-        // Orientación suavizada y coleo articulado según velocidad e interés
         const speed = f.vel.length();
         const targetYaw = Math.atan2(-f.vel.z, f.vel.x);
         let dyaw = targetYaw - f.curYaw;
@@ -826,7 +607,6 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
         const wagAmp = f.dart ? 0.56 : 0.18 + Math.min(0.28, speed * 0.08 + f.interest * 0.12);
         f.tailPivot.rotation.y = Math.sin(f.swimPhase) * wagAmp;
 
-        // Telegrafiado visual sobre el agua
         if (f.dart) {
           f.telMat.color.copy(cDart);
           f.telMat.opacity = 0.92;
@@ -898,5 +678,3 @@ export function createLureView({ scene, camera, ui, audio, particles, tackle, S,
     get active() { return phase !== 'idle'; },
   };
 }
-
-function ssSmooth(t) { return t * t * (3 - 2 * t); }

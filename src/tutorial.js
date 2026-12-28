@@ -1,4 +1,5 @@
 import { TIME, WORLD } from './config.js';
+import { WALK_HINT, resetGameState, syncWorldFromGame } from './game/story.js';
 
 // ---------- Tutorial interactivo (antes de empezar desde cero en la choza) ----------
 const STEPS = [
@@ -203,46 +204,20 @@ export function createTutorial(app) {
 
     // Sandbox temporal para probar todo (pesca, 3 métodos, tienda, mirador de día y barca)
     const g = app.game;
-    g.coins = 120;
-    g.catches = 0;
-    g.rod = 2;
-    g.reel = 2;
-    g.line = 2;
-    g.bait = 'pan';
-    g.collection.clear();
-    g.day = 1;
-    g.playtime = 0;
-    g.earned = 0;
-    g.best = null;
-    g.completed = false;
-    g.rey = null;
-    g.boatUnlocked = true;
-    g.boatQuest = 'none';
-    g.treesChopped = 0;
-    g.rocksMined = 0;
-    g.shoreDone = false;
-    g.seaDone = false;
-    g.abyssUnlocked = false;
-    g.motorUnlocked = false;
-    g.abyssDone = false;
-    g.allDone = false;
-    g.totemReceived = false;
-    g.caveOpened = false;
-    g.readyForOutro = false;
+    resetGameState(g, {
+      coins: 120,
+      rod: 2,
+      reel: 2,
+      line: 2,
+      stage: 'sea',
+    });
 
     app.mode = 'walk';
     app.spot = 'chair';
     app.lampOn = false;
     app.fishing?.exit();
-    app.boat.setUnlocked(true);
-    if (app.stage?.boat) app.stage.boat.visible = true;
-    app.boat.setMotorUnlocked?.(false);
-    app.boat.setAbyssUnlocked?.(false);
+    syncWorldFromGame(app, g);
     app.boat.moor();
-    app.keeper?.setMotorVisible(false);
-    app.keeper?.setAtPier(false);
-    app.tools?.setTool(null);
-    app.gathering?.syncFromGame(g);
     app.daynight.setHour(11.5); // De día para poder probar el mirador hacia el atardecer
     app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
     walkStart = { x: WORLD.spawn.x, z: WORLD.spawn.z };
@@ -271,35 +246,7 @@ export function createTutorial(app) {
 
     const doReset = () => {
       const g = app.game;
-      g.coins = 0;
-      g.catches = 0;
-      g.rod = 1;
-      g.reel = 1;
-      g.line = 1;
-      g.bait = 'pan';
-      g.collection.clear();
-      g.lastCatchId = null;
-      g.day = 1;
-      g.playtime = 0;
-      g.earned = 0;
-      g.best = null;
-      g.completed = false;
-      g.rey = null;
-      g.boatUnlocked = false;
-      g.boatQuest = 'none';
-      g.treesChopped = 0;
-      g.rocksMined = 0;
-      g.choppedIdx = [];
-      g.minedIdx = [];
-      g.shoreDone = false;
-      g.seaDone = false;
-      g.abyssUnlocked = false;
-      g.motorUnlocked = false;
-      g.abyssDone = false;
-      g.allDone = false;
-      g.totemReceived = false;
-      g.caveOpened = false;
-      g.readyForOutro = false;
+      resetGameState(g);
 
       app.affordSeen.rod = 1;
       app.affordSeen.reel = 1;
@@ -311,22 +258,15 @@ export function createTutorial(app) {
       app.spot = 'chair';
       app.fishing?.exit();
       app.boat.freeze(false);
-      app.boat.setUnlocked(false);
-      if (app.stage?.boat) app.stage.boat.visible = false;
-      app.boat.setMotorUnlocked?.(false);
-      app.boat.setAbyssUnlocked?.(false);
+      syncWorldFromGame(app, g);
       app.boat.moor();
-      app.keeper?.setMotorVisible(false);
-      app.keeper?.setAtPier(false);
-      app.tools?.setTool(null);
       app.keeper?.setOutroSeated(false);
-      app.gathering?.syncFromGame(g);
       app.daynight.setHour(TIME.startHour);
       app.player.setPose(WORLD.spawn.x, WORLD.spawn.y, WORLD.spawn.z, WORLD.spawn.yaw, WORLD.spawn.pitch);
       app.ui.clearNotices();
       app.ui.resetMissionTracker?.();
       app.ui.setMode('walk');
-      app.ui.setHint('WASD moverte · Shift correr · E interactuar · L lámpara · Esc cursor · M menú', 'walk');
+      app.ui.setHint(WALK_HINT, 'walk');
       app.syncHud();
     };
 
